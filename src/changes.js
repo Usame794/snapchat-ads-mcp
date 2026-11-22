@@ -1,5 +1,5 @@
 // Planning, guarding and logging of write operations.
-import { appendFileSync, readFileSync } from "node:fs";
+import { storage } from "./storage.js";
 import { join } from "node:path";
 import { DATA_DIR } from "./env.js";
 import { checkBid, checkDailyBudget, loadPolicy } from "./policy.js";
@@ -193,18 +193,18 @@ export function planSchedule(current, { startTime, endTime }, now = new Date()) 
 export function logChange(entry, file = LOG_FILE) {
   const record = { at: new Date().toISOString(), ...entry };
   remember(file, record); // kept in memory too, so the 24-hour limits survive a lost or failed log write
-  appendFileSync(file, JSON.stringify(record) + "\n", { mode: 0o600 });
+  storage().append(file, JSON.stringify(record) + "\n");
 }
 
 // For display: the last `limit` records. A missing log is empty; damaged lines are skipped AND reported, never hidden.
 export function readLog(limit = 20, file = LOG_FILE) {
   let text;
   try {
-    text = readFileSync(file, "utf8");
+    text = storage().read(file);
   } catch (e) {
-    if (e.code === "ENOENT") return [];
     throw new Error(`Change log cannot be read (${e.code ?? e.message})`);
   }
+  if (text === null) return [];
   const out = [];
   let damaged = 0;
   for (const line of text.split("\n").filter((l) => l.trim())) {
