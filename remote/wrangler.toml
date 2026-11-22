@@ -14,3 +14,7 @@ id = "978a1f8ac48c442abe2d2404943d3ffb"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["UserSession"]
+
+# Packs the card pages into assets.generated.js before every deploy or dev run.
+[build]
+command = "node build-assets.mjs"
