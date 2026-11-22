@@ -1,0 +1,9 @@
+{
+  "name": "ads-mcp-for-snapchat-remote",
+  "private": true,
+  "type": "module",
+  "description": "Hosted version (Cloudflare Worker). Not published; deployed from this folder.",
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.2.4"
+  }
+}

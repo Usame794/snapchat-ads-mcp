@@ -1,16 +1,26 @@
-# Hosted version (work in progress)
+# Hosted version (private test, not deployed)
 
-A Cloudflare Worker that serves the same tools over HTTP, so apps that cannot run a program on your computer can use them.
-Status: **spike, step 2 of 3**. In the local Workers runtime it lists the tools, serves the card pages, and gives every user a
-private database (a Durable Object per user) for the change and audit logs. It has **no sign-in and no Snapchat connection yet**,
-so the user comes from a header anyone can set. It therefore refuses to run unless `ALLOW_INSECURE_SPIKE=1`. **Do not deploy it.**
+A Cloudflare Worker that serves the same tools over HTTP, so apps that cannot run a program on your computer (claude.ai and others)
+can use them. Design: `DESIGN.md`.
 
-Try it locally:
+**Status: step 3 built and tested locally with a fake Snapchat. Not deployed. Do not open it to the public.**
 
+What it does:
+- Sign-in with the OAuth library (`@cloudflare/workers-oauth-provider`), a consent page, then Snapchat's own login.
+- Only Snapchat member ids listed in `ALLOWED_MEMBERS` can connect. Anyone else sees a "not approved" page with their own code.
+- Read-only unless the person ticks the changes box. Everything created is paused; previews and approval tokens as in the local version.
+- One Durable Object per user: encrypted Snapchat refresh token, settings, and the change and audit logs (limits and undo).
+- `snap_disconnect` deletes the user's stored data.
+
+Run the end-to-end check (needs workerd, so it is not part of `npm test`):
+
+    cd remote && npm install && cd ..
     node remote/build-assets.mjs
-    npx wrangler dev --config remote/wrangler.toml --local --var ALLOW_INSECURE_SPIKE:1
+    node remote/e2e.mjs
 
-Plan: (1) storage layer for the logs (done, `src/storage.js`), (2) per-user Durable Object storage (done, `remote/store.js`), (3) sign-in with Snapchat and a test deploy.
+Known gaps before real use: logs are not trimmed; no rate limits; `snap_connect` and other local-file tools are still listed but cannot
+work here; the first request after a restart costs more CPU than the free plan's 10 ms (not measured on a real deploy yet);
+the operator holds the keys that protect stored tokens (stated on the privacy page); not independently reviewed.
 
-Checked by hand in the local runtime (not in the automated tests, which cannot run the Workers runtime): two users write and read
-separately, rows survive a restart, a request without a user is refused. Logs are never trimmed yet; that comes before real use.
+Settings a deploy needs: `PUBLIC_URL`, `SNAP_CLIENT_ID`, `SNAP_CLIENT_SECRET`, `USER_ID_KEY`, `TOKEN_KEY` (each key 32+ random characters),
+`ALLOWED_MEMBERS`, and a KV namespace for `OAUTH_KV`. `DEV_FAKE_SNAP_URL` is for the local test only and must never be set when deployed.
