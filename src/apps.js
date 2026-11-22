@@ -16,9 +16,24 @@ export const APP_URIS = {
 // Which tool shows which card. Every tool that previews a change (it has `confirm`) shows the preview card.
 export const APP_TOOLS = { snap_dashboard: APP_URIS.dashboard, snap_campaign_board: APP_URIS.board, snap_change_history: APP_URIS.history, snap_setup_check: APP_URIS.setup, snap_budget_advice: APP_URIS.advice };
 
-const read = (name) => readFileSync(new URL(`./apps/${name}`, import.meta.url), "utf8");
-const BRIDGE = read("bridge.js");
-export const pageFor = (file) => read(file).replace("<!--BRIDGE-->", () => `<script>\n${BRIDGE}\n</script>`);
+// The card pages come from the apps/ folder. A hosted build has no folder: it hands the same pages over as text with useAssets().
+let assets = null;
+export function useAssets(map) {
+  assets = map;
+  bridge = null;
+}
+const read = (name) => {
+  if (assets) {
+    if (typeof assets[name] !== "string") throw new Error(`Card page missing: ${name}`);
+    return assets[name];
+  }
+  return readFileSync(new URL(`./apps/${name}`, import.meta.url), "utf8");
+};
+let bridge = null;
+export const pageFor = (file) => {
+  bridge ??= read("bridge.js");
+  return read(file).replace("<!--BRIDGE-->", () => `<script>\n${bridge}\n</script>`);
+};
 
 export function uiMeta(uri) {
   // `ui/resourceUri` is the older spelling, kept so older hosts still find the card.
