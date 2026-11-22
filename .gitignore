@@ -10,3 +10,4 @@ node_modules/
 *-PRIVATE.md
 dist/
 remote/assets.generated.js
+remote/.wrangler/

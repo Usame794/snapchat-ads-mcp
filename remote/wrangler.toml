@@ -9,7 +9,7 @@ class_name = "UserSession"
 
 [[kv_namespaces]]
 binding = "OAUTH_KV"
-id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+id = "978a1f8ac48c442abe2d2404943d3ffb"
 
 [[migrations]]
 tag = "v1"
