@@ -3,12 +3,14 @@ import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, join, sep } from "node:path";
 
-export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+// Where the package sits on disk. A hosted build has no disk (and no file URL), so it gets "/".
+export const ROOT = import.meta.url ? join(dirname(fileURLToPath(import.meta.url)), "..") : "/";
 
 // Where settings, the change log and exports live. A git checkout keeps them in the project folder, as before. A copy installed
 // from npm (inside node_modules, including the npx cache) must not: that folder is replaced on every update, so it uses
 // ~/.ads-mcp-for-snapchat instead. SNAP_HOME overrides both.
-export function dataDir({ root = ROOT, env = process.env, home = homedir() } = {}) {
+const homeDir = () => { try { return homedir(); } catch { return "/"; } };
+export function dataDir({ root = ROOT, env = process.env, home = homeDir() } = {}) {
   if (env.SNAP_HOME) return env.SNAP_HOME;
   return root.split(sep).includes("node_modules") ? join(home, ".ads-mcp-for-snapchat") : root;
 }

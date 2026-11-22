@@ -1,6 +1,6 @@
 // Structured audit trail for every mutating tool call, written to the same JSON-lines file as the change log.
 // An "intent" record is written BEFORE anything is sent; if that write fails, the operation does not run.
-import { appendFileSync, readFileSync, statSync } from "node:fs";
+import { storage } from "./storage.js";
 import { randomUUID } from "node:crypto";
 
 const SECRET_KEY = /secret|token|password|authorization|cookie|credential|e-?mail|phone/i;
@@ -41,7 +41,7 @@ const keyOf = (e) => `${e.at}|${e.event_id ?? e.id ?? ""}|${e.phase ?? ""}|${e.c
 
 function append(file, record) {
   remember(file, record);
-  appendFileSync(file, JSON.stringify(record) + "\n", { mode: 0o600 });
+  storage().append(file, JSON.stringify(record) + "\n");
 }
 
 // Throws when the record cannot be written: the caller must then NOT perform the operation.
@@ -70,11 +70,11 @@ export function auditResult(file, { event_id, tool, account, targets = [], ok, r
 export function readLogStrict(file) {
   let text;
   try {
-    text = readFileSync(file, "utf8");
+    text = storage().read(file);
   } catch (e) {
-    if (e.code === "ENOENT") return [];
     throw new Error(`Change log cannot be read (${e.code ?? e.message}); refusing changes that depend on it.`);
   }
+  if (text === null) return [];
   return text.split("\n").filter((l) => l.trim()).map((l, i) => {
     try {
       return JSON.parse(l);
@@ -91,13 +91,13 @@ const PARSED = new Map();
 function readLogCached(file) {
   let st;
   try {
-    st = statSync(file);
+    st = storage().stamp(file);
   } catch (e) {
-    if (e.code === "ENOENT") {
-      PARSED.delete(file);
-      return [];
-    }
     throw new Error(`Change log cannot be read (${e.code ?? e.message}); refusing changes that depend on it.`);
+  }
+  if (!st) {
+    PARSED.delete(file);
+    return [];
   }
   const hit = PARSED.get(file);
   if (hit && hit.size === st.size && hit.mtimeMs === st.mtimeMs) return hit.entries;
