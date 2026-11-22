@@ -1,0 +1,113 @@
+// End-to-end check in the local Workers runtime with a fake Snapchat. Not part of `npm test` (needs workerd).
+//   node remote/build-assets.mjs && node remote/e2e.mjs
+import { createServer } from "node:http";
+import { spawn } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
+
+const W = "http://localhost:8799", S = 8801;
+const members = { good: "member-good-1", other: "member-other-2", third: "member-third-3" };
+let nextMember = members.good, tokenCalls = 0;
+const fake = createServer((req, res) => {
+  const u = new URL(req.url, "http://x");
+  const send = (code, obj, h = {}) => { res.writeHead(code, { "content-type": "application/json", ...h }); res.end(JSON.stringify(obj)); };
+  if (u.pathname === "/login/oauth2/authorize") { res.writeHead(302, { Location: `${u.searchParams.get("redirect_uri")}?code=code-${nextMember}&state=${encodeURIComponent(u.searchParams.get("state"))}` }); return res.end(); }
+  if (u.pathname === "/login/oauth2/access_token") {
+    let body = ""; req.on("data", (d) => (body += d)); req.on("end", () => {
+      tokenCalls++;
+      const p = new URLSearchParams(body);
+      if (p.get("grant_type") === "authorization_code") return send(200, { access_token: `acc-${p.get("code")}`, refresh_token: `refresh-${p.get("code")}-original`, expires_in: 1800 });
+      const owner = /^refresh-code-(.+?)-(original|rotated.*)$/.exec(p.get("refresh_token") ?? "")?.[1] ?? members.good;
+      return send(200, { access_token: `acc-refreshed-${owner}-${tokenCalls}`, refresh_token: `refresh-code-${owner}-rotated${tokenCalls}-xxxxxxxx`, expires_in: 1800 });
+    }); return;
+  }
+  const auth = req.headers.authorization ?? "";
+  const who = auth.startsWith("Bearer acc-code-") ? auth.slice("Bearer acc-code-".length) : (/^Bearer acc-refreshed-(.+)-\d+$/.exec(auth)?.[1] ?? "unknown");
+  if (u.pathname === "/v1/me") return send(200, { me: { id: who } });
+  if (u.pathname === "/v1/me/organizations") return send(200, { organizations: [{ organization: { id: "o1", ad_accounts: [{ id: `acct-${who}`, name: "Test account" }] } }] });
+  if (u.pathname.startsWith("/v1/adaccounts/") && u.pathname.endsWith("/campaigns")) return send(200, { request_status: "SUCCESS", campaigns: [{ sub_request_status: "SUCCESS", campaign: { id: "c1", name: `Campaign of ${who}`, status: "PAUSED", ad_account_id: u.pathname.split("/")[3], updated_at: "2026-01-01T00:00:00Z" } }] });
+  send(404, { error: u.pathname });
+});
+await new Promise((r) => fake.listen(S, r));
+
+try { await fetch(W + "/"); console.error("Port 8799 is already in use (a leftover test server?). Stop it first."); process.exit(2); } catch {}
+const dev = spawn("npx", ["wrangler@4", "dev", "--config", "remote/wrangler.toml", "--port", "8799", "--local",
+  "--var", `DEV_FAKE_SNAP_URL:http://localhost:${S}`, "--var", "SNAP_CLIENT_ID:test-client", "--var", "SNAP_CLIENT_SECRET:test-secret-test-secret-test-secret",
+  "--var", `PUBLIC_URL:${W}`, "--var", `USER_ID_KEY:${"u".repeat(40)}`, "--var", `TOKEN_KEY:${"t".repeat(40)}`, "--var", `ALLOWED_MEMBERS:${members.good};${members.third}`], { stdio: ["ignore", "pipe", "pipe"], detached: true });
+let log = ""; dev.stdout.on("data", (d) => (log += d)); dev.stderr.on("data", (d) => (log += d));
+const stop = () => { try { process.kill(-dev.pid, "SIGTERM"); } catch {} fake.close(); };
+for (let i = 0; i < 60; i++) { try { if ((await fetch(W + "/")).ok) break; } catch {} await new Promise((r) => setTimeout(r, 1000)); }
+
+let pass = 0, fail = 0;
+const check = (name, ok, extra = "") => { (ok ? pass++ : fail++); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : "  " + extra}`); };
+const jar = new Map();
+const cookies = () => [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
+const keep = (res) => { for (const c of res.headers.getSetCookie?.() ?? []) { const [kv] = c.split(";"); const i = kv.indexOf("="); const k = kv.slice(0, i), v = kv.slice(i + 1); if (/Max-Age=0/i.test(c) || v === "") jar.delete(k); else jar.set(k, v); } };
+const go = async (url, init = {}) => { const res = await fetch(url, { redirect: "manual", ...init, headers: { ...(init.headers ?? {}), cookie: cookies() } }); keep(res); return res; };
+const b64u = (b) => Buffer.from(b).toString("base64url");
+
+async function signIn({ member, write }) {
+  nextMember = member; jar.clear();
+  const reg = await (await fetch(W + "/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ redirect_uris: ["http://localhost:9999/cb"], client_name: "Test <b>app</b>", token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"] }) })).json();
+  const verifier = b64u(randomBytes(32)), challenge = b64u(createHash("sha256").update(verifier).digest());
+  const q = new URLSearchParams({ response_type: "code", client_id: reg.client_id, redirect_uri: "http://localhost:9999/cb", scope: "mcp:read mcp:write", state: "st-123", code_challenge: challenge, code_challenge_method: "S256" });
+  const page = await go(`${W}/authorize?${q}`);
+  const html = await page.text();
+  const handle = /name="handle" value="([^"]+)"/.exec(html)?.[1];
+  const post = await go(`${W}/authorize`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ handle, decision: "approve", ...(write ? { write: "1" } : {}) }) });
+  const snap = await go(post.headers.get("location"));
+  const cb = await go(snap.headers.get("location"));
+  const loc = cb.headers.get("location") ?? "";
+  if (!loc.startsWith("http://localhost:9999/cb")) return { html, page, cbStatus: cb.status, cbBody: await cb.text(), reg };
+  const code = new URL(loc).searchParams.get("code");
+  const tok = await (await fetch(W + "/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: "http://localhost:9999/cb", client_id: reg.client_id, code_verifier: verifier }) })).json();
+  return { token: tok.access_token, scope: tok.scope, state: new URL(loc).searchParams.get("state"), html, reg };
+}
+const rpc = (token, method, params, id = 1) => fetch(W + "/mcp", { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ jsonrpc: "2.0", id, method, params }) });
+const text = (r) => r?.result?.content?.[0]?.text ?? JSON.stringify(r);
+
+try {
+  check("home and privacy pages served", (await fetch(W + "/")).ok && (await (await fetch(W + "/privacy")).text()).includes("could decrypt"));
+  check("no token: /mcp is refused", (await rpc(null, "tools/list", {})).status === 401);
+
+  const a = await signIn({ member: members.good, write: false });
+  check("sign-in completes and gives a token", !!a.token && a.state === "st-123", JSON.stringify({ s: a.cbStatus, b: a.cbBody?.slice?.(0, 200) }));
+  check("consent page escapes the app's name", a.html.includes("Test &#60;b&#62;app&#60;/b&#62;") && !a.html.includes("<b>app</b>"));
+  check("read-only unless the box was ticked", a.scope === "mcp:read", a.scope);
+  const list = await (await rpc(a.token, "tools/list", {})).json();
+  check("tools are served after sign-in", list.result?.tools?.length >= 40, JSON.stringify(list).slice(0, 200));
+  const camps = await (await rpc(a.token, "tools/call", { name: "snap_list_campaigns", arguments: {} })).json();
+  check("real tool reaches (fake) Snapchat as that user's account", text(camps).includes(`Campaign of ${members.good}`), text(camps).slice(0, 300));
+  const write = await (await rpc(a.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ TEST", objective: "TRAFFIC" } })).json();
+  check("a write is not allowed without the changes box", /read-only|cannot be applied/i.test(text(write)), text(write).slice(0, 300));
+
+  const bad = await signIn({ member: members.other, write: false });
+  check("member not on the allowlist is refused (403, code shown)", bad.cbStatus === 403 && bad.cbBody.includes(members.other), String(bad.cbStatus));
+
+  const w = await signIn({ member: members.good, write: true });
+  check("ticking the changes box grants mcp:write", /mcp:write/.test(w.scope ?? ""), String(w.scope));
+  const write2 = await (await rpc(w.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ TEST", objective: "TRAFFIC" } })).json();
+  check("with changes allowed, a write gives a preview with an approval token", /approval_token/.test(text(write2)), text(write2).slice(0, 300));
+
+  // Two approved people: each only ever reaches their own account and their own log.
+  const t3 = await signIn({ member: members.third, write: true });
+  const c3 = await (await rpc(t3.token, "tools/call", { name: "snap_list_campaigns", arguments: {} })).json();
+  const cg = await (await rpc(w.token, "tools/call", { name: "snap_list_campaigns", arguments: {} })).json();
+  check("second member sees only their own account", text(c3).includes(`Campaign of ${members.third}`) && !text(c3).includes(members.good), text(c3).slice(0, 200));
+  check("first member still sees only their own account", text(cg).includes(`Campaign of ${members.good}`) && !text(cg).includes(members.third));
+  const h3 = await (await rpc(t3.token, "tools/call", { name: "snap_change_history", arguments: {} })).json();
+  check("second member's change history does not contain the first member's preview", !text(h3).includes("ZZ TEST"), text(h3).slice(0, 200));
+
+  const dis0 = await (await rpc(w.token, "tools/call", { name: "snap_disconnect", arguments: {} })).json();
+  check("disconnect asks for confirm first", /confirm=true/.test(text(dis0)));
+  const dis = await (await rpc(w.token, "tools/call", { name: "snap_disconnect", arguments: { confirm: true } })).json();
+  check("disconnect deletes the connection", /Deleted/.test(text(dis)));
+  const after = await rpc(w.token, "tools/list", {});
+  check("after disconnect the old token no longer reaches Snapchat", after.status === 401, String(after.status));
+} catch (e) {
+  fail++; console.log("ERROR", e.stack ?? e);
+} finally {
+  console.log(`\n${pass} passed, ${fail} failed`);
+  if (fail) console.log("--- worker log tail ---\n" + log.split("\n").slice(-25).join("\n"));
+  stop();
+  process.exit(fail ? 1 : 0);
+}

@@ -1,0 +1,1 @@
+{"clientId":"3DmfpbBljg4oqW6V","redirectUris":["http://localhost:9999/cb"],"clientName":"Test <b>app</b>","grantTypes":["authorization_code","refresh_token"],"responseTypes":["code"],"registrationDate":1795348093,"tokenEndpointAuthMethod":"none","authMethodExplicit":true,"registrationExpiresAt":1803124093}
