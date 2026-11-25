@@ -197,7 +197,7 @@ test("cards: follow the app's dark theme, ignore its light colors, and the Light
 });
 
 test("cards: every page carries the shared theme and has no leftover placeholders", () => {
-  for (const f of ["dashboard.html", "board.html", "preview.html", "history.html", "setup.html", "advice.html"]) {
+  for (const f of ["dashboard.html", "board.html", "preview.html", "history.html", "setup.html", "advice.html", "start.html"]) {
     const html = pageFor(f);
     assert.match(html, /--accent:/, f);
     assert.ok(!html.includes("<!--BRIDGE-->"), f);
@@ -238,5 +238,17 @@ test("delete card: a blocked delete shows why and offers no way to delete", { sk
   assert.equal(await frame.getByLabel("Type the exact name to confirm").count(), 0);
   assert.equal(await frame.getByRole("button", { name: "Delete permanently" }).isDisabled(), true);
   assert.ok(t.db.adsquads.s3);
+  await page.close();
+});
+
+test("start card: shows the account and progress, and a first-win tile runs its tool and ticks off", { skip }, async () => {
+  const t = await setup();
+  const start = { connected: true, mode: "CHANGES ALLOWED: x", signed_in: { login: "Ad***" }, ad_account: { id: "a1", name: "Test account", currency: "USD", status: "ACTIVE" }, snapshot: { campaigns: { active: 1, paused: 2, total: 3 }, ad_squads: { active: 1, paused: 1, total: 2 } } };
+  const result = { content: [{ type: "text", text: JSON.stringify(start) }], structuredContent: start };
+  const { page, frame } = await open(pageFor("start.html"), { tool: "snap_start_here", input: {}, result }, (n, a) => t.raw(n, a), "start");
+  await frame.getByText("Test account").first().waitFor({ timeout: 15000 });
+  await frame.getByText(/2 of 8 done/).waitFor();
+  await frame.getByRole("button", { name: "Run" }).first().click();
+  await frame.getByText(/3 of 8 done/).waitFor({ timeout: 15000 });
   await page.close();
 });
