@@ -12,7 +12,7 @@ import { buildCustomerSegment, readIdentifiers, uploadCustomerList } from "./cus
 import { asyncReportStatus, downloadAsyncReport, startAsyncReport } from "./async-report.js";
 import { executeDelete, planDelete } from "./delete.js";
 import { breakdownReport, dailyReport, dimensionReport, DIMENSIONS, SWIPE_WINDOWS, VIEW_WINDOWS } from "./report.js";
-import { compareReport, healthCheck, pixelHealth, reviewIssues } from "./audit.js";
+import { compareReport, deliveryCheck, healthCheck, pixelHealth, reviewIssues } from "./audit.js";
 import { fatigueReport } from "./fatigue.js";
 import { buildDynamicCreative, buildDynamicTemplate, buildProductSet, creativeProductSet, describeFilter, squadProductSet, TEMPLATE_LAYOUTS, TEMPLATE_TEXT_FIELDS } from "./catalog-ads.js";
 import { brokerUrlFrom, startBrokerLogin } from "./broker.js";
@@ -1072,6 +1072,15 @@ export function registerTools(server, client, env = process.env, { approvals: in
     "snap_review_issues",
     { description: "Ads that are rejected or pending review, with Snap's reasons (read-only). By default only ads whose ad squad is ACTIVE.", shape: { only_active: z.boolean().default(true) } },
     ({ only_active }) => reviewIssues(client, { adAccountId: account(), onlyActive: only_active }),
+  );
+
+  read(
+    "snap_delivery_check",
+    {
+      description: "Why is an ad squad not spending? (read-only) For each ACTIVE ad squad (or the one you name): did it show anything in the last days, and if not, what stops it: a paused campaign, a schedule that has not started or has ended, no ads or none approved, no budget, a missing pixel, an account that is not active. Snap's own delivery status is passed through. Use when the dashboard shows active ad squads but zero spend.",
+      shape: { adsquad_id: id().optional(), campaign_id: id().optional(), days: z.number().int().min(1).max(14).default(3) },
+    },
+    ({ adsquad_id, campaign_id, days }) => deliveryCheck(client, { adAccountId: account(), adsquadId: adsquad_id, campaignId: campaign_id, days }),
   );
 
   read(
