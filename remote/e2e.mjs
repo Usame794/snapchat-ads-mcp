@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const W = "http://localhost:8799", S = 8801;
-const members = { good: "member-good-1", other: "member-other-2", third: "member-third-3", fourth: "member-fourth-4" };
+const members = { good: "member-good-1", other: "member-other-2", third: "member-third-3", fourth: "member-fourth-4", blocked: "member-blocked-5" };
 let nextMember = members.good, tokenCalls = 0;
 const applied = []; // writes that reached the fake Snapchat
 const fake = createServer((req, res) => {
@@ -49,7 +49,7 @@ await new Promise((r) => fake.listen(S, r));
 try { await fetch(W + "/"); console.error("Port 8799 is already in use (a leftover test server?). Stop it first."); process.exit(2); } catch {}
 const dev = spawn("npx", ["wrangler@4", "dev", "--port", "8799", "--local", "--persist-to", mkdtempSync(join(tmpdir(), "ads-mcp-e2e-")),
   "--var", `DEV_FAKE_SNAP_URL:http://localhost:${S}`, "--var", "SNAP_CLIENT_ID:test-client", "--var", "SNAP_CLIENT_SECRET:test-secret-test-secret-test-secret",
-  "--var", `PUBLIC_URL:${W}`, "--var", "RL_REGISTER_PER_HOUR:20", "--var", "RL_MCP_PER_MIN:80", "--var", `USER_ID_KEY:${"u".repeat(40)}`, "--var", `TOKEN_KEY:${"t".repeat(40)}`, "--var", `ALLOWED_MEMBERS:${members.good};${members.third};${members.fourth}`], { stdio: ["ignore", "pipe", "pipe"], detached: true, cwd: new URL(".", import.meta.url).pathname });
+  "--var", `PUBLIC_URL:${W}`, "--var", "RL_REGISTER_PER_HOUR:20", "--var", "RL_MCP_PER_MIN:80", "--var", `USER_ID_KEY:${"u".repeat(40)}`, "--var", `TOKEN_KEY:${"t".repeat(40)}`, "--var", `ALLOWED_MEMBERS:${members.good};${members.third};${members.fourth};${members.blocked}`, "--var", `BLOCKED_MEMBERS:${members.blocked}`], { stdio: ["ignore", "pipe", "pipe"], detached: true, cwd: new URL(".", import.meta.url).pathname });
 let log = ""; dev.stdout.on("data", (d) => (log += d)); dev.stderr.on("data", (d) => (log += d));
 const stop = () => { try { process.kill(-dev.pid, "SIGTERM"); } catch {} fake.close(); };
 for (let i = 0; i < 60; i++) { try { if ((await fetch(W + "/")).ok) break; } catch {} await new Promise((r) => setTimeout(r, 1000)); }
@@ -86,6 +86,16 @@ try {
   check("home and privacy pages served", (await fetch(W + "/")).ok && (await (await fetch(W + "/privacy")).text()).includes("could decrypt"));
   const fav = await fetch(W + "/favicon.svg");
   check("the logo is served as the site icon, and pages show the brand and links", fav.headers.get("content-type") === "image/svg+xml" && (await fav.text()).includes("<svg") && (await (await fetch(W + "/")).text()).includes("Open source on GitHub"));
+  const terms = await (await fetch(W + "/terms")).text(), support = await (await fetch(W + "/support")).text();
+  check("terms and support pages are served and say the service is unofficial", /not made, endorsed or supported by Snap/.test(terms) && /issues/.test(support));
+  const meta = await fetch(W + "/.well-known/oauth-authorization-server");
+  const metaJson = await meta.json().catch(() => ({}));
+  check("sign-in discovery (what ChatGPT and other apps read first) lists registration, authorize and token", meta.ok && !!metaJson.registration_endpoint && !!metaJson.authorization_endpoint && !!metaJson.token_endpoint, JSON.stringify(metaJson).slice(0, 200));
+  const un = await rpc(null, "tools/list", {});
+  check("an unsigned request gets 401 with a pointer to the resource metadata", un.status === 401 && /resource_metadata/.test(un.headers.get("www-authenticate") ?? ""), String(un.headers.get("www-authenticate")));
+  const prm = await fetch(W + "/.well-known/oauth-protected-resource/mcp");
+  const prmJson = await prm.json().catch(() => ({}));
+  check("protected-resource metadata names this server and its sign-in server", prm.ok && String(prmJson.resource).endsWith("/mcp") && (prmJson.authorization_servers ?? []).length > 0, JSON.stringify(prmJson).slice(0, 200));
   check("no token: /mcp is refused", (await rpc(null, "tools/list", {})).status === 401);
 
   const a = await signIn({ member: members.good, write: false });
@@ -103,6 +113,8 @@ try {
   const write = await (await rpc(a.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ TEST", objective: "TRAFFIC" } })).json();
   check("a write is not allowed without the changes box", /read-only|cannot be applied/i.test(text(write)), text(write).slice(0, 300));
 
+  const blk = await signIn({ member: members.blocked, write: false });
+  check("a blocked member is refused even though they are on the allowed list", blk.cbStatus === 403 && /Not available/.test(blk.cbBody ?? ""), String(blk.cbStatus));
   const bad = await signIn({ member: members.other, write: false });
   check("member not on the allowlist is refused (403, code shown)", bad.cbStatus === 403 && bad.cbBody.includes(members.other), String(bad.cbStatus));
 

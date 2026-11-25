@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Hosted version can be opened to everyone** (`ALLOWED_MEMBERS=*`), with an operator kill switch: `BLOCKED_MEMBERS` refuses chosen members even when everyone is allowed, and `HOSTED_READ_ONLY=1` switches changes off for all. New `/terms` and `/support` pages, linked from the sign-in pages. Sign-in discovery pages are checked in the end-to-end test.
 - **New tool `snap_delivery_check`** (read-only, in the core set, 55 tools): why is an active ad squad not spending? Checks the campaign, the schedule, the ads and their review, the budget, the pixel and the ad account, reads the last days of delivery, and says plainly whether the squad is delivering, blocked (with the reason), or has no clear cause. Snap's own delivery status is passed through. It does not guess: a cut-off ads list is confirmed per squad before anything is called "no ads", blocked squads cost no extra Snapchat requests, and the verdict describes the state now.
 - **Privacy:** `snap_ping` and the setup check no longer return the signed-in person's email, username or internal ids. They show only a masked label (for example `o***@gmail.com`, enough to tell two logins apart) and the member status.
 - **Hosted version:** rate limits (per IP address on the sign-in endpoints, per person on tool calls) and log trimming (90 days, 20,000 lines per log). Deploying adds a second Durable Object class for the limiter.
