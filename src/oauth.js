@@ -1,3 +1,4 @@
+import { matchesAll, normalize } from "./find.js";
 // Connecting an ad account: the authorization link, reading the code back, exchanging it for a refresh token, and listing the
 // ad accounts the login can see. Shared by the `setup` command and the in-chat snap_connect tools.
 import { randomBytes } from "node:crypto";
@@ -52,6 +53,23 @@ export async function exchangeCode({ clientId, clientSecret, redirectUri = DEFAU
 }
 
 // Every ad account the authorized login can see, across its organizations.
+// Choose an ad account by id, or by name (every word typed must appear in the name; an exact name wins). One match is chosen; several are
+// returned as candidates for the person to pick; none means nothing matched.
+export function pickAccount(accounts, { id, name } = {}) {
+  if (id) {
+    const hit = accounts.find((a) => a.id === id);
+    return hit ? { chosen: hit } : { none: true };
+  }
+  const q = normalize(name);
+  if (!q) return { none: true };
+  const exact = accounts.filter((a) => normalize(a.name) === q);
+  if (exact.length === 1) return { chosen: exact[0] };
+  const words = q.split(" ");
+  const hits = accounts.filter((a) => matchesAll(a.name, words));
+  if (hits.length === 1) return { chosen: hits[0] };
+  return hits.length ? { candidates: hits } : { none: true };
+}
+
 export async function listAdAccounts(client) {
   const data = await client.request("GET", "/me/organizations", { query: { with_ad_accounts: "true" } });
   const rows = [];
