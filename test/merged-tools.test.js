@@ -81,11 +81,11 @@ test("SNAP_TOOLSETS still hides merged tools by group, and legacy aliases follow
 
 import { CORE_TOOLS } from "../src/toolsets.js";
 
-test("core: every core tool exists, the set is about 40, and it covers reading, checking and launching", async () => {
+test("core: every core tool exists, the set stays small (at most 60), and it covers reading, checking and launching", async () => {
   const all = await setup();
   const names = new Set((await all.client.listTools()).tools.map((x) => x.name));
   assert.deepEqual(CORE_TOOLS.filter((n) => !names.has(n)), [], "every core tool exists");
-  assert.ok(CORE_TOOLS.length >= 30 && CORE_TOOLS.length <= 50, `${CORE_TOOLS.length} core tools`);
+  assert.ok(CORE_TOOLS.length >= 30 && CORE_TOOLS.length <= 60, `${CORE_TOOLS.length} core tools`);
   for (const need of ["snap_ping", "snap_report", "snap_health_check", "snap_create_campaign", "snap_create_adsquad", "snap_create_creative", "snap_create_ad", "snap_upload_media", "snap_set_status", "snap_set_daily_budget", "snap_undo"]) assert.ok(CORE_TOOLS.includes(need), need);
   const core = await setup({ env: { SNAP_TOOLSETS: "core" } });
   assert.deepEqual((await core.client.listTools()).tools.map((x) => x.name).sort(), [...CORE_TOOLS].sort());

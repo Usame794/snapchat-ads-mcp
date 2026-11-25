@@ -1,6 +1,6 @@
 # Architecture and design notes
 
-For contributors. Unofficial MCP server (Node ESM) for the Snapchat Marketing API: 80 tools (48 in the default core set), all tests mocked (`npm test`). It runs locally over stdio, and the same tool code also runs as a private-test hosted Worker (`remote/`, see below). Read `README.md` first for setup and the tool table.
+For contributors. Unofficial MCP server (Node ESM) for the Snapchat Marketing API: 80 tools (54 in the default core set), all tests mocked (`npm test`). It runs locally over stdio, and the same tool code also runs as a private-test hosted Worker (`remote/`, see below). Read `README.md` first for setup and the tool table.
 
 ## Architecture (src/)
 - `portfolio.js`: several accounts side by side, from the settings files the owner lists in SNAP_PORTFOLIO_FILES (read-only).
