@@ -177,3 +177,28 @@ test("setup card: account banner, checklist with fixes, limits, and Run check ag
   assert.deepEqual(calls, ["snap_setup_check"]);
   await page.close();
 });
+
+// The cards use their own palette: dark when the chat app says dark (even if it also sends light colors), and the Light/Dark button on the card overrides it.
+test("cards: follow the app's dark theme, ignore its light colors, and the Light/Dark button switches", { skip }, async () => {
+  const t = await setup();
+  const result = await t.raw("snap_campaign_board", {});
+  const { page, frame } = await open(pageFor("board.html"), { tool: "snap_campaign_board", input: {}, result }, (n, a) => t.raw(n, a), "board-dark", "dark");
+  await frame.getByRole("button", { name: "Light mode" }).waitFor({ timeout: 15000 });
+  const bg = () => frame.locator("body").evaluate((b) => getComputedStyle(b).backgroundColor);
+  assert.equal(await bg(), "rgb(20, 22, 27)"); // dark palette
+  await frame.getByRole("button", { name: "Light mode" }).click();
+  await frame.getByRole("button", { name: "Dark mode" }).waitFor({ timeout: 5000 });
+  assert.equal(await bg(), "rgb(255, 255, 255)"); // switched to light
+  await frame.getByRole("button", { name: "Dark mode" }).click();
+  assert.equal(await bg(), "rgb(20, 22, 27)"); // and back
+  await page.close();
+});
+
+test("cards: every page carries the shared theme and has no leftover placeholders", () => {
+  for (const f of ["dashboard.html", "board.html", "preview.html", "history.html", "setup.html", "advice.html"]) {
+    const html = pageFor(f);
+    assert.match(html, /--accent:/, f);
+    assert.ok(!html.includes("<!--BRIDGE-->"), f);
+    assert.ok(html.indexOf("</style>\n</head>") > 0, f);
+  }
+});
