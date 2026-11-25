@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **New tool `snap_start_here`** (read-only, core set, now 57 tools): a first-run guide for someone who just connected. Who is connected (masked), whether changes are allowed, the limits, the active ad account or the list to choose from, a snapshot of campaigns and ad squads, a warning about active ad squads under paused campaigns, and a short list of things to say next.
 - **New tool `snap_find`** (read-only, core set, now 56 tools): find campaigns, ad squads or ads by name and get their ids, with the parent campaign and ad squad budgets. Every word must match, in any order; accents and Arabic letter variants (أ/ا, ة/ه, ى/ي) are ignored.
 - **Choose an ad account by name:** `snap_connect` (local and hosted) accepts `ad_account_name` as well as the id. One match is chosen, several are listed for you to pick.
 

@@ -110,6 +110,8 @@ try {
   check("card resource carries Claude's sandbox domain for this server address", domBody.result?.contents?.[0]?._meta?.ui?.domain === expected, JSON.stringify(domBody.result?.contents?.[0]?._meta));
   const camps = await (await rpc(a.token, "tools/call", { name: "snap_list_campaigns", arguments: {} })).json();
   check("real tool reaches (fake) Snapchat as that user's account", text(camps).includes(`Campaign of ${members.good}`), text(camps).slice(0, 300));
+  const start = await (await rpc(a.token, "tools/call", { name: "snap_start_here", arguments: {} })).json();
+  check("the first-run guide works on the hosted server: connected, states read-only, shows only a masked login", /"connected": true/.test(text(start)) && /READ-ONLY/.test(text(start)) && /"signed_in_as":\s*(null|"[^"]*\*\*\*[^"]*")/.test(text(start)), text(start).slice(0, 300));
   const write = await (await rpc(a.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ TEST", objective: "TRAFFIC" } })).json();
   check("a write is not allowed without the changes box", /read-only|cannot be applied/i.test(text(write)), text(write).slice(0, 300));
 
