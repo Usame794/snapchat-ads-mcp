@@ -86,6 +86,18 @@ export class UserSession extends DurableObject {
     return this.client;
   }
 
+  // Cloudflare's free plan allows 50 outgoing requests per call. A tool that would go over (a huge account read in full) gets a plain
+  // message at 40, which leaves room for token refreshes and retries, instead of Cloudflare's cryptic error. One counter per call.
+  limited(base) {
+    const client = Object.create(base);
+    let used = 0;
+    client.request = async (...args) => {
+      if (++used > 40) throw new Error("This account is too big to read in one step on the free hosting plan (Cloudflare allows about 50 outgoing requests per call). Ask about one campaign or ad squad instead, for example find it by name first with snap_find, then use its id.");
+      return base.request.apply(base, args);
+    };
+    return client;
+  }
+
   // sha256 of the exact connector address, first 32 hex characters, plus claudemcpcontent.com (Anthropic's documented format).
   async cardDomain() {
     const url = `${String(this.env.PUBLIC_URL ?? "").replace(/\/+$/, "")}/mcp`;
@@ -100,7 +112,8 @@ export class UserSession extends DurableObject {
     const gate = check(this.hits, perMin, 60_000);
     if (!gate.allowed) return new Response(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32029, message: `Too many requests. Wait ${gate.retryAfter} seconds and try again.` } }), { status: 429, headers: { "Content-Type": "application/json", "Retry-After": String(gate.retryAfter) } });
     useAppDomain(await this.cardDomain());
-    const client = await this.snapClient();
+    const base = await this.snapClient();
+    const client = base ? this.limited(base) : null;
     if (!client) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Not connected to Snapchat. Disconnect and sign in again." } }, 401);
     const writes = req.headers.get("x-writes") === "1";
     const server = new McpServer({ name: "ads-mcp-for-snapchat", version: "0.10.0-hosted", ...BRAND }, { instructions: INSTRUCTIONS });
