@@ -1,17 +1,40 @@
 # Ads MCP for Snapchat
 
-An [MCP](https://modelcontextprotocol.io) server that runs on your own computer, and lets an AI assistant (Claude Code, Claude Desktop and other MCP clients) work with **your own** Snapchat ad account: read performance, audit campaigns, and make careful, reviewable changes. It also turns creators' **ad codes** into paused ads. There is also a **hosted private test** that needs no install (see [Hosted version](#hosted-version)).
+An [MCP](https://modelcontextprotocol.io) server, available as a **hosted connector (nothing to install)** or **on your own computer**, that lets an AI assistant (Claude Code, Claude Desktop and other MCP clients) work with **your own** Snapchat ad account: read performance, audit campaigns, and make careful, reviewable changes. It also turns creators' **ad codes** into paused ads.
 
 > **Unofficial.** Not affiliated with or endorsed by Snap Inc. This tool can change real ad campaigns that spend real money. You use it at your own risk (see LICENSE). Check Snap's developer terms for your own use. Review every preview before approving.
 
 ## Get started in 2 minutes
-**Claude Desktop (no terminal):** download `ads-mcp-for-snapchat-<version>.mcpb` from the [latest release](https://github.com/Usame794/snapchat-ads-mcp/releases/latest), open it, leave Client ID and secret empty, then ask Claude: "Connect my Snapchat ad account." Log in with Snapchat and pick the ad account. In the Desktop extension, changes are **allowed from the start** (Read-only is off by default): each one is previewed and needs your approval, everything created starts paused, and the daily budget limit starts at 500 (change it in the extension's settings). Switch Read-only on there if you only want to look. It also starts with the **core** tool set (62 everyday tools); type `all` in its Tool set field to see all 83.
+
+### Option 1 (easiest): the hosted connector, nothing to install
+1. In your AI app, add this address as a **custom connector**:
+   ```
+   https://ads-mcp-remote.ads-mcp.workers.dev/mcp
+   ```
+   In Claude: **Settings, Connectors, Add custom connector**, name it `Ads MCP for Snapchat`, and paste the address. Other apps that support remote MCP servers with sign-in use the same address (only Claude has been tested so far).
+2. Press **Connect** and sign in with the same Snapchat login you use for Ads Manager. It is **read-only** unless you tick "allow changes" on the page. Finish it in one tab within a few minutes.
+3. In a new chat say: **"Use snap_start_here"**. Pick your ad account by name, then ask in plain words: "How is my account doing this week?", "Which active ad squads are not spending, and why?", "Show my campaigns".
+
+This is **unofficial** and run by one independent maintainer. Before you sign in, read [what the hosted version stores](#hosted-version) (your Snapchat login token is kept, encrypted, so the service can act for you; you can delete everything with `snap_disconnect` and revoke the app in Snapchat at any time).
+
+### Option 2: on your own computer (private, no third-party server)
+Pick this if you do not want any server run by someone else to hold your Snapchat login.
+
+**Claude Desktop (no terminal):** download `ads-mcp-for-snapchat-<version>.mcpb` from the [latest release](https://github.com/Usame794/snapchat-ads-mcp/releases/latest), open it, leave Client ID and secret empty, then ask Claude: "Connect my Snapchat ad account." You log in with Snapchat in your browser and pick your ad account.
 
 **Claude Code, Cursor, VS Code or a terminal:**
 ```bash
 npx -y ads-mcp-for-snapchat setup
 ```
 Choose **1. Shared login**, log in with Snapchat, pick the ad account, and press Enter at the safety question (it starts read-only; nothing can be changed until you allow it). Then check everything with `npx -y ads-mcp-for-snapchat verify`.
+
+| | Hosted (Option 1) | On your computer (Option 2) |
+|---|---|---|
+| Install | none | one file or one command |
+| Where your login token lives | encrypted on the maintainer's Cloudflare account | only on your computer |
+| Interactive cards in Claude | yes | not in the Claude Desktop extension |
+| Works with ChatGPT and other remote-only apps | designed for it, not tested yet | no |
+| Folder uploads and customer-list files | no | yes |
 
 ## How this relates to Snap's own Ads MCP server
 Snap runs its own hosted **Ads MCP server** (see Snap's developer documentation). According to Snap's documentation it is **read-only**: an agent can read Snapchat Ads data but cannot create, update or delete anything, and it works with several AI apps without installing anything.
@@ -25,7 +48,7 @@ This project is unofficial and is not made, endorsed or supported by Snap. It ru
 ## What it is, and what it is not
 - **The local version runs on your machine, with your own ad account.** You connect with a normal Snapchat login (the shared login service) or with your own Snapchat OAuth app. No ad account data leaves your computer except to Snap's API.
 - **It is a safety-first tool, not an autopilot.** Writes are previewed first, created things start paused, and there are hard limits on money. See "Safety rules" below, and read "What the approval token is not".
-- **The local version is not a public service.** Do not expose it on the internet. For apps that only accept remote MCP servers there is the separate, invitation-only [hosted test](#hosted-version); ChatGPT is not tested yet.
+- **The local version is not a public service.** Do not expose it on the internet. For apps that only accept remote MCP servers there is the separate [hosted version](#hosted-version), open to anyone with a Snapchat login; ChatGPT is not tested yet.
 - **Money limits are in your account's currency.** Defaults (`SNAP_MAX_DAILY_BUDGET=1000`, `SNAP_MAX_BID=50`) are deliberately conservative; set your own in `.env`.
 
 ## Snap's terms and data

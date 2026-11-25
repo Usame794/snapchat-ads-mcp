@@ -1,6 +1,6 @@
 # Privacy
 
-Ads MCP for Snapchat is open-source software that runs **on your own computer**. This page covers the optional **shared login service**, the tool itself, and the separate **hosted private test**.
+Ads MCP for Snapchat is open-source software that runs **on your own computer**. This page covers the optional **shared login service**, the tool itself, and the separate **hosted version**.
 
 ## The tool (on your computer)
 - Your settings, the change log and exports stay on your computer. Nothing is sent to the maintainer.
@@ -27,8 +27,8 @@ The service lets you log in with Snapchat without creating your own Snapchat app
 - If you prefer, skip the shared login and use your own Snapchat OAuth app (see the README). You can also run your own copy of the service (`broker/README.md`).
 - To stop access: revoke the app in Snapchat Business Manager and delete your settings file.
 
-## The hosted version (private test, invitation only)
-This is separate from the local tool. It runs on the maintainer's Cloudflare account. The operator may limit who can sign in. If you use it:
+## The hosted version
+This is separate from the local tool. It runs on the maintainer's Cloudflare account and is open to anyone with a Snapchat login; the operator may block a person or switch changes off for everyone. If you use it:
 
 **What is stored for you** (in a private database that only your own connection reads)
 - Your Snapchat **refresh token, encrypted**, so the service can act on your ad account for you.
