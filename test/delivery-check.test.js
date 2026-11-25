@@ -52,19 +52,21 @@ test("delivery: a squad that shows impressions is DELIVERING even if a minor war
   assert.ok(!r.next_checks);
 });
 
-// A tiny fake Snapchat for the whole check.
+// A tiny fake Snapchat for the whole check (it answers the scoped requests the check makes).
 function fakeClient({ account = { status: "ACTIVE" }, campaigns = [camp()], squads = [squad()], ads = [ad()], stats = { s1: { impressions: 0, spend: 0 } } } = {}) {
   const calls = [];
   return {
     calls,
     async request(method, path) {
       calls.push(`${method} ${path}`);
+      let m;
       if (/^\/adaccounts\/[^/]+$/.test(path)) return { adaccounts: [{ adaccount: account }] };
-      if (path.endsWith("/campaigns")) return { campaigns: campaigns.map((c) => ({ campaign: c })) };
-      if (path.endsWith("/adsquads")) return { adsquads: squads.map((c) => ({ adsquad: c })) };
-      if (path.endsWith("/ads")) return { ads: ads.map((c) => ({ ad: c })) };
-      const m = /^\/adsquads\/([^/]+)\/stats$/.exec(path);
-      if (m) return { total_stats: [{ total_stat: { stats: stats[m[1]] ?? {} } }] };
+      if (/^\/adaccounts\/[^/]+\/campaigns$/.test(path)) return { campaigns: campaigns.map((c) => ({ campaign: c })) };
+      if ((m = /^\/campaigns\/([^/]+)$/.exec(path))) { const c = campaigns.find((x) => x.id === m[1]); if (!c) throw new Error("404"); return { campaigns: [{ campaign: c }] }; }
+      if ((m = /^\/campaigns\/([^/]+)\/adsquads$/.exec(path))) return { adsquads: squads.filter((x) => x.campaign_id === m[1]).map((c) => ({ adsquad: c })) };
+      if ((m = /^\/adsquads\/([^/]+)$/.exec(path))) { const q = squads.find((x) => x.id === m[1]); if (!q) throw new Error("404"); return { adsquads: [{ adsquad: q }] }; }
+      if ((m = /^\/adsquads\/([^/]+)\/ads$/.exec(path))) return { ads: ads.filter((x) => x.ad_squad_id === m[1]).map((c) => ({ ad: c })) };
+      if ((m = /^\/adsquads\/([^/]+)\/stats$/.exec(path))) return { total_stats: [{ total_stat: { stats: stats[m[1]] ?? {} } }] };
       throw new Error(`unexpected ${path}`);
     },
   };
@@ -78,9 +80,11 @@ test("deliveryCheck: checks only ACTIVE squads, reads only, and summarises", asy
     stats: { s1: { impressions: 900, spend: 12e6 }, s2: { impressions: 0, spend: 0 } },
   });
   const r = await deliveryCheck(c, { adAccountId: "acc", now: NOW });
-  assert.equal(r.checked, 2);
-  assert.deepEqual(r.summary, { delivering: 1, blocked: 1, no_clear_cause: 0, unknown: 0 });
+  assert.equal(r.checked, 1, "the whole-account check looks at ACTIVE campaigns only; squads under a paused campaign are asked about by campaign");
+  assert.deepEqual(r.summary, { delivering: 1, blocked: 0, no_clear_cause: 0, unknown: 0 });
   assert.equal(r.adsquads.find((s) => s.adsquad_id === "s1").spend, 12);
+  const paused = await deliveryCheck(c, { adAccountId: "acc", campaignId: "c2", now: NOW });
+  assert.deepEqual(paused.summary, { delivering: 0, blocked: 1, no_clear_cause: 0, unknown: 0 });
   assert.ok(c.calls.every((x) => x.startsWith("GET ")), "never writes");
   assert.equal(r.window.start_time, "2026-11-22T12:00:00+00:00");
 });
@@ -113,30 +117,39 @@ test("deliveryCheck: numbers are not requested for squads that are blocked anywa
     squads: [squad(), squad({ id: "s2", name: "Two" }), squad({ id: "s3", name: "Three" })],
     ads: [ad(), ad({ id: "a2", ad_squad_id: "s2" }), ad({ id: "a3", ad_squad_id: "s3" })],
   });
-  const r = await deliveryCheck(c, { adAccountId: "acc", now: NOW });
+  const r = await deliveryCheck(c, { adAccountId: "acc", campaignId: "c1", now: NOW });
   assert.equal(r.summary.blocked, 3);
   assert.equal(c.calls.filter((x) => x.endsWith("/stats")).length, 0);
   assert.match(r.adsquads[0].recent_delivery, /blocked right now/);
 });
 
-test("deliveryCheck: a cut-off ads list never produces a false 'no ads': squads are asked directly, and unconfirmed ones are not blocked for it", async () => {
-  const filler = Array.from({ length: 200 }, (_, i) => ad({ id: `f${i}`, ad_squad_id: "other" }));
-  const c = fakeClient({ squads: [squad({ id: "s1" }), squad({ id: "s2", name: "Two" })], ads: [], stats: { s1: { impressions: 10, spend: 1e6 }, s2: { impressions: 10, spend: 1e6 } } });
+test("deliveryCheck: ads that cannot be read are never called 'no ads'", async () => {
+  const c = fakeClient({ squads: [squad({ id: "s1" }), squad({ id: "s2", name: "Two" })], ads: [ad({ id: "real", ad_squad_id: "s1" })], stats: { s1: { impressions: 10, spend: 1e6 }, s2: { impressions: 10, spend: 1e6 } } });
   const orig = c.request.bind(c);
-  c.request = async (m, p, o) => {
-    if (/\/adaccounts\/[^/]+\/ads$/.test(p)) {
-      c.calls.push(`${m} ${p}`);
-      return { ads: filler.map((a) => ({ ad: a })), paging: { next_link: "https://x/ads?cursor=more" } }; // never ends: the list is always cut short
-    }
-    if (p === "/adsquads/s1/ads") { c.calls.push(`${m} ${p}`); return { ads: [{ ad: ad({ id: "real", ad_squad_id: "s1" }) }] }; } // it does have an ad
-    if (p === "/adsquads/s2/ads") { c.calls.push(`${m} ${p}`); throw new Error("rate limited"); } // cannot be confirmed
-    return orig(m, p, o);
-  };
+  c.request = async (m, p, o) => (p === "/adsquads/s2/ads" ? Promise.reject(new Error("rate limited")) : orig(m, p, o));
   const r = await deliveryCheck(c, { adAccountId: "acc", now: NOW });
-  assert.ok(r.ads_list_note);
   const s1 = r.adsquads.find((x) => x.adsquad_id === "s1");
   const s2 = r.adsquads.find((x) => x.adsquad_id === "s2");
-  assert.ok(!s1.findings.some((f) => f.code === "NO_ADS"), "its ad was found by asking directly");
+  assert.ok(!s1.findings.some((f) => f.code === "NO_ADS"));
   assert.ok(!s2.findings.some((f) => f.code === "NO_ADS" && f.blocking), "an unconfirmed squad is not blamed for having no ads");
   assert.ok(s2.findings.some((f) => f.code === "ADS_NOT_VERIFIED" && !f.blocking));
+});
+
+test("deliveryCheck: a huge account stays under the 50-request limit, and asking about one squad or campaign reads only that", async () => {
+  const campaigns = Array.from({ length: 30 }, (_, i) => camp({ id: `c${i}`, name: `Camp ${i}`, status: "ACTIVE" }));
+  const squads = Array.from({ length: 300 }, (_, i) => squad({ id: `s${i}`, name: `Squad ${i}`, campaign_id: `c${i % 30}` }));
+  const ads = squads.map((q, i) => ad({ id: `a${i}`, ad_squad_id: q.id }));
+  const c = fakeClient({ campaigns, squads, ads, stats: {} });
+  const r = await deliveryCheck(c, { adAccountId: "acc", now: NOW });
+  assert.ok(c.calls.length <= 44, `used ${c.calls.length} requests`);
+  assert.equal(r.requests_used, c.calls.length);
+  assert.ok(r.checked >= 1 && r.notes?.some((n) => /Pass campaign_id/.test(n)));
+  const c2 = fakeClient({ campaigns, squads, ads, stats: {} });
+  const r2 = await deliveryCheck(c2, { adAccountId: "acc", campaignId: "c3", now: NOW });
+  assert.ok(c2.calls.length <= 44);
+  assert.ok(c2.calls.every((x) => !/adaccounts\/[^/]+\/(campaigns|adsquads|ads)$/.test(x)), "no account-wide lists");
+  assert.ok(r2.adsquads.every((x) => x.campaign === "Camp 3"));
+  const c3 = fakeClient({ campaigns, squads, ads, stats: {} });
+  await deliveryCheck(c3, { adAccountId: "acc", adsquadId: "s5", now: NOW });
+  assert.ok(c3.calls.length <= 6, `used ${c3.calls.length}`);
 });
