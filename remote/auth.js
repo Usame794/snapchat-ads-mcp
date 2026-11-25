@@ -5,7 +5,7 @@ import { need, userIdFor } from "./crypto.js";
 import { exchangeCode, loadIdentity, snapAuthorizeUrl } from "./snap-identity.js";
 
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const STYLE = "body{font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:2.5rem auto;padding:0 1rem}button{font:inherit;padding:.5rem 1rem;margin-right:.5rem}.warn{background:#fff4d6;padding:.6rem;border-radius:.4rem}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}.warn{background:#4a3b10}}";
+const STYLE = "body{font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:2.5rem auto;padding:0 1rem}button{font:inherit;padding:.5rem 1rem;margin-right:.5rem}.warn{background:#fff4d6;padding:.6rem;border-radius:.4rem}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}a{color:#8ab4ff}.warn{background:#4a3b10}}";
 
 function page(title, body, { headers = new Headers(), status = 200 } = {}) {
   headers.set("Content-Type", "text/html; charset=utf-8");

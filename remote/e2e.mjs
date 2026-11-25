@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const W = "http://localhost:8799", S = 8801;
-const members = { good: "member-good-1", other: "member-other-2", third: "member-third-3" };
+const members = { good: "member-good-1", other: "member-other-2", third: "member-third-3", fourth: "member-fourth-4" };
 let nextMember = members.good, tokenCalls = 0;
 const fake = createServer((req, res) => {
   const u = new URL(req.url, "http://x");
@@ -26,16 +26,20 @@ const fake = createServer((req, res) => {
   const auth = req.headers.authorization ?? "";
   const who = auth.startsWith("Bearer acc-code-") ? auth.slice("Bearer acc-code-".length) : (/^Bearer acc-refreshed-(.+)-\d+$/.exec(auth)?.[1] ?? "unknown");
   if (u.pathname === "/v1/me") return send(200, { me: { id: who } });
-  if (u.pathname === "/v1/me/organizations") return send(200, { organizations: [{ organization: { id: "o1", ad_accounts: [{ id: `acct-${who}`, name: "Test account" }] } }] });
+  if (u.pathname === "/v1/me/organizations") {
+    const two = who === members.third || who === members.fourth; // these two members reach two ad accounts
+    const accts = two ? [{ id: `acct-${who}-a`, name: "First", currency: "USD" }, { id: `acct-${who}-b`, name: "Second", currency: "EUR" }] : [{ id: `acct-${who}`, name: "Test account", currency: "USD" }];
+    return send(200, { organizations: [{ organization: { id: "o1", name: "Org", ad_accounts: accts } }] });
+  }
   if (u.pathname.startsWith("/v1/adaccounts/") && u.pathname.endsWith("/campaigns")) return send(200, { request_status: "SUCCESS", campaigns: [{ sub_request_status: "SUCCESS", campaign: { id: "c1", name: `Campaign of ${who}`, status: "PAUSED", ad_account_id: u.pathname.split("/")[3], updated_at: "2026-01-01T00:00:00Z" } }] });
   send(404, { error: u.pathname });
 });
 await new Promise((r) => fake.listen(S, r));
 
 try { await fetch(W + "/"); console.error("Port 8799 is already in use (a leftover test server?). Stop it first."); process.exit(2); } catch {}
-const dev = spawn("npx", ["wrangler@4", "dev", "--config", "remote/wrangler.toml", "--port", "8799", "--local", "--persist-to", mkdtempSync(join(tmpdir(), "ads-mcp-e2e-")),
+const dev = spawn("npx", ["wrangler@4", "dev", "--port", "8799", "--local", "--persist-to", mkdtempSync(join(tmpdir(), "ads-mcp-e2e-")),
   "--var", `DEV_FAKE_SNAP_URL:http://localhost:${S}`, "--var", "SNAP_CLIENT_ID:test-client", "--var", "SNAP_CLIENT_SECRET:test-secret-test-secret-test-secret",
-  "--var", `PUBLIC_URL:${W}`, "--var", `USER_ID_KEY:${"u".repeat(40)}`, "--var", `TOKEN_KEY:${"t".repeat(40)}`, "--var", `ALLOWED_MEMBERS:${members.good};${members.third}`], { stdio: ["ignore", "pipe", "pipe"], detached: true });
+  "--var", `PUBLIC_URL:${W}`, "--var", `USER_ID_KEY:${"u".repeat(40)}`, "--var", `TOKEN_KEY:${"t".repeat(40)}`, "--var", `ALLOWED_MEMBERS:${members.good};${members.third};${members.fourth}`], { stdio: ["ignore", "pipe", "pipe"], detached: true, cwd: new URL(".", import.meta.url).pathname });
 let log = ""; dev.stdout.on("data", (d) => (log += d)); dev.stderr.on("data", (d) => (log += d));
 const stop = () => { try { process.kill(-dev.pid, "SIGTERM"); } catch {} fake.close(); };
 for (let i = 0; i < 60; i++) { try { if ((await fetch(W + "/")).ok) break; } catch {} await new Promise((r) => setTimeout(r, 1000)); }
@@ -93,6 +97,22 @@ try {
 
   // Two approved people: each only ever reaches their own account and their own log.
   const t3 = await signIn({ member: members.third, write: true });
+  const pick0 = await (await rpc(t3.token, "tools/call", { name: "snap_connect", arguments: {} })).json();
+  check("two accounts: snap_connect lists both and none is chosen yet", text(pick0).includes(`acct-${members.third}-a`) && text(pick0).includes(`acct-${members.third}-b`) && /"current_ad_account": null/.test(text(pick0)), text(pick0).slice(0, 300));
+  const pick1 = await (await rpc(t3.token, "tools/call", { name: "snap_connect", arguments: { ad_account_id: `acct-${members.third}-a` } })).json();
+  check("choosing an account works", /"ok": true/.test(text(pick1)), text(pick1).slice(0, 300));
+  const pick2 = await (await rpc(t3.token, "tools/call", { name: "snap_connect", arguments: { ad_account_id: `acct-${members.third}-b` } })).json();
+  check("with changes allowed, switching accounts from the chat is refused", /cannot be switched/.test(text(pick2)), text(pick2).slice(0, 300));
+  const pick3 = await (await rpc(t3.token, "tools/call", { name: "snap_connect", arguments: { ad_account_id: "acct-someone-else" } })).json();
+  check("an account the sign-in cannot reach is refused", /not one this sign-in can reach/.test(text(pick3)), text(pick3).slice(0, 300));
+  const f4 = await signIn({ member: members.fourth, write: false });
+  await rpc(f4.token, "tools/call", { name: "snap_connect", arguments: { ad_account_id: `acct-${members.fourth}-a` } });
+  const sw = await (await rpc(f4.token, "tools/call", { name: "snap_connect", arguments: { ad_account_id: `acct-${members.fourth}-b` } })).json();
+  check("read-only connection can switch accounts", /"ok": true/.test(text(sw)), text(sw).slice(0, 300));
+  const ping4 = await (await rpc(f4.token, "tools/call", { name: "snap_ping", arguments: {} })).json();
+  check("the chosen account is used from the next request on", text(ping4).includes(`acct-${members.fourth}-b`), text(ping4).slice(0, 400));
+  const pingG = await (await rpc(a.token, "tools/call", { name: "snap_ping", arguments: {} })).json();
+  check("a single account is chosen automatically at sign-in", text(pingG).includes(`acct-${members.good}`), text(pingG).slice(0, 400));
   const c3 = await (await rpc(t3.token, "tools/call", { name: "snap_list_campaigns", arguments: {} })).json();
   const cg = await (await rpc(w.token, "tools/call", { name: "snap_list_campaigns", arguments: {} })).json();
   check("second member sees only their own account", text(c3).includes(`Campaign of ${members.third}`) && !text(c3).includes(members.good), text(c3).slice(0, 200));
