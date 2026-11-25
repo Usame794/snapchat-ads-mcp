@@ -1,3 +1,4 @@
+import { maskLogin } from "./identity.js";
 // Data for the interactive cards that are not reports: the change history (with what can be undone) and the connection and
 // safety check. Both only read. Their cards change things only through snap_undo, with its own preview and approval.
 import { accessSync, constants } from "node:fs";
@@ -68,7 +69,7 @@ export async function setupCheck(client, { cfg, policy, logFile }) {
   try {
     const r = await client.request("GET", "/me");
     me = r.me ?? r;
-    add("login", "Snapchat login", "ok", `Connected${me.display_name ? ` as ${me.display_name}` : ""}.`);
+    add("login", "Snapchat login", "ok", `Connected${maskLogin(me) ? ` as ${maskLogin(me)}` : ""}.`);
   } catch (e) {
     add("login", "Snapchat login", "error", `Not connected (${String(e.message).slice(0, 140)}).`, "Ask: connect my Snapchat ad account (snap_connect).");
   }

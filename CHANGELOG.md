@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Privacy:** `snap_ping` and the setup check no longer return the signed-in person's email, username or internal ids. They show only a masked label (for example `o***@gmail.com`, enough to tell two logins apart) and the member status.
 - **Hosted version:** rate limits (per IP address on the sign-in endpoints, per person on tool calls) and log trimming (90 days, 20,000 lines per log). Deploying adds a second Durable Object class for the limiter.
 - **Catalog (dynamic product) ads:** the six catalog tools (list catalogs, product sets and templates, create a product set and a layout, feed status) are now in the default core set, which grows from 48 to 54 tools. They were hidden before, so an AI app could not see your catalogs.
 - **Cards:** a shared dark and light theme and a cleaner look on all six cards. The cards use their own colors (not the chat app's, which could be light inside a dark chat) and each has a Light mode / Dark mode button. Card addresses now carry a revision (`-r2`), so a redesign is never shown from a chat app's saved copy.
