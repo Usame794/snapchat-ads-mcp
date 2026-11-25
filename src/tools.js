@@ -27,7 +27,7 @@ import { changeHistory, setupCheck } from "./interactive.js";
 import { budgetWarning } from "./budget-warning.js";
 import { audienceInsights, buildTestEvent, capiStatus, capiTest, CAPI_TEST_EVENTS, competitorAds, GALLERY_COUNTRIES, INSIGHT_CATEGORIES } from "./intel.js";
 import { anomalyCheck, blendedRoas, landingPageReport } from "./checks.js";
-import { toolAllowed } from "./toolsets.js";
+import { isCompact, toolAllowed } from "./toolsets.js";
 import { parsePortfolioFiles, portfolioSummary } from "./portfolio.js";
 import { audienceHealth, billingCheck, feedStatus, funnelReport, unusedMedia } from "./hygiene.js";
 import { budgetAdvice, creativeCompare, hourlyReport } from "./advice.js";
@@ -42,6 +42,7 @@ import { executeBulkStatus, loadBulkItems, planBulkStatus } from "./bulk.js";
 import { buildAd, buildCreative, claimAdCode, getMedia, runInfluencerFlow, validateAdCode } from "./influencer.js";
 import { describePolicy, loadPolicy } from "./policy.js";
 import { publicMe } from "./identity.js";
+import { accountAdmin } from "./admin.js";
 import { offsetFor } from "./tz.js";
 import { ApprovalStore, digest, fingerprintOf, stabilizeState } from "./approval.js";
 import { addedDailyBudgetInWindow, auditIntent, auditResult, redact, windowStartMicro } from "./audit-log.js";
@@ -116,9 +117,19 @@ export function registerTools(server, client, env = process.env, { approvals: in
   const registerTool = server.registerTool.bind(server);
   // Every tool gets the same documentation pass: parameters without a description get one from tool-docs.js, and tools whose
   // description has no "use this / not that" pointer get one. Nothing about what a tool does changes.
+  // Compact mode (the "lite" tool set, or SNAP_COMPACT=1, which the hosted version uses): the first sentence of each description and
+  // short parameter descriptions, so the tool list costs the AI far fewer tokens. What a tool does does not change.
+  const compact = isCompact(policy.toolsets) || env.SNAP_COMPACT === "1";
+  const firstSentence = (text, max) => {
+    const t = String(text ?? "").replace(/\s+/g, " ").trim();
+    const m = /^(.+?[.!?])(\s|$)/.exec(t);
+    const one = m ? m[1] : t;
+    return one.length > max ? `${one.slice(0, max - 1).trimEnd()}…` : one;
+  };
   const documented = (name, config) => {
     const next = { ...config };
     const hint = TOOL_HINTS[name];
+    if (compact && next.description) next.description = firstSentence(next.description, 220);
     if (hint && next.description && !next.description.includes(hint)) next.description = `${next.description} ${hint}`;
     // Cards (MCP Apps): the dashboard and board tools show their own card; every tool that previews a change shows the preview card.
     const card = APP_TOOLS[name] ?? (next.inputSchema?.shape?.confirm ? APP_URIS.preview : null);
@@ -126,7 +137,11 @@ export function registerTools(server, client, env = process.env, { approvals: in
     const shape = next.inputSchema?.shape;
     if (shape) {
       const filled = {};
-      for (const [key, schema] of Object.entries(shape)) filled[key] = !schema.description && PARAM_DOCS[key] ? schema.describe(PARAM_DOCS[key]) : schema;
+      for (const [key, schema] of Object.entries(shape)) {
+        let f = !schema.description && PARAM_DOCS[key] ? schema.describe(PARAM_DOCS[key]) : schema;
+        if (compact && f.description) f = f.describe(firstSentence(f.description, 110));
+        filled[key] = f;
+      }
       next.inputSchema = z.object(filled).strict();
     }
     return next;
@@ -1039,6 +1054,15 @@ export function registerTools(server, client, env = process.env, { approvals: in
       shape: {},
     },
     () => billingCheck(client, { adAccountId: account() }),
+  );
+
+  read(
+    "snap_account_admin",
+    {
+      description: "Who and what is behind this ad account? (read-only) Its settings (status, currency, time zone, billing type, spend cap), the organization's billing centers, and how many people have access with which role (emails masked). Never changes anything; funding sources and card expiry are in snap_billing_check.",
+      shape: {},
+    },
+    () => accountAdmin(client, { adAccountId: account() }),
   );
 
   read(
