@@ -105,7 +105,7 @@ const brief = (o) => ({
 const id = () => z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "must be an id (letters, digits, '-' or '_')");
 const TWO_STEP = " Two steps: confirm=false returns a preview and an approval_token; to apply, repeat the same arguments with confirm=true and that approval_token.";
 
-export function registerTools(server, client, env = process.env) {
+export function registerTools(server, client, env = process.env, { approvals: injectedApprovals } = {}) {
   // Safety settings are parsed once, here. Invalid settings throw, so the server does not start with a limit switched off.
   const policy = loadPolicy(env);
   // SNAP_TOOLSETS hides whole groups of tools (see toolsets.js). Prompts and settings are not affected.
@@ -244,7 +244,8 @@ export function registerTools(server, client, env = process.env) {
   // One change log per settings file: with SNAP_ENV_FILE (one file per ad account) the log sits next to it, so 24-hour limits,
   // undo and the audit trail of two accounts never mix. SNAP_LOG_FILE overrides; without either, changes.log.jsonl.
   const logFile = env.SNAP_LOG_FILE || (env.SNAP_ENV_FILE ? `${env.SNAP_ENV_FILE}.log.jsonl` : LOG_FILE);
-  const approvals = new ApprovalStore({ ttlMs: policy.approvalTtlSeconds * 1000, repeatWindowMs: policy.repeatWindowSeconds * 1000 });
+  // A hosted build builds the server again for every request, so it hands in a store that keeps its codes between requests.
+  const approvals = injectedApprovals ?? new ApprovalStore({ ttlMs: policy.approvalTtlSeconds * 1000, repeatWindowMs: policy.repeatWindowSeconds * 1000 });
   const ownership = new Ownership(client);
   // Pixel and audience ids given as arguments must belong to the configured ad account. (A pixel set in the settings file is the
   // owner's own choice and is not re-checked.) Snap may refuse a foreign id itself, but this server does not rely on that.

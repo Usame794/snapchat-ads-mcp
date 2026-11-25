@@ -10,6 +10,7 @@ import { join } from "node:path";
 const W = "http://localhost:8799", S = 8801;
 const members = { good: "member-good-1", other: "member-other-2", third: "member-third-3", fourth: "member-fourth-4" };
 let nextMember = members.good, tokenCalls = 0;
+const applied = []; // writes that reached the fake Snapchat
 const fake = createServer((req, res) => {
   const u = new URL(req.url, "http://x");
   const send = (code, obj, h = {}) => { res.writeHead(code, { "content-type": "application/json", ...h }); res.end(JSON.stringify(obj)); };
@@ -31,7 +32,16 @@ const fake = createServer((req, res) => {
     const accts = two ? [{ id: `acct-${who}-a`, name: "First", currency: "USD" }, { id: `acct-${who}-b`, name: "Second", currency: "EUR" }] : [{ id: `acct-${who}`, name: "Test account", currency: "USD" }];
     return send(200, { organizations: [{ organization: { id: "o1", name: "Org", ad_accounts: accts } }] });
   }
-  if (u.pathname.startsWith("/v1/adaccounts/") && u.pathname.endsWith("/campaigns")) return send(200, { request_status: "SUCCESS", campaigns: [{ sub_request_status: "SUCCESS", campaign: { id: "c1", name: `Campaign of ${who}`, status: "PAUSED", ad_account_id: u.pathname.split("/")[3], updated_at: "2026-01-01T00:00:00Z" } }] });
+  if (req.method === "GET" && u.pathname.startsWith("/v1/adaccounts/") && u.pathname.endsWith("/campaigns")) return send(200, { request_status: "SUCCESS", campaigns: [{ sub_request_status: "SUCCESS", campaign: { id: "c1", name: `Campaign of ${who}`, status: "PAUSED", ad_account_id: u.pathname.split("/")[3], updated_at: "2026-01-01T00:00:00Z" } }] });
+  if (req.method === "GET" && /^\/v1\/adaccounts\/[^/]+$/.test(u.pathname)) { const id = u.pathname.split("/")[3]; return send(200, { request_status: "SUCCESS", adaccounts: [{ sub_request_status: "SUCCESS", adaccount: { id, name: "Test account", currency: "USD", status: "ACTIVE", updated_at: "2026-01-01T00:00:00Z" } }] }); }
+  if (req.method === "POST" && /\/v1\/adaccounts\/[^/]+\/campaigns$/.test(u.pathname)) {
+    let body = ""; req.on("data", (d) => (body += d)); req.on("end", () => {
+      const c = JSON.parse(body || "{}").campaigns?.[0] ?? {};
+      applied.push({ path: u.pathname, name: c.name, status: c.status });
+      send(200, { request_status: "SUCCESS", campaigns: [{ sub_request_status: "SUCCESS", campaign: { id: "new-campaign-1", ad_account_id: u.pathname.split("/")[3], updated_at: "2026-11-25T00:00:00Z", ...c } }] });
+    }); return;
+  }
+  if (u.pathname === "/v1/campaigns/new-campaign-1") return send(200, { request_status: "SUCCESS", campaigns: [{ sub_request_status: "SUCCESS", campaign: { id: "new-campaign-1", name: "ZZ APPLY", status: "PAUSED", updated_at: "2026-11-25T00:00:00Z" } }] });
   send(404, { error: u.pathname });
 });
 await new Promise((r) => fake.listen(S, r));
@@ -123,6 +133,21 @@ try {
   check("first member still sees only their own account", text(cg).includes(`Campaign of ${members.good}`) && !text(cg).includes(members.third));
   const h3 = await (await rpc(t3.token, "tools/call", { name: "snap_change_history", arguments: {} })).json();
   check("second member's change history does not contain the first member's preview", !text(h3).includes("ZZ TEST"), text(h3).slice(0, 200));
+
+  // The part that matters most: a preview on one request, the apply on another.
+  const prev = await (await rpc(t3.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ APPLY", objective: "TRAFFIC" } })).json();
+  const tok = /"approval_token":\s*"([^"]+)"/.exec(text(prev))?.[1];
+  check("preview gives an approval code and sends nothing to Snapchat", !!tok && applied.length === 0, text(prev).slice(0, 300));
+  const app1 = await (await rpc(t3.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ APPLY", objective: "TRAFFIC", confirm: true, approval_token: tok } })).json();
+  check("the code from the preview works on the next request (campaign created, PAUSED)", applied.length === 1 && applied[0].status === "PAUSED" && applied[0].name === "ZZ APPLY", `${JSON.stringify(applied)} :: ${text(app1).slice(0, 1500)}`);
+  const app2 = await (await rpc(t3.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ APPLY", objective: "TRAFFIC", confirm: true, approval_token: tok } })).json();
+  check("the same code cannot be used twice", applied.length === 1 && /already used|Nothing/i.test(text(app2)), `${applied.length} :: ${text(app2).slice(0, 300)}`);
+  const bogus = await (await rpc(t3.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ APPLY 2", objective: "TRAFFIC", confirm: true, approval_token: "apr_invented" } })).json();
+  check("an invented code is refused and sends nothing", applied.length === 1 && /Unknown approval_token/.test(text(bogus)), text(bogus).slice(0, 200));
+  const prevA = await (await rpc(t3.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ OTHER", objective: "TRAFFIC" } })).json();
+  const tokA = /"approval_token":\s*"([^"]+)"/.exec(text(prevA))?.[1];
+  const wrongArgs = await (await rpc(t3.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ DIFFERENT NAME", objective: "TRAFFIC", confirm: true, approval_token: tokA } })).json();
+  check("a code cannot be used for different arguments", applied.length === 1 && /changed|not the same|Nothing was sent/i.test(text(wrongArgs)), text(wrongArgs).slice(0, 300));
 
   const dis0 = await (await rpc(w.token, "tools/call", { name: "snap_disconnect", arguments: {} })).json();
   check("disconnect asks for confirm first", /confirm=true/.test(text(dis0)));
