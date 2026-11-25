@@ -37,6 +37,10 @@ button.primary:hover:not(:disabled){filter:brightness(1.08)}
 .badge{background:color-mix(in srgb,var(--warn) 14%,transparent)}
 .badge.done{background:color-mix(in srgb,var(--good) 14%,transparent)}
 .badge.off{background:transparent}
+.badge.perm{border-color:var(--bad);color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
+button.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+:root[data-theme=dark] button.danger{color:#14161b}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) button.danger{color:#14161b}}
 .pill.on{background:color-mix(in srgb,var(--good) 14%,transparent)}
 .pill.flag{background:color-mix(in srgb,var(--warn) 14%,transparent)}
 .impact{background:var(--warnbg);border-color:var(--warnline);border-radius:12px}

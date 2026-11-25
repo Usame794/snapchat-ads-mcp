@@ -80,6 +80,6 @@ test("the card pages ship in the npm package and the Desktop extension", () => {
 
 test("card addresses carry a revision, so a redesigned card is never served from a chat app's saved copy", async () => {
   const { APP_URIS, CARD_REVISION } = await import("../src/apps.js");
-  assert.ok(Number.isInteger(CARD_REVISION) && CARD_REVISION >= 2);
+  assert.ok(Number.isInteger(CARD_REVISION) && CARD_REVISION >= 3);
   for (const [name, u] of Object.entries(APP_URIS)) assert.equal(u, `ui://snap-ads/${name}-r${CARD_REVISION}`);
 });
