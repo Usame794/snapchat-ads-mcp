@@ -1,16 +1,21 @@
 # Changelog
 
-## Unreleased
-- **Hosted version can be opened to everyone** (`ALLOWED_MEMBERS=*`), with an operator kill switch: `BLOCKED_MEMBERS` refuses chosen members even when everyone is allowed, and `HOSTED_READ_ONLY=1` switches changes off for all. New `/terms` and `/support` pages, linked from the sign-in pages. Sign-in discovery pages are checked in the end-to-end test.
-- **New tool `snap_delivery_check`** (read-only, in the core set, 55 tools): why is an active ad squad not spending? Checks the campaign, the schedule, the ads and their review, the budget, the pixel and the ad account, reads the last days of delivery, and says plainly whether the squad is delivering, blocked (with the reason), or has no clear cause. Snap's own delivery status is passed through. It does not guess: a cut-off ads list is confirmed per squad before anything is called "no ads", blocked squads cost no extra Snapchat requests, and the verdict describes the state now.
-- **Privacy:** `snap_ping` and the setup check no longer return the signed-in person's email, username or internal ids. They show only a masked label (for example `o***@gmail.com`, enough to tell two logins apart) and the member status.
-- **Hosted version:** rate limits (per IP address on the sign-in endpoints, per person on tool calls) and log trimming (90 days, 20,000 lines per log). Deploying adds a second Durable Object class for the limiter.
-- **Catalog (dynamic product) ads:** the six catalog tools (list catalogs, product sets and templates, create a product set and a layout, feed status) are now in the default core set, which grows from 48 to 54 tools. They were hidden before, so an AI app could not see your catalogs.
-- **Cards:** a shared dark and light theme and a cleaner look on all six cards. The cards use their own colors (not the chat app's, which could be light inside a dark chat) and each has a Light mode / Dark mode button. Card addresses now carry a revision (`-r2`), so a redesign is never shown from a chat app's saved copy.
-- **Name and icon:** the server now introduces itself with a title, description, website and icon (`assets/logo.svg`).
-- **Hosted version** (`remote/`, private test on Cloudflare): sign-in with Snapchat, per-user encrypted storage, read-only unless the person allows changes, the same previews, limits and approval codes. Not part of the npm package.
-- **Docs:** README (hosted section, corrected Desktop setup text), ARCHITECTURE, PRIVACY, SECURITY and CONTRIBUTING now describe the hosted private test.
+## 0.10.0 (2026-11-25)
+The biggest release so far. It also contains 0.9.10, which was never published on its own.
+
+**New**
+- **Hosted version** (`remote/`, not part of the npm package): the same tools as a connector you add by address in an AI app that supports remote MCP servers, running on Cloudflare. Sign in with Snapchat, read-only unless you allow changes, the same previews, approval codes and spending limits, one private database per person, `snap_disconnect` to delete your data. The operator can open or restrict sign-in (`ALLOWED_MEMBERS`, `*` for everyone), block a person (`BLOCKED_MEMBERS`) and switch changes off for everyone (`HOSTED_READ_ONLY=1`). It has rate limits and log trimming, and serves `/terms`, `/privacy` and `/support`. It is unofficial, has not had an independent security review, and was tested with Claude only.
+- **`snap_delivery_check`** (read-only, core set): why is an active ad squad not spending? Checks the campaign, schedule, ads and their review, budget, pixel and ad account, and says whether each squad is delivering, blocked (with the reason) or has no clear cause. It never guesses: a cut-off ads list is confirmed per squad, and blocked squads cost no extra Snapchat requests.
+- **Catalog (dynamic product) ads** are reachable from the default tool set: the six catalog tools (list catalogs, product sets and templates, create a product set and a layout, feed status) joined the core set, which is now 55 tools.
+- **Cards:** a shared dark and light theme and a cleaner look on all six cards, a Light mode / Dark mode button on each, a clear delete card (names what goes, says it is permanent, asks you to type the name), and a revision number in every card address so a redesign is never served from a chat app's saved copy.
+- **Name, description, website and icon** for the server (`assets/logo.svg`).
+
+**Safer**
+- **Privacy:** `snap_ping` and the setup check no longer return the signed-in person's email, username or internal ids, only a masked label and the member status.
+- The undo preview now says where the item ends up ("back to daily budget 5").
 - Change log and audit log storage moved behind a small storage layer (files by default; no change for the local server).
+
+**Docs:** README, ARCHITECTURE, PRIVACY, SECURITY and CONTRIBUTING describe the hosted version honestly, including what it lacks.
 
 ## 0.9.10 (2026-11-21)
 - The server now writes one line to the app's log saying which app connected and whether that app says it can show cards. It contains no account data. Use it to find out why a card does not appear.
