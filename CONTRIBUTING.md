@@ -15,6 +15,8 @@ npm ci
 npm test
 npm audit --omit=dev
 ```
+The hosted version in `remote/` has an end-to-end check that runs the sign-in, tools and approvals against a fake Snapchat in the local Workers runtime: `cd remote && npm install && cd .. && node remote/e2e.mjs` (it is not part of `npm test`, because it needs wrangler). Run it when you touch `remote/` or the storage and approval code.
+
 Add tests for every change: the normal case, invalid input, and the case where it should be refused. Describe in the pull request what you verified against a mock and what only the real API can confirm.
 
 ## Reporting security problems
