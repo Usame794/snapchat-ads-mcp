@@ -423,7 +423,7 @@ test("a failed execution is recorded as failed, and an unverifiable one is repor
 test("read-only tools still work and are unaffected by the write gate", async () => {
   const t = await setup();
   const ping = (await t.call("snap_ping", {})).data;
-  assert.deepEqual([ping.ok, ping.me.display_name, ping.ad_account, ping.safety_limits.maxDailyBudget, ping.safety_limits.maxAddedDailyBudget24h], [true, "Tester", "acc-1", 1000, 10000]);
+  assert.deepEqual([ping.ok, ping.me.signed_in_as, ping.ad_account, ping.safety_limits.maxDailyBudget, ping.safety_limits.maxAddedDailyBudget24h], [true, "T***", "acc-1", 1000, 10000]);
   assert.deepEqual((await t.call("snap_list_campaigns", {})).data.map((c) => c.id), ["c1", "c2"]);
   assert.deepEqual((await t.call("snap_list_campaigns", { status: "PAUSED" })).data.map((c) => c.id), ["c2"]);
   assert.deepEqual((await t.call("snap_list_adsquads", { campaign_id: "c2" })).data.map((s) => [s.id, s.daily_budget]), [["s3", 30], ["s4", 50], ["s5", 70]]);

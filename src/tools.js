@@ -39,6 +39,7 @@ import { executeCloneAd, loadTargets, planCloneAd } from "./clone-ad.js";
 import { executeBulkStatus, loadBulkItems, planBulkStatus } from "./bulk.js";
 import { buildAd, buildCreative, claimAdCode, getMedia, runInfluencerFlow, validateAdCode } from "./influencer.js";
 import { describePolicy, loadPolicy } from "./policy.js";
+import { publicMe } from "./identity.js";
 import { ApprovalStore, digest, fingerprintOf, stabilizeState } from "./approval.js";
 import { addedDailyBudgetInWindow, auditIntent, auditResult, redact, windowStartMicro } from "./audit-log.js";
 import { Ownership } from "./ownership.js";
@@ -473,7 +474,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
 
   read("snap_ping", { description: "Check the Snap credentials work, show who is authorized, and show the safety limits this server is running with." }, async () => {
     const me = await client.request("GET", "/me");
-    return { ok: true, me: me.me ?? me, ad_account: cfg.account ?? null, safety_limits: describePolicy(policy) };
+    return { ok: true, me: publicMe(me.me ?? me), ad_account: cfg.account ?? null, safety_limits: describePolicy(policy) };
   });
 
   // Connecting from inside the chat (Claude Desktop extension, no terminal). The Client ID and secret come from the app's
