@@ -3,7 +3,7 @@ import { randomInt } from "node:crypto";
 import { z } from "zod";
 import { SnapClient } from "./snap.js";
 import { envFile, setEnvValue } from "./env.js";
-import { authorizeUrl, DEFAULT_REDIRECT, exchangeCode, extractCode, listAdAccounts, newState } from "./oauth.js";
+import { authorizeUrl, DEFAULT_REDIRECT, exchangeCode, extractCode, listAdAccounts, newState, pickAccount } from "./oauth.js";
 import { executeChange, LOG_FILE, BID_STRATEGIES, planBid, planBidStrategy, planBudget, planExcludeSegments, planRename, planSchedule, planStatus, planTargeting, planUndo, prepareChange, previewOf, readLog, undoableEntries } from "./changes.js";
 import { executeBulkEdit, plans, prepareBulkEdit } from "./bulk-edit.js";
 import { runBatch, checkBatch } from "./influencer-batch.js";
@@ -13,6 +13,7 @@ import { asyncReportStatus, downloadAsyncReport, startAsyncReport } from "./asyn
 import { executeDelete, planDelete } from "./delete.js";
 import { breakdownReport, dailyReport, dimensionReport, DIMENSIONS, SWIPE_WINDOWS, VIEW_WINDOWS } from "./report.js";
 import { compareReport, deliveryCheck, healthCheck, pixelHealth, reviewIssues } from "./audit.js";
+import { findByName } from "./find.js";
 import { fatigueReport } from "./fatigue.js";
 import { buildDynamicCreative, buildDynamicTemplate, buildProductSet, creativeProductSet, describeFilter, squadProductSet, TEMPLATE_LAYOUTS, TEMPLATE_TEXT_FIELDS } from "./catalog-ads.js";
 import { brokerUrlFrom, startBrokerLogin } from "./broker.js";
@@ -487,11 +488,17 @@ export function registerTools(server, client, env = process.env, { approvals: in
     {
       description:
         "Connect this server to a Snapchat ad account, from inside the chat. Step 1: call with no arguments; it returns a link for the person to open and approve. Step 2: the person pastes the address the browser landed on; call with redirected_url, and it saves access on this computer and lists the ad accounts. Step 3: call with ad_account_id to choose one, then the app must be restarted. Changes no ads.",
-      inputSchema: z.object({ redirected_url: z.string().max(4000).optional(), ad_account_id: id().optional() }).strict(),
+      inputSchema: z.object({ redirected_url: z.string().max(4000).optional(), ad_account_id: id().optional(), ad_account_name: z.string().min(1).max(100).optional().describe("Choose the ad account by (part of) its name instead of its id, for example: Zyros") }).strict(),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     },
-    async ({ redirected_url, ad_account_id }) => {
+    async ({ redirected_url, ad_account_id, ad_account_name }) => {
       try {
+        if (ad_account_name && !ad_account_id) {
+          const picked = pickAccount(await listAdAccounts(client), { name: ad_account_name });
+          if (picked.candidates) return asResult({ ambiguous: true, matches: picked.candidates.map((a) => ({ id: a.id, name: a.name, currency: a.currency, organization: a.organization })), next: "More than one ad account matches. Ask the person which one, then call snap_connect with its ad_account_id (or a longer name)." });
+          if (!picked.chosen) throw new Error(`No ad account of this login matches "${ad_account_name}". Call snap_connect with no arguments to list them.`);
+          ad_account_id = picked.chosen.id;
+        }
         const e = client.env;
         const file = envFile();
         // Changing which login or ad account this server acts on is a change like any other: once an ad account is set, read-only mode
@@ -1081,6 +1088,21 @@ export function registerTools(server, client, env = process.env, { approvals: in
       shape: { adsquad_id: id().optional(), campaign_id: id().optional(), days: z.number().int().min(1).max(14).default(3) },
     },
     ({ adsquad_id, campaign_id, days }) => deliveryCheck(client, { adAccountId: account(), adsquadId: adsquad_id, campaignId: campaign_id, days }),
+  );
+
+  read(
+    "snap_find",
+    {
+      description: "Find campaigns, ad squads or ads by (part of) their name and get their ids (read-only). Every word you type must appear in the name, in any order; accents and Arabic letter variants are ignored. Shows the parent campaign (and ad squad) and the daily budget of ad squads. Use this first when you only know a name, then use the id with the other tools. Pass types to include ads; a full id also works.",
+      shape: {
+        query: z.string().min(1).max(100).describe("Words to look for in the names, for example: Ramadan KSA"),
+        types: z.array(z.enum(["campaign", "adsquad", "ad"])).min(1).max(3).default(["campaign", "adsquad"]).describe("What to search. Ads are slower to search because an account can have thousands."),
+        status: z.enum(["ACTIVE", "PAUSED"]).optional().describe("Only items with this status."),
+        limit: z.number().int().min(1).max(100).default(25).describe("Most rows to return."),
+        ad_account_id: id().optional(),
+      },
+    },
+    ({ query, types, status, limit, ad_account_id }) => findByName(client, { adAccountId: account(ad_account_id), query, types, status, limit }),
   );
 
   read(

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- **New tool `snap_find`** (read-only, core set, now 56 tools): find campaigns, ad squads or ads by name and get their ids, with the parent campaign and ad squad budgets. Every word must match, in any order; accents and Arabic letter variants (أ/ا, ة/ه, ى/ي) are ignored.
+- **Choose an ad account by name:** `snap_connect` (local and hosted) accepts `ad_account_name` as well as the id. One match is chosen, several are listed for you to pick.
+
 ## 0.10.0 (2026-11-25)
 The biggest release so far. It also contains 0.9.10, which was never published on its own.
 

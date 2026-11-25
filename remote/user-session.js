@@ -7,7 +7,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { z } from "zod";
 import { registerTools } from "../src/tools.js";
 import { BRAND } from "../src/brand.js";
-import { listAdAccounts } from "../src/oauth.js";
+import { listAdAccounts, pickAccount } from "../src/oauth.js";
 import { SnapClient } from "../src/snap.js";
 import { useAssets, useAppDomain } from "../src/apps.js";
 import { useStorage } from "../src/storage.js";
@@ -110,12 +110,18 @@ export class UserSession extends DurableObject {
     const text = (obj, isError = false) => ({ content: [{ type: "text", text: typeof obj === "string" ? obj : JSON.stringify(obj, null, 2) }], ...(isError ? { isError: true } : {}) });
     realRegister("snap_connect", {
       description: "Choose which Snapchat ad account this connection uses. Call with no arguments to list the ad accounts you can reach and the one in use; then call again with ad_account_id to pick one. The choice is remembered. (Signing in is done when you add the connector.)",
-      inputSchema: { ad_account_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional().describe("The ad account id to use. Omit to list.") },
+      inputSchema: { ad_account_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional().describe("The ad account id to use. Omit to list."), ad_account_name: z.string().min(1).max(100).optional().describe("Or choose by (part of) the name, for example: Zyros") },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-    }, async ({ ad_account_id }) => {
+    }, async ({ ad_account_id, ad_account_name }) => {
       try {
         const accounts = await listAdAccounts(client);
         const current = this.setting("account");
+        if (ad_account_name && !ad_account_id) {
+          const picked = pickAccount(accounts, { name: ad_account_name });
+          if (picked.candidates) return text({ ambiguous: true, matches: picked.candidates.map(({ id, name, currency, organization }) => ({ id, name, currency, organization })), next: "More than one ad account matches. Ask the person which one, then call snap_connect again with its ad_account_id (or a longer name)." });
+          if (!picked.chosen) throw new Error(`No ad account of this sign-in matches "${ad_account_name}". Call snap_connect with no arguments to list them.`);
+          ad_account_id = picked.chosen.id;
+        }
         if (!ad_account_id) {
           return text({ connected: true, current_ad_account: current, ad_accounts: accounts.map(({ id, name, currency, organization }) => ({ id, name, currency, organization })), next: accounts.length ? "Ask the person which ad account to use, then call snap_connect with its ad_account_id." : "This sign-in reaches no ad account. Check the Snapchat account you signed in with." });
         }

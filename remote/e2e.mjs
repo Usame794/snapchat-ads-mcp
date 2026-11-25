@@ -137,6 +137,12 @@ try {
   await rpc(f4.token, "tools/call", { name: "snap_connect", arguments: { ad_account_id: `acct-${members.fourth}-a` } });
   const sw = await (await rpc(f4.token, "tools/call", { name: "snap_connect", arguments: { ad_account_id: `acct-${members.fourth}-b` } })).json();
   check("read-only connection can switch accounts", /"ok": true/.test(text(sw)), text(sw).slice(0, 300));
+  const byName = await (await rpc(f4.token, "tools/call", { name: "snap_connect", arguments: { ad_account_name: "second" } })).json();
+  check("an ad account can be chosen by name", /"ok": true/.test(text(byName)) && text(byName).includes(`${members.fourth}-b`), text(byName).slice(0, 250));
+  const amb = await (await rpc(f4.token, "tools/call", { name: "snap_connect", arguments: { ad_account_name: "s" } })).json();
+  check("a name that matches several accounts lists them instead of guessing", /"ambiguous": true/.test(text(amb)) && text(amb).includes(`${members.fourth}-a`) && text(amb).includes(`${members.fourth}-b`), text(amb).slice(0, 250));
+  const nomatch = await (await rpc(f4.token, "tools/call", { name: "snap_connect", arguments: { ad_account_name: "zzzz" } })).json();
+  check("a name that matches nothing says so", /No ad account of this sign-in matches/.test(text(nomatch)), text(nomatch).slice(0, 200));
   const ping4 = await (await rpc(f4.token, "tools/call", { name: "snap_ping", arguments: {} })).json();
   check("the chosen account is used from the next request on", text(ping4).includes(`acct-${members.fourth}-b`), text(ping4).slice(0, 400));
   const pingG = await (await rpc(a.token, "tools/call", { name: "snap_ping", arguments: {} })).json();
