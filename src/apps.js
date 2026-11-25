@@ -30,6 +30,10 @@ const read = (name) => {
   return readFileSync(new URL(`./apps/${name}`, import.meta.url), "utf8");
 };
 let bridge = null;
+// Claude shows a card from a stable sandbox address that depends on the server's own web address (hosted servers only). A hosted build
+// computes it once and hands it over here; the local build never sets it.
+let appDomain = null;
+export const useAppDomain = (domain) => { appDomain = domain || null; };
 export const pageFor = (file) => {
   bridge ??= read("bridge.js");
   return read(file).replace("<!--BRIDGE-->", () => `<script>\n${bridge}\n</script>`);
@@ -50,6 +54,6 @@ export function registerApps(server) {
     ["snap-ads-advice", APP_URIS.advice, "advice.html", "Budget suggestions to tick and apply together; each still previews and uses its approval token."],
   ];
   for (const [name, uri, file, description] of pages) {
-    server.registerResource(name, uri, { description, mimeType: UI_MIME }, async () => ({ contents: [{ uri, mimeType: UI_MIME, text: pageFor(file), _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } } }] }));
+    server.registerResource(name, uri, { description, mimeType: UI_MIME }, async () => ({ contents: [{ uri, mimeType: UI_MIME, text: pageFor(file), _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] }, ...(appDomain ? { domain: appDomain } : {}) } } }] }));
   }
 }

@@ -82,6 +82,10 @@ try {
   check("read-only unless the box was ticked", a.scope === "mcp:read", a.scope);
   const list = await (await rpc(a.token, "tools/list", {})).json();
   check("tools are served after sign-in", list.result?.tools?.length >= 40, JSON.stringify(list).slice(0, 200));
+  const dom = await rpc(a.token, "resources/read", { uri: "ui://snap-ads/dashboard" }, 7);
+  const domBody = await dom.json();
+  const expected = createHash("sha256").update(`${W}/mcp`).digest("hex").slice(0, 32) + ".claudemcpcontent.com";
+  check("card resource carries Claude's sandbox domain for this server address", domBody.result?.contents?.[0]?._meta?.ui?.domain === expected, JSON.stringify(domBody.result?.contents?.[0]?._meta));
   const camps = await (await rpc(a.token, "tools/call", { name: "snap_list_campaigns", arguments: {} })).json();
   check("real tool reaches (fake) Snapchat as that user's account", text(camps).includes(`Campaign of ${members.good}`), text(camps).slice(0, 300));
   const write = await (await rpc(a.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ TEST", objective: "TRAFFIC" } })).json();
