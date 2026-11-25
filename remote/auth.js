@@ -107,7 +107,12 @@ export async function handle(req, env) {
     }
     return new Response("Not found", { status: 404 });
   } catch (e) {
-    if (e instanceof AuthorizationError) return page("Cannot continue", `<h1>Cannot continue</h1><p>${esc(e.message)}</p>`, { status: 400 });
+    if (e instanceof AuthorizationError) {
+      // Cookie or expiry problems (a page left open for over 10 minutes, a blocked cookie, a reload) get a plain next step.
+      const restart = /start again|expired|already used|different browser/i.test(e.message);
+      const help = restart ? "<p>This sign-in page only works for 10 minutes and only in the browser tab it was opened in. Go back to your AI app, remove the connector if it is listed, and press Connect again. Use one tab, finish within a few minutes, and make sure this browser allows cookies for this site.</p>" : "";
+      return page("Cannot continue", `<h1>Cannot continue</h1><p>${esc(e.message)}</p>${help}`, { status: 400 });
+    }
     console.error("auth error", String(e?.message ?? e));
     return page("Something went wrong", "<h1>Something went wrong</h1><p>Please start again from your AI app.</p>", { status: 500 });
   }
