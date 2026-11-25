@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { setup } from "./helpers/harness.js";
 import { APP_URIS, UI_MIME, pageFor } from "../src/apps.js";
 
-const FILES = ["dashboard.html", "board.html", "preview.html", "history.html", "setup.html", "advice.html"];
+const FILES = ["dashboard.html", "board.html", "preview.html", "history.html", "setup.html", "advice.html", "start.html"];
 
 test("the cards are served as ui:// resources with the MCP Apps type", async () => {
   const t = await setup();

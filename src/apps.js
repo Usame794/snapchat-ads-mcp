@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 export const UI_MIME = "text/html;profile=mcp-app";
 // Chat apps keep a card page by its address, so a card that was redesigned but kept its address can go on showing the old page. Raise
 // CARD_REVISION whenever a card page, the shared theme or the bridge changes, and every card gets a new address.
-export const CARD_REVISION = 3;
+export const CARD_REVISION = 4;
 const uri = (name) => `ui://snap-ads/${name}-r${CARD_REVISION}`;
 export const APP_URIS = {
   dashboard: uri("dashboard"),
@@ -16,9 +16,10 @@ export const APP_URIS = {
   history: uri("history"),
   setup: uri("setup"),
   advice: uri("advice"),
+  start: uri("start"),
 };
 // Which tool shows which card. Every tool that previews a change (it has `confirm`) shows the preview card.
-export const APP_TOOLS = { snap_dashboard: APP_URIS.dashboard, snap_campaign_board: APP_URIS.board, snap_change_history: APP_URIS.history, snap_setup_check: APP_URIS.setup, snap_budget_advice: APP_URIS.advice };
+export const APP_TOOLS = { snap_dashboard: APP_URIS.dashboard, snap_campaign_board: APP_URIS.board, snap_change_history: APP_URIS.history, snap_setup_check: APP_URIS.setup, snap_budget_advice: APP_URIS.advice, snap_start_here: APP_URIS.start };
 
 // The card pages come from the apps/ folder. A hosted build has no folder: it hands the same pages over as text with useAssets().
 let assets = null;
@@ -60,6 +61,7 @@ export function registerApps(server) {
     ["snap-ads-history", APP_URIS.history, "history.html", "Change history with before and after values and Undo buttons that go through the usual preview and approval."],
     ["snap-ads-setup", APP_URIS.setup, "setup.html", "Connection and safety checklist with how to fix anything missing."],
     ["snap-ads-advice", APP_URIS.advice, "advice.html", "Budget suggestions to tick and apply together; each still previews and uses its approval token."],
+    ["snap-ads-start", APP_URIS.start, "start.html", "First-run guide: connection, ad account, and one-tap first wins with a progress bar."],
   ];
   for (const [name, uri, file, description] of pages) {
     server.registerResource(name, uri, { description, mimeType: UI_MIME }, async () => ({ contents: [{ uri, mimeType: UI_MIME, text: pageFor(file), _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] }, ...(appDomain ? { domain: appDomain } : {}) } } }] }));

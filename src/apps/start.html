@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Start here</title>
+<style>
+:root{--fb-bg:#fff;--fb-bg2:#f4f5f7;--fb-text:#14171c;--fb-muted:#5b6270;--fb-border:#d9dce2;--fb-good:#1a8a5a;--fb-bad:#c92a2a;--fb-warn:#9a5b00;--accent:#3b5bdb;--fb-warnbg:#fff7e8;--fb-warnline:#f0d9ad}
+@media (prefers-color-scheme:dark){:root{--fb-bg:#1b1d22;--fb-bg2:#252830;--fb-text:#eceef2;--fb-muted:#9aa1ad;--fb-border:#3a3e48;--fb-good:#4cd38e;--fb-bad:#ff7b7b;--fb-warn:#ffc15a;--accent:#8aa0ff;--fb-warnbg:#3a2f1c;--fb-warnline:#6b5527}}
+:root[data-theme=light]{--fb-bg:#fff;--fb-bg2:#f4f5f7;--fb-text:#14171c;--fb-muted:#5b6270;--fb-border:#d9dce2;--fb-good:#1a8a5a;--fb-bad:#c92a2a;--fb-warn:#9a5b00;--accent:#3b5bdb;--fb-warnbg:#fff7e8;--fb-warnline:#f0d9ad}
+:root[data-theme=dark]{--fb-bg:#1b1d22;--fb-bg2:#252830;--fb-text:#eceef2;--fb-muted:#9aa1ad;--fb-border:#3a3e48;--fb-good:#4cd38e;--fb-bad:#ff7b7b;--fb-warn:#ffc15a;--accent:#8aa0ff;--fb-warnbg:#3a2f1c;--fb-warnline:#6b5527}
+:root{--bg:var(--color-background-primary,var(--fb-bg));--bg2:var(--color-background-secondary,var(--fb-bg2));--text:var(--color-text-primary,var(--fb-text));--muted:var(--color-text-secondary,var(--fb-muted));--border:var(--color-border-primary,var(--fb-border));--good:var(--color-text-success,var(--fb-good));--bad:var(--color-text-danger,var(--fb-bad));--warn:var(--color-text-warning,var(--fb-warn));--warnbg:var(--fb-warnbg);--warnline:var(--fb-warnline)}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--bg);color:var(--text);font:14px/1.45 var(--font-sans,system-ui,-apple-system,"Segoe UI",sans-serif)}
+h1{font-size:17px;margin:0}.sub{color:var(--muted);font-size:12px}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px}
+.badge{display:inline-block;padding:1px 10px;border-radius:999px;font-size:11px;border:1px solid var(--warn);color:var(--warn)}
+.badge.done{border-color:var(--good);color:var(--good)}.badge.off{border-color:var(--border);color:var(--muted)}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;border:1px solid var(--border);margin-right:6px}
+.pill.on{color:var(--good);border-color:var(--good)}.pill.flag{border-color:var(--warn);color:var(--warn)}
+.impact{background:var(--warnbg);border:1px solid var(--warnline);border-radius:10px;padding:10px 12px;font-weight:600;margin:10px 0}
+.impact.calm{background:var(--bg);border-color:var(--border);font-weight:500}
+dl{margin:10px 0;display:grid;grid-template-columns:max-content 1fr;gap:4px 14px}
+dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
+pre{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.4 ui-monospace,Menlo,monospace;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px}
+.track{height:10px;background:var(--border);border-radius:999px;overflow:hidden;display:flex}
+.track span{display:block;height:100%}
+.warn{color:var(--warn);margin:6px 0}.err{color:var(--bad);margin:6px 0}.ok{color:var(--good);margin:6px 0}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+button{min-height:44px;min-width:44px;padding:0 16px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.link{border:0;background:none;color:var(--accent);padding:0;min-height:32px}
+button.chip{min-height:36px;border-radius:999px;padding:0 12px}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px}
+.row.open{border-color:var(--accent)}
+.top{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.name{font-weight:650;overflow-wrap:anywhere}.meta{color:var(--muted);font-size:12px;margin-top:2px}
+.panel{margin-top:10px;border-top:1px dashed var(--border);padding-top:10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.stepper{display:flex;align-items:center;border:1px solid var(--border);border-radius:10px;background:var(--bg)}
+.stepper button{border:0;background:none;font-size:18px}
+.skeleton{background:linear-gradient(90deg,var(--bg2),var(--border),var(--bg2));background-size:200% 100%;animation:sk 1.2s linear infinite;border-radius:12px;min-height:72px;margin-bottom:10px}
+@keyframes sk{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.skeleton{animation:none}}
+
+
+.hero{margin-bottom:12px}.hero h1{font-size:18px;margin:0 0 4px}
+.prog{display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px;font-weight:650}
+.bar2{height:8px;background:var(--border);border-radius:999px;overflow:hidden}.bar2 span{display:block;height:100%;background:var(--accent);transition:width .3s}
+.tiles{display:flex;gap:10px;overflow-x:auto;padding:10px 0 12px;scroll-snap-type:x proximity}
+.tile{flex:0 0 172px;scroll-snap-align:start;background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;min-height:170px}
+.tile.done{border-color:var(--good)}.tile h2{font-size:14px;margin:0}.tile .sub{flex:1}
+.tick{color:var(--good);font-weight:700;font-size:12px}
+.res{font-size:12px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:6px 8px;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+input.q{min-height:36px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);padding:0 8px;font:inherit;width:100%}
+.say{margin-top:8px;font-size:13px}.say code{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:1px 6px}
+
+</style>
+</head>
+<body>
+<main id="app"><div class="skeleton"></div><div class="skeleton"></div></main>
+<!--BRIDGE-->
+<script>
+(function () {
+  const { el } = window.snapApp;
+  const $ = (id) => document.getElementById(id);
+  const state = { d: null, done: {}, out: {}, busy: {} };
+
+  // One line from whatever a tool returns, using only fields that are plain text or numbers.
+  function oneLine(data, text) {
+    if (data && typeof data === "object") {
+      for (const k of ["verdict", "summary", "headline", "answer", "message"]) if (typeof data[k] === "string" && data[k]) return data[k].slice(0, 220);
+      if (Array.isArray(data.items)) return data.items.length + " found" + (data.items[0] && data.items[0].name ? ": " + data.items.slice(0, 3).map((x) => x.name).join(", ") : "");
+      if (Array.isArray(data.matches)) return data.matches.length + " found" + (data.matches[0] && data.matches[0].name ? ": " + data.matches.slice(0, 3).map((x) => x.name).join(", ") : "");
+    }
+    return (text || "Done.").replace(/\s+/g, " ").slice(0, 220);
+  }
+
+  async function runTile(key, tool, args) {
+    state.busy[key] = true; render();
+    try { const r = await window.snapApp.run(tool, args || {}); state.out[key] = r.ok ? oneLine(r.data, r.text) : "Could not run: " + r.text.slice(0, 160); if (r.ok) state.done[key] = true; }
+    catch (e) { state.out[key] = "Could not run: " + String(e && e.message || e).slice(0, 160); }
+    state.busy[key] = false; render();
+  }
+
+  function tile(key, title, sub, btn, onclick, extra) {
+    const done = !!state.done[key];
+    return el("div", { class: "tile" + (done ? " done" : "") },
+      el("h2", null, title), el("div", { class: "sub" }, sub), extra || null,
+      state.out[key] ? el("div", { class: "res", dir: "auto" }, state.out[key]) : null,
+      done ? el("div", { class: "tick" }, "\u2713 DONE") : null,
+      btn ? el("button", { type: "button", disabled: !!state.busy[key], onclick }, state.busy[key] ? "Working\u2026" : (done ? "Run again" : btn)) : null);
+  }
+
+  function render() {
+    const d = state.d, root = $("app"); root.textContent = "";
+    if (!d) return;
+    const connected = d.connected !== false, acct = d.ad_account;
+    state.done.connect = connected; state.done.account = !!(acct && (acct.name || acct.id));
+    const qInput = el("input", { class: "q", id: "q", placeholder: "Part of a name\u2026", "aria-label": "Name to find" });
+    const tiles = [
+      tile("connect", "Connect Snapchat", connected ? "Signed in" + (d.signed_in && d.signed_in.login ? " as " + d.signed_in.login : "") + "." : (d.problem || "Not connected."), null),
+      tile("account", "Choose your ad account", acct ? (acct.name || acct.id) + (acct.currency ? " \u00b7 " + acct.currency : "") : "Pick the account to work in.", null,
+        null, !acct && d.choose_from ? el("div", { class: "chips" }, ...d.choose_from.slice(0, 6).map((a) => el("button", { type: "button", class: "chip", onclick: () => runTile("account", "snap_connect", { ad_account_name: a.name }).then(() => window.snapApp.run("snap_start_here", {}).then((r) => { if (r.ok) { state.d = r.data; render(); } })) }, a.name))) : null),
+      tile("perf", "See performance", "Spend, results and pacing for this account.", "Run", () => runTile("perf", "snap_dashboard", {})),
+      tile("deliv", "Why isn\u2019t it delivering?", "Checks active ad squads that are not spending.", "Run", () => runTile("deliv", "snap_delivery_check", {})),
+      tile("find", "Find by name", "Search campaigns, squads and ads. Arabic works.", "Find", () => { const v = (qInput.value || "").trim(); if (v) runTile("find", "snap_find", { query: v }); }, qInput),
+      tile("track", "Check tracking", "Is your pixel healthy and firing?", "Run", () => runTile("track", "snap_pixel_health", {})),
+      tile("budget", "Where to move budget", "Suggestions you can approve one by one.", "Run", () => runTile("budget", "snap_budget_advice", {})),
+      tile("create", "Create something", "Everything starts paused, with a preview first.", null, null, el("div", { class: "say" }, "Say: ", el("code", null, "Create a paused test campaign called \u2026"))),
+    ];
+    const total = tiles.length, n = Object.keys(state.done).filter((k) => state.done[k]).length;
+    const mode = d.mode || "";
+    const hero = el("div", { class: "card hero" },
+      el("h1", null, connected ? "You\u2019re connected \u2014 let\u2019s get a first win." : "Not connected yet"),
+      el("div", { class: "sub" }, acct ? (acct.name || acct.id) + (acct.status ? " \u00b7 " + acct.status : "") : "No ad account chosen yet"),
+      el("div", { class: "sub", style: "margin-top:4px" }, mode.startsWith("READ-ONLY") ? "Read-only: nothing can be changed." : "Changes are previewed first and everything created starts paused."),
+      d.warning ? el("div", { class: "warn" }, d.warning) : null,
+      d.worth_a_look ? el("div", { class: "warn" }, d.worth_a_look) : null,
+      d.snapshot ? el("div", { class: "sub", style: "margin-top:6px" }, "Campaigns: " + d.snapshot.campaigns.active + " active, " + d.snapshot.campaigns.paused + " paused \u00b7 Ad squads: " + d.snapshot.ad_squads.active + " active, " + d.snapshot.ad_squads.paused + " paused") : null,
+      el("div", { class: "prog" }, el("span", null, "First wins"), el("span", { class: "sub" }, n + " of " + total + " done")),
+      el("div", { class: "bar2", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(n) }, el("span", { style: "width:" + Math.round((n / total) * 100) + "%" })));
+    root.append(hero, el("div", { class: "tiles" }, ...tiles));
+    window.snapApp.resize();
+  }
+
+  window.snapApp.connect({
+    "ui/notifications/tool-result": (r) => { if (r && r.isError) { $("app").textContent = ""; $("app").append(el("div", { class: "card err" }, window.snapApp.textOf(r))); return; } state.d = window.snapApp.dataOf(r); render(); },
+  });
+})();
+</script>
+</body>
+</html>
