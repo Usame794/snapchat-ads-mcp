@@ -93,7 +93,8 @@ export async function pacingReport(client, { adAccountId, offset = "+00:00", mon
   const monthToDate = month.reduce((n, r) => n + (r.stats?.spend ?? 0) / 1e6, 0);
 
   // Active ad squads under active campaigns: what can still spend today.
-  const campaigns = (await client.listPaged(`/adaccounts/${adAccountId}/campaigns`, "campaign")).items.filter((c) => c.status === "ACTIVE");
+  // Big accounts have thousands of campaigns: read them 1000 at a time, because every page is one request (the hosted plan allows 50 a call).
+  const campaigns = (await client.listPaged(`/adaccounts/${adAccountId}/campaigns`, "campaign", { query: { limit: 1000 } })).items.filter((c) => c.status === "ACTIVE");
   const squads = [];
   for (const c of campaigns) {
     for (const s of await client.listChildren("campaign", c.id, "adsquad")) {
