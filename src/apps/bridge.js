@@ -14,13 +14,38 @@
     });
   const notify = (method, params) => post({ method, params });
 
+  // The theme: what the person picked with the Light/Dark button, else what the chat app says, else the system setting.
+  // Cards keep no storage on purpose, so the choice lasts while this card is open.
+  let chosen = null;
+  const setTheme = (t) => document.documentElement.setAttribute("data-theme", t);
+  const currentTheme = () => document.documentElement.getAttribute("data-theme") || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+
+  function addThemeButton() {
+    if (document.getElementById("snap-theme")) return;
+    const btn = document.createElement("button");
+    btn.id = "snap-theme";
+    btn.type = "button";
+    const label = () => (currentTheme() === "dark" ? "Light mode" : "Dark mode");
+    btn.textContent = label();
+    btn.addEventListener("click", () => {
+      chosen = currentTheme() === "dark" ? "light" : "dark";
+      setTheme(chosen);
+      btn.textContent = label();
+    });
+    document.body.append(btn);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addThemeButton);
+  else addThemeButton();
+
   function applyContext(ctx) {
     if (!ctx) return;
     Object.assign(state.ctx, ctx);
-    const root = document.documentElement;
-    if (ctx.theme) root.setAttribute("data-theme", ctx.theme);
-    const vars = ctx.styles && ctx.styles.variables;
-    if (vars) for (const k in vars) if (vars[k]) root.style.setProperty(k, vars[k]);
+    // The chat app's own colors are not used (they can be light inside a dark chat); only its light/dark choice is.
+    if ((ctx.theme === "light" || ctx.theme === "dark") && !chosen) {
+      setTheme(ctx.theme);
+      const b = document.getElementById("snap-theme");
+      if (b) b.textContent = ctx.theme === "dark" ? "Light mode" : "Dark mode";
+    }
   }
 
   window.addEventListener("message", (event) => {

@@ -21,6 +21,7 @@ let assets = null;
 export function useAssets(map) {
   assets = map;
   bridge = null;
+  theme = null;
 }
 const read = (name) => {
   if (assets) {
@@ -34,9 +35,12 @@ let bridge = null;
 // computes it once and hands it over here; the local build never sets it.
 let appDomain = null;
 export const useAppDomain = (domain) => { appDomain = domain || null; };
+let theme = null;
 export const pageFor = (file) => {
   bridge ??= read("bridge.js");
-  return read(file).replace("<!--BRIDGE-->", () => `<script>\n${bridge}\n</script>`);
+  theme ??= read("theme.css");
+  // The shared look goes last in the page so it wins over each card's own defaults.
+  return read(file).replace("</head>", () => `<style>\n${theme}\n</style>\n</head>`).replace("<!--BRIDGE-->", () => `<script>\n${bridge}\n</script>`);
 };
 
 export function uiMeta(uri) {
