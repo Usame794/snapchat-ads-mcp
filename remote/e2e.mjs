@@ -92,7 +92,7 @@ try {
   check("read-only unless the box was ticked", a.scope === "mcp:read", a.scope);
   const list = await (await rpc(a.token, "tools/list", {})).json();
   check("tools are served after sign-in", list.result?.tools?.length >= 40, JSON.stringify(list).slice(0, 200));
-  const dom = await rpc(a.token, "resources/read", { uri: "ui://snap-ads/dashboard" }, 7);
+  const dom = await rpc(a.token, "resources/read", { uri: "ui://snap-ads/dashboard-r2" }, 7);
   const domBody = await dom.json();
   const expected = createHash("sha256").update(`${W}/mcp`).digest("hex").slice(0, 32) + ".claudemcpcontent.com";
   check("card resource carries Claude's sandbox domain for this server address", domBody.result?.contents?.[0]?._meta?.ui?.domain === expected, JSON.stringify(domBody.result?.contents?.[0]?._meta));
