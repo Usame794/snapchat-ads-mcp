@@ -80,14 +80,15 @@ Settings, the change log and exports live in `~/.ads-mcp-for-snapchat/`, outside
 4. Start with `SNAP_READ_ONLY=1`: connect your MCP client, try `snap_ping`, a report, and a few previews, and compare the numbers with Ads Manager. Remove the setting when you are comfortable.
 5. Keep your client's permission prompt **on** for write tools.
 
-## Hosted version (private test)
-A second way to use the same tools with **nothing to install**: a connector you add in an AI app by address, running on Cloudflare. **It is a private test: only Snapchat accounts the maintainer has approved can sign in.** There is no public sign-up, and it should not be used for real work by anyone else until Snap confirms that one shared app may serve other advertisers and the code has had an independent security review.
+## Hosted version
+A second way to use the same tools with **nothing to install**: a connector you add in an AI app by address, running on Cloudflare, at `https://ads-mcp-remote.ads-mcp.workers.dev/mcp`. **Be aware of its status:** it is run by one independent maintainer on a free plan, it is **unofficial**, it has **not had an independent security review**, and Snap has **not confirmed** that one shared app may serve other advertisers (if Snap objects, it can stop working for everyone; the local version with your own Snapchat app always works). Read the service's `/terms` and `/privacy` pages before signing in. The operator can restrict who signs in, can block a person, and can switch changes off for everyone at once.
 
 What it does:
 - You add the connector, sign in with Snapchat, and choose which ad account to use (`snap_connect`).
 - **Read-only unless you tick "allow changes" on the consent page.** With changes allowed you get the same safety rules as the local version: everything created is paused, every change is previewed first with an approval code that works once for exactly that request, spending limits apply, and the change log lives in your own private database.
 - Each person gets a separate private database. `snap_disconnect` deletes everything stored about you; also revoke the app in Snapchat Business Manager.
 - Interactive cards (below) are shown in Claude with this version.
+- **Works with apps that support remote MCP servers with sign-in** (OAuth with dynamic registration, which is what this server offers). It has been **tested with Claude only**. ChatGPT's custom connectors use the same standard, but it has **not been tested there**, and what ChatGPT allows depends on your plan.
 
 What is stored, honestly: your Snapchat refresh token (encrypted) so the service can act for you, a change log, and your settings. **The operator of the service holds the keys and could decrypt the token**, so sign in only if you trust the operator. The page `/privacy` of the service says the same.
 

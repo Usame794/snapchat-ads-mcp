@@ -3,11 +3,12 @@
 A Cloudflare Worker that serves the same tools over HTTP, so apps that cannot run a program on your computer (claude.ai and others)
 can use them. Design: `DESIGN.md`.
 
-**Status: step 3 built and tested locally with a fake Snapchat. Not deployed. Do not open it to the public.**
+**Status: deployed on the maintainer's Cloudflare account. Whether it is open to everyone is one setting (`ALLOWED_MEMBERS`).**
 
 What it does:
 - Sign-in with the OAuth library (`@cloudflare/workers-oauth-provider`), a consent page, then Snapchat's own login.
-- Only Snapchat member ids listed in `ALLOWED_MEMBERS` can connect. Anyone else sees a "not approved" page with their own code.
+- Access: `ALLOWED_MEMBERS` is a list of Snapchat member ids, or `*` for everyone. `BLOCKED_MEMBERS` always refuses the ids listed, even when everyone is allowed. `HOSTED_READ_ONLY=1` turns changes off for everyone at once (the emergency switch). Someone not allowed sees a "not approved" page with their own code.
+- `/terms`, `/privacy` and `/support` pages are served and linked from every page.
 - Read-only unless the person ticks the changes box. Everything created is paused; previews and approval tokens as in the local version.
 - One Durable Object per user: encrypted Snapchat refresh token, settings, and the change and audit logs (limits and undo).
 - `snap_disconnect` deletes the user's stored data.
