@@ -148,3 +148,91 @@ export async function compareReport(client, { entity, id, breakdown, current, pr
   rows.sort((x, y) => y.spend.now - x.spend.now);
   return { current, previous, rows };
 }
+
+// ---------- Why is it not delivering? ----------
+// For each ACTIVE ad squad (or one chosen squad): did it show anything in the last days, and if not, what stops it? Read-only.
+// A finding is `blocking` when it alone explains zero delivery. Snap's own words (delivery_status, targeting_reach_status) are passed
+// through untouched under `snap_says`, because Snap's list of reasons is theirs to define.
+const BLOCKING = new Set(["ACCOUNT_NOT_ACTIVE", "PARENT_NOT_ACTIVE", "PARENT_NOT_STARTED", "PARENT_ENDED", "NOT_STARTED", "ENDED", "NO_ADS", "NO_ACTIVE_ADS", "ADS_NOT_APPROVED", "NO_BUDGET", "NO_PIXEL"]);
+
+export function judgeDelivery({ squad, campaign, ads, now, impressions, spend }) {
+  const f = [];
+  const add = (code, detail) => f.push({ code, blocking: BLOCKING.has(code), detail });
+  const t = (v) => (v ? Date.parse(v) : null);
+  const at = now.getTime();
+  if (!campaign) add("PARENT_NOT_ACTIVE", "the campaign could not be read");
+  else {
+    if (campaign.status !== "ACTIVE") add("PARENT_NOT_ACTIVE", `the campaign "${campaign.name}" is ${campaign.status}; its ad squads cannot deliver`);
+    if (t(campaign.start_time) && t(campaign.start_time) > at) add("PARENT_NOT_STARTED", `the campaign starts ${campaign.start_time}`);
+    if (t(campaign.end_time) && t(campaign.end_time) < at) add("PARENT_ENDED", `the campaign ended ${campaign.end_time}`);
+  }
+  if (t(squad.start_time) && t(squad.start_time) > at) add("NOT_STARTED", `this ad squad starts ${squad.start_time}`);
+  if (t(squad.end_time) && t(squad.end_time) < at) add("ENDED", `this ad squad ended ${squad.end_time}`);
+  if (!squad.daily_budget_micro && !squad.lifetime_budget_micro) add("NO_BUDGET", "no daily or lifetime budget is set");
+  if (/^PIXEL_/.test(squad.optimization_goal ?? "") && !squad.pixel_id) add("NO_PIXEL", `the goal is ${squad.optimization_goal} but no pixel is attached`);
+  if (!ads.length) add("NO_ADS", "this ad squad has no ads");
+  else {
+    const active = ads.filter((a) => a.status === "ACTIVE");
+    if (!active.length) add("NO_ACTIVE_ADS", `none of its ${ads.length} ad(s) is ACTIVE (they are ${[...new Set(ads.map((a) => a.status))].join(", ")})`);
+    else {
+      const approved = active.filter((a) => !a.review_status || a.review_status === "APPROVED");
+      if (!approved.length) {
+        const reasons = [...new Set(active.flatMap((a) => (a.review_status_reasons ?? []).map(String)))].slice(0, 4);
+        add("ADS_NOT_APPROVED", `${active.length} active ad(s), none approved (${[...new Set(active.map((a) => a.review_status))].join(", ")})${reasons.length ? `. Snap's reasons: ${reasons.join("; ")}` : ""}`);
+      } else if (approved.length < active.length) add("SOME_ADS_NOT_APPROVED", `${active.length - approved.length} of ${active.length} active ad(s) are not approved`);
+    }
+  }
+  const says = {};
+  if (squad.delivery_status !== undefined && squad.delivery_status !== null) says.delivery_status = squad.delivery_status;
+  if (squad.targeting_reach_status !== undefined && squad.targeting_reach_status !== null) says.targeting_reach_status = squad.targeting_reach_status;
+  const blocking = f.filter((x) => x.blocking);
+  let verdict = "DELIVERING";
+  if (!(impressions > 0)) verdict = blocking.length ? "BLOCKED" : "NO_DELIVERY_NO_CLEAR_CAUSE";
+  const next = [];
+  if (verdict === "NO_DELIVERY_NO_CLEAR_CAUSE") {
+    next.push("Nothing structural stops it. Common causes are a bid or budget too low to win auctions, an audience that is too small, or a squad that started in the last day and is still ramping up.");
+    if (Object.keys(says).length) next.push("Compare with Snap's own status under snap_says.");
+  }
+  return { verdict, impressions, spend, findings: f, ...(Object.keys(says).length ? { snap_says: says } : {}), ...(next.length ? { next_checks: next } : {}) };
+}
+
+export async function deliveryCheck(client, { adAccountId, adsquadId, campaignId, days = 3, now = new Date(), maxSquads = 25 }) {
+  const end = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000);
+  const start = new Date(end.getTime() - days * 86_400_000);
+  const iso = (d) => d.toISOString().replace(/\.\d+Z$/, "+00:00");
+  const account = (await client.request("GET", `/adaccounts/${adAccountId}`)).adaccounts?.[0]?.adaccount ?? {};
+  const campaigns = Object.fromEntries((await pages(client, `/adaccounts/${adAccountId}/campaigns`, "campaigns")).map((c) => [c.id, c]));
+  let squads = await pages(client, `/adaccounts/${adAccountId}/adsquads`, "adsquads");
+  if (adsquadId) squads = squads.filter((s) => s.id === adsquadId);
+  else squads = squads.filter((s) => s.status === "ACTIVE" && (!campaignId || s.campaign_id === campaignId));
+  if (adsquadId && !squads.length) throw new Error("That ad squad is not in this ad account.");
+  const truncated = squads.length > maxSquads;
+  squads = squads.slice(0, maxSquads);
+  const ads = await pages(client, `/adaccounts/${adAccountId}/ads`, "ads", { maxPages: 10 });
+  const bySquad = new Map();
+  for (const a of ads) bySquad.set(a.ad_squad_id, [...(bySquad.get(a.ad_squad_id) ?? []), a]);
+  const accountIssues = account.status && account.status !== "ACTIVE" ? [{ code: "ACCOUNT_NOT_ACTIVE", blocking: true, detail: `the ad account is ${account.status}` }] : [];
+  const out = [];
+  for (const squad of squads) {
+    let stats = {};
+    try {
+      const data = await client.request("GET", `/adsquads/${squad.id}/stats`, { query: { granularity: "TOTAL", start_time: iso(start), end_time: iso(end), fields: "impressions,spend" } });
+      stats = data.total_stats?.[0]?.total_stat?.stats ?? {};
+    } catch (e) {
+      stats = { error: String(e.message).slice(0, 120) };
+    }
+    const j = judgeDelivery({ squad, campaign: campaigns[squad.campaign_id], ads: bySquad.get(squad.id) ?? [], now, impressions: stats.error ? null : Number(stats.impressions ?? 0), spend: stats.error ? null : Number(stats.spend ?? 0) / 1e6 });
+    if (stats.error) j.stats_note = `could not read delivery numbers (${stats.error})`;
+    if (accountIssues.length) j.findings.unshift(...accountIssues), (j.verdict = j.verdict === "DELIVERING" ? j.verdict : "BLOCKED");
+    out.push({ adsquad_id: squad.id, name: squad.name, campaign: campaigns[squad.campaign_id]?.name ?? squad.campaign_id, daily_budget: squad.daily_budget_micro ? squad.daily_budget_micro / 1e6 : null, ...j });
+  }
+  const count = (v) => out.filter((r) => r.verdict === v).length;
+  return {
+    window: { start_time: iso(start), end_time: iso(end), days },
+    ad_account_status: account.status ?? null,
+    checked: out.length,
+    summary: { delivering: count("DELIVERING"), blocked: count("BLOCKED"), no_clear_cause: count("NO_DELIVERY_NO_CLEAR_CAUSE") },
+    ...(truncated ? { note: `Only the first ${maxSquads} active ad squads were checked. Pass adsquad_id or campaign_id to look at others.` } : {}),
+    adsquads: out,
+  };
+}
