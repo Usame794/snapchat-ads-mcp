@@ -2,20 +2,21 @@
 // is stored and what the app can do. Everything that came from the client app (its name, address) is escaped before it is shown.
 import { AuthorizationError, authorizationErrorRedirect } from "@cloudflare/workers-oauth-provider";
 import { need, userIdFor } from "./crypto.js";
+import { LOGO_SVG, WEBSITE } from "../src/brand.js";
 import { exchangeCode, loadIdentity, snapAuthorizeUrl } from "./snap-identity.js";
 
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const STYLE = "body{font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:2.5rem auto;padding:0 1rem}button{font:inherit;padding:.5rem 1rem;margin-right:.5rem}.warn{background:#fff4d6;padding:.6rem;border-radius:.4rem}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}a{color:#8ab4ff}.warn{background:#4a3b10}}";
+const STYLE = "body{font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:2.5rem auto;padding:0 1rem}button{font:inherit;padding:.5rem 1rem;margin-right:.5rem}.warn{background:#fff4d6;padding:.6rem;border-radius:.4rem}.brand{display:flex;align-items:center;gap:.6rem;margin-bottom:1.2rem}.foot{margin-top:2.5rem;font-size:.85rem;opacity:.75}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}a{color:#8ab4ff}.warn{background:#4a3b10}}";
 
 function page(title, body, { headers = new Headers(), status = 200 } = {}) {
   headers.set("Content-Type", "text/html; charset=utf-8");
   headers.set("Cache-Control", "no-store");
   headers.set("X-Content-Type-Options", "nosniff");
-  if (!headers.has("Content-Security-Policy")) headers.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
-  return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${STYLE}</style>${body}`, { status, headers });
+  if (!headers.has("Content-Security-Policy")) headers.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'");
+  return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>${STYLE}</style><header class="brand">${LOGO_SVG.replace("<svg ", '<svg width="36" height="36" ')}<strong>Ads MCP for Snapchat</strong></header>${body}<footer class="foot"><a href="${WEBSITE}">Open source on GitHub</a> · <a href="/privacy">What is stored</a> · <a href="${WEBSITE}/issues">Support</a></footer>`, { status, headers });
 }
 
-const HOME = `<h1>Ads MCP for Snapchat (hosted, private test)</h1><p>This is a test version for approved people only. To use it, add this address as a connector in your AI app and sign in with Snapchat.</p><p><a href="/privacy">What is stored</a></p>`;
+const HOME = `<h1>Connect your Snapchat ads</h1><p>Run and review your Snapchat campaigns from your AI assistant. Everything created starts <strong>paused</strong>, and every change is previewed and checked against your spending limits first.</p><p>This is a <strong>private test</strong> for approved people. To use it, add this address as a connector in your AI app and sign in with Snapchat.</p>`;
 const PRIVACY = `<h1>What is stored</h1><ul>
 <li>Your Snapchat sign-in token (a refresh token), <strong>encrypted</strong>, so the app can reach your ad account for you. <strong>The operator of this service holds the keys and could decrypt it.</strong> Only sign in if you trust the operator.</li>
 <li>A log of changes made through this service (what changed, when), used for spending limits and undo.</li>
@@ -42,6 +43,7 @@ export async function handle(req, env) {
   const url = new URL(req.url);
   const oauth = env.OAUTH_PROVIDER;
   try {
+    if ((url.pathname === "/favicon.svg" || url.pathname === "/favicon.ico" || url.pathname === "/logo.svg") && req.method === "GET") return new Response(LOGO_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" } });
     if (url.pathname === "/" && req.method === "GET") return page("Ads MCP for Snapchat", HOME);
     if (url.pathname === "/privacy" && req.method === "GET") return page("What is stored", PRIVACY);
 

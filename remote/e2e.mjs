@@ -84,6 +84,8 @@ const text = (r) => r?.result?.content?.[0]?.text ?? JSON.stringify(r);
 
 try {
   check("home and privacy pages served", (await fetch(W + "/")).ok && (await (await fetch(W + "/privacy")).text()).includes("could decrypt"));
+  const fav = await fetch(W + "/favicon.svg");
+  check("the logo is served as the site icon, and pages show the brand and links", fav.headers.get("content-type") === "image/svg+xml" && (await fav.text()).includes("<svg") && (await (await fetch(W + "/")).text()).includes("Open source on GitHub"));
   check("no token: /mcp is refused", (await rpc(null, "tools/list", {})).status === 401);
 
   const a = await signIn({ member: members.good, write: false });

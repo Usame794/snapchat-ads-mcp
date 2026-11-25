@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- **Cards:** a shared dark and light theme and a cleaner look on all six cards. The cards use their own colors (not the chat app's, which could be light inside a dark chat) and each has a Light mode / Dark mode button. Card addresses now carry a revision (`-r2`), so a redesign is never shown from a chat app's saved copy.
+- **Name and icon:** the server now introduces itself with a title, description, website and icon (`assets/logo.svg`).
+- **Hosted version** (`remote/`, private test on Cloudflare): sign-in with Snapchat, per-user encrypted storage, read-only unless the person allows changes, the same previews, limits and approval codes. Not part of the npm package.
+- Change log and audit log storage moved behind a small storage layer (files by default; no change for the local server).
+
 ## 0.9.10 (2026-11-21)
 - The server now writes one line to the app's log saying which app connected and whether that app says it can show cards. It contains no account data. Use it to find out why a card does not appear.
 
