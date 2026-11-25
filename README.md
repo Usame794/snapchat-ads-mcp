@@ -1,6 +1,6 @@
 # Ads MCP for Snapchat
 
-A local [MCP](https://modelcontextprotocol.io) server that lets an AI assistant (Claude Code, Claude Desktop and other MCP clients) work with **your own** Snapchat ad account: read performance, audit campaigns, and make careful, reviewable changes. It also turns creators' **ad codes** into paused ads.
+An [MCP](https://modelcontextprotocol.io) server that runs on your own computer, and lets an AI assistant (Claude Code, Claude Desktop and other MCP clients) work with **your own** Snapchat ad account: read performance, audit campaigns, and make careful, reviewable changes. It also turns creators' **ad codes** into paused ads. There is also a **hosted private test** that needs no install (see [Hosted version](#hosted-version-private-test)).
 
 > **Unofficial.** Not affiliated with or endorsed by Snap Inc. This tool can change real ad campaigns that spend real money. You use it at your own risk (see LICENSE). Check Snap's developer terms for your own use. Review every preview before approving.
 
@@ -23,9 +23,9 @@ Snap runs its own hosted **Ads MCP server** (see Snap's developer documentation)
 This project is unofficial and is not made, endorsed or supported by Snap. It runs on your own computer; it is not the hosted service Snap provides.
 
 ## What it is, and what it is not
-- **It runs on your machine, with your own ad account.** You connect with a normal Snapchat login (the shared login service) or with your own Snapchat OAuth app. The tool itself is not hosted, and no ad account data leaves your computer except to Snap's API.
+- **The local version runs on your machine, with your own ad account.** You connect with a normal Snapchat login (the shared login service) or with your own Snapchat OAuth app. No ad account data leaves your computer except to Snap's API.
 - **It is a safety-first tool, not an autopilot.** Writes are previewed first, created things start paused, and there are hard limits on money. See "Safety rules" below, and read "What the approval token is not".
-- **It is not a hosted service.** Services that only accept remote MCP servers (for example ChatGPT connectors) cannot use it as it is. Do not expose it on the internet.
+- **The local version is not a public service.** Do not expose it on the internet. For apps that only accept remote MCP servers there is the separate, invitation-only [hosted test](#hosted-version-private-test); ChatGPT is not tested yet.
 - **Money limits are in your account's currency.** Defaults (`SNAP_MAX_DAILY_BUDGET=1000`, `SNAP_MAX_BID=50`) are deliberately conservative; set your own in `.env`.
 
 ## Snap's terms and data
@@ -59,7 +59,7 @@ First, once: in [Snap Business Manager](https://business.snapchat.com) open **Bu
 
 **Claude Desktop (no terminal):**
 1. Download `ads-mcp-for-snapchat-<version>.mcpb` from the [latest release](https://github.com/Usame794/snapchat-ads-mcp/releases/latest) and double-click it. Claude Desktop shows an install screen.
-2. Enter the Client ID and Client Secret, your highest daily budget and (optional) your main country. Leave **Read-only** on for now.
+2. Enter the Client ID and Client Secret, your highest daily budget and (optional) your main country. **Read-only** is off by default, so changes are allowed: each one is previewed and needs your approval, and everything created starts paused. Switch it on if you only want to look.
 3. In a chat, ask: **"Connect my Snapchat ad account."** Claude gives you a link; approve in the browser, paste back the address it lands on, and pick your ad account from the list.
 4. Quit and reopen Claude Desktop. Ask: "call snap_ping".
 
@@ -79,6 +79,19 @@ Settings, the change log and exports live in `~/.ads-mcp-for-snapchat/`, outside
 3. Copy the safety and market settings from `.env.example` into `.env` and set **your** limits, `SNAP_DEFAULT_COUNTRY`, `SNAP_ACCOUNT_CURRENCY` and `SNAP_REPORT_UTC_OFFSET`.
 4. Start with `SNAP_READ_ONLY=1`: connect your MCP client, try `snap_ping`, a report, and a few previews, and compare the numbers with Ads Manager. Remove the setting when you are comfortable.
 5. Keep your client's permission prompt **on** for write tools.
+
+## Hosted version (private test)
+A second way to use the same tools with **nothing to install**: a connector you add in an AI app by address, running on Cloudflare. **It is a private test: only Snapchat accounts the maintainer has approved can sign in.** There is no public sign-up, and it should not be used for real work by anyone else until Snap confirms that one shared app may serve other advertisers and the code has had an independent security review.
+
+What it does:
+- You add the connector, sign in with Snapchat, and choose which ad account to use (`snap_connect`).
+- **Read-only unless you tick "allow changes" on the consent page.** With changes allowed you get the same safety rules as the local version: everything created is paused, every change is previewed first with an approval code that works once for exactly that request, spending limits apply, and the change log lives in your own private database.
+- Each person gets a separate private database. `snap_disconnect` deletes everything stored about you; also revoke the app in Snapchat Business Manager.
+- Interactive cards (below) are shown in Claude with this version.
+
+What is stored, honestly: your Snapchat refresh token (encrypted) so the service can act for you, a change log, and your settings. **The operator of the service holds the keys and could decrypt the token**, so sign in only if you trust the operator. The page `/privacy` of the service says the same.
+
+Known gaps: not independently reviewed, no rate limits yet, logs are not trimmed yet, and a few local-only tools (folder uploads, clipboard, customer-list files) do not work there. Code and design: [`remote/README.md`](remote/README.md) and [`remote/DESIGN.md`](remote/DESIGN.md). It is not part of the npm package.
 
 ## Safety rules (built in)
 - Every write tool works in **two steps**. `confirm=false` (the default) returns a preview and a single-use `approval_token`. To apply, the same arguments are sent again with `confirm=true` and that token. The token is bound to the tool, the ad account, the arguments and the state of the items at preview time: if anything changed, or the token is reused, expired or from another request, nothing is sent.
@@ -210,7 +223,7 @@ Ready-made instructions in Claude's prompt menu (the "+" or "/" menu). They only
 | `snap_influencer_ad` | the whole influencer flow in one step: claim, wait for media, creative, paused ad |
 
 ## Interactive cards (MCP Apps)
-In AI apps that support [MCP Apps](https://modelcontextprotocol.io) (for example Claude), some tools show a small interactive card inside the chat instead of only text:
+In AI apps that support [MCP Apps](https://modelcontextprotocol.io), some tools show a small interactive card inside the chat instead of only text. **Where they appear:** Claude Desktop shows them with the [hosted version](#hosted-version-private-test); with the local Claude Desktop extension it shows the plain data instead, and other apps may do either, because card support is up to each app and is still new. Nothing depends on them: every answer also arrives as text and data.
 - **`snap_dashboard`**: spend, ROAS, purchases, cost per purchase and swipe rate for 7, 14 or 30 days (switch with the buttons), spend by day, and this month's pacing.
 - **`snap_dashboard`** also lists alerts from the same days (a spend spike or drop, missing purchases, ROAS or cost per purchase moving sharply), each one dismissible.
 - **`snap_campaign_board`**: campaigns or ad squads (switch with the buttons) with spend, ROAS and purchases for 7, 14 or 30 days, sorting and a "needs a look" filter. **Pause**, **Resume** and, on ad squads, **−20% / +20%** budget buttons first show the change and its spending effect (the daily budget that would start delivering, and the 24-hour total), and nothing happens until you press **Confirm**.
@@ -219,7 +232,7 @@ In AI apps that support [MCP Apps](https://modelcontextprotocol.io) (for example
 - **`snap_setup_check`**: what is connected and what is missing, the money limits, and whether you are asked before every change.
 - **Preview card**: every tool that previews a change shows its preview as a card that leads with the spending effect in one line, then what changes, a countdown until the approval expires, **Apply** and **Cancel**, and after a single-item edit an **Undo** button (which previews the undo first).
 
-How they stay safe: the buttons call the same tools with the same previews, approval tokens, spend limits and read-only setting as before; with `SNAP_READ_ONLY` on, Confirm and Apply stay disabled. The cards have no network access, show names from your account as plain text (never as code), and follow the app's light or dark theme. In apps without card support nothing changes: the same answers arrive as text and data.
+How they stay safe: the buttons call the same tools with the same previews, approval tokens, spend limits and read-only setting as before; with `SNAP_READ_ONLY` on, Confirm and Apply stay disabled. The cards have no network access, show names from your account as plain text (never as code), and follow the app's light or dark theme (each card also has a **Light mode / Dark mode** button). In apps without card support nothing changes: the same answers arrive as text and data.
 
 ## Examples, permissions and limits
 **Things to ask your assistant** (each names the tool it will use):
