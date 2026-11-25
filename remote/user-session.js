@@ -8,7 +8,7 @@ import { z } from "zod";
 import { registerTools } from "../src/tools.js";
 import { listAdAccounts } from "../src/oauth.js";
 import { SnapClient } from "../src/snap.js";
-import { useAssets } from "../src/apps.js";
+import { useAssets, useAppDomain } from "../src/apps.js";
 import { useStorage } from "../src/storage.js";
 import { registerUserDatabase, userStorage } from "./store.js";
 import { openToken, sealToken } from "./crypto.js";
@@ -80,7 +80,16 @@ export class UserSession extends DurableObject {
     return this.client;
   }
 
+  // sha256 of the exact connector address, first 32 hex characters, plus claudemcpcontent.com (Anthropic's documented format).
+  async cardDomain() {
+    const url = `${String(this.env.PUBLIC_URL ?? "").replace(/\/+$/, "")}/mcp`;
+    if (!url.startsWith("https://") && !url.startsWith("http://localhost")) return null;
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(url));
+    return `${[...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32)}.claudemcpcontent.com`;
+  }
+
   async mcp(req) {
+    useAppDomain(await this.cardDomain());
     const client = await this.snapClient();
     if (!client) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Not connected to Snapchat. Disconnect and sign in again." } }, 401);
     const writes = req.headers.get("x-writes") === "1";
