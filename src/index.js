@@ -6,6 +6,7 @@ import { loadEnv, setEnvValue } from "./env.js";
 import { loadPolicy } from "./policy.js";
 import { SnapClient } from "./snap.js";
 import { registerTools } from "./tools.js";
+import { INSTRUCTIONS } from "./instructions.js";
 
 // A Claude Desktop extension passes optional settings the person left empty as unreplaced "${user_config.x}" text on some
 // versions. Treat those as unset, so an empty optional setting can never stop the server or become a real value.
@@ -24,7 +25,7 @@ try {
 }
 // Snapshot of the non-secret settings taken at startup. Later edits to .env do not change limits or the target account.
 const settings = { ...process.env };
-const server = new McpServer({ name: "ads-mcp-for-snapchat", version: "0.10.0", ...BRAND });
+const server = new McpServer({ name: "ads-mcp-for-snapchat", version: "0.10.0", ...BRAND }, { instructions: INSTRUCTIONS });
 // Only the OAuth credentials are re-read from .env when a token is needed, so replacing them does not require a restart.
 const client = new SnapClient({ beforeToken: () => loadEnv(undefined, { override: true }), onNewRefreshToken: (t) => setEnvValue("SNAP_REFRESH_TOKEN", t), timeoutMs: policy.httpTimeoutMs });
 registerTools(server, client, settings);
