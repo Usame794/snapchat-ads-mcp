@@ -279,16 +279,19 @@ export function registerTools(server, client, env = process.env, { approvals: in
   };
   // Daily reports must start at midnight in the ad account's own time zone. SNAP_REPORT_UTC_OFFSET wins when set; otherwise the offset
   // comes from the account's time zone (one extra read, once), and only then the +00:00 default.
-  let reportOffset = env.SNAP_REPORT_UTC_OFFSET ? policy.reportUtcOffset : null;
+  const offsetByAccount = new Map(); // one answer per ad account, so switching accounts never reuses another account's time zone
   const off = async () => {
-    if (reportOffset) return reportOffset;
+    if (env.SNAP_REPORT_UTC_OFFSET) return policy.reportUtcOffset;
+    const id = account();
+    if (offsetByAccount.has(id)) return offsetByAccount.get(id);
+    let found = null;
     try {
-      const a = (await client.request("GET", `/adaccounts/${account()}`)).adaccounts?.[0]?.adaccount;
-      reportOffset = offsetFor(a?.timezone);
+      found = offsetFor((await client.request("GET", `/adaccounts/${id}`)).adaccounts?.[0]?.adaccount?.timezone);
     } catch {
-      reportOffset = null;
+      found = null;
     }
-    return reportOffset ?? policy.reportUtcOffset;
+    offsetByAccount.set(id, found ?? policy.reportUtcOffset);
+    return offsetByAccount.get(id);
   };
   const brandProfile = (given) => {
     const p = given ?? cfg.profile;
