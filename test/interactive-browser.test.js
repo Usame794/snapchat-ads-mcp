@@ -86,6 +86,8 @@ test("board: ad squad level, -20% / +20% previews the budget and Confirm applies
   await frame.getByText(/Daily budget is now 12/).waitFor({ timeout: 15000 });
   assert.equal(t.db.adsquads.s1.daily_budget_micro, 12e6);
   await frame.getByRole("button", { name: "Campaigns", exact: true }).click();
+  // The ad squad rows mention their campaign too, so wait until they are gone before looking for the campaign row.
+  await frame.locator(".row", { hasText: "Squad s1" }).waitFor({ state: "detached", timeout: 15000 });
   await frame.locator(".row", { hasText: "Campaign c1" }).waitFor({ timeout: 15000 });
   await page.close();
 });
