@@ -417,3 +417,10 @@ test("design: copying into an existing campaign shows the ad squads already ther
   const plain = await h.call("snap_copy_campaign", { campaign_id: "c1", new_name: "Copy of c1 b" });
   assert.equal(plain.data.already_in_the_target_campaign, undefined, "a normal copy has nothing to show");
 });
+
+test("undo preview says where the item ends up, not only the change it reverts", async () => {
+  const h = await setup();
+  assert.ok(!(await h.twoStep("snap_set_daily_budget", { entity: "adsquad", id: "s1", daily_budget: 15 })).applied.error);
+  const r = await h.call("snap_undo", { n_from_last: 1 });
+  assert.match(r.data.change, /^undo: daily budget 10 -> 15 .*, back to daily budget 10$/, r.data.change);
+});

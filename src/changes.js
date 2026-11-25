@@ -336,5 +336,8 @@ export function planUndo(entry, current, { force = false, env = process.env, his
   if (typeof patch.bid_micro === "number") {
     checkBid(policy, { before: current.bid_micro != null ? unmicro(current.bid_micro) : null, value: unmicro(patch.bid_micro), windowStart: windowStart(history, current, "bid_micro"), restoring: true, what: "Max bid (undo)" });
   }
-  return { patch, summary: `undo: ${entry.change}` };
+  // Say plainly where the item ends up, so the preview is not mistaken for repeating the original change.
+  const value = (k, v) => (typeof v === "number" ? (k.endsWith("_micro") ? unmicro(v) : v) : typeof v === "string" && v.length < 40 ? v : null);
+  const back = keys.map((k) => (value(k, patch[k]) === null ? null : `${k.replace(/_micro$/, "").replace(/_/g, " ")} ${value(k, patch[k])}`)).filter(Boolean).join(", ");
+  return { patch, summary: `undo: ${entry.change}${back ? `, back to ${back}` : ""}` };
 }

@@ -204,3 +204,39 @@ test("cards: every page carries the shared theme and has no leftover placeholder
     assert.ok(html.indexOf("</style>\n</head>") > 0, f);
   }
 });
+
+test("delete card: says what goes, needs the name typed, and only then deletes", { skip }, async () => {
+  const t = await setup();
+  const input = { entity: "adsquad", id: "s2" };
+  const result = await t.raw("snap_delete", input);
+  const { page, frame, shot } = await open(pageFor("preview.html"), { tool: "snap_delete", input, result }, (n, a) => t.raw(n, a), "delete-card", "dark");
+  await frame.getByRole("heading", { name: "Delete ad squad" }).waitFor({ timeout: 15000 });
+  const text = await frame.locator("body").innerText();
+  assert.match(text, /Permanent: cannot be undone/);
+  assert.match(text, /Delete ad squad .Squad s2./);
+  assert.match(text, /also removes 1 ad\b/);
+  const del = frame.getByRole("button", { name: "Delete permanently" });
+  assert.equal(await del.isDisabled(), true, "disabled until the name is typed");
+  await frame.getByLabel("Type the exact name to confirm").fill("squad s2"); // wrong case
+  assert.equal(await del.isDisabled(), true, "a wrong name keeps it disabled");
+  await shot("typed-wrong");
+  await frame.getByLabel("Type the exact name to confirm").fill("Squad s2");
+  assert.equal(await del.isDisabled(), false);
+  assert.ok(t.db.adsquads.s2, "nothing is deleted before the click");
+  await del.click();
+  await frame.getByText(/Applied/).first().waitFor({ timeout: 15000 });
+  assert.equal(t.db.adsquads.s2, undefined, "deleted");
+  await page.close();
+});
+
+test("delete card: a blocked delete shows why and offers no way to delete", { skip }, async () => {
+  const t = await setup();
+  const input = { entity: "adsquad", id: "s3" };
+  const result = await t.raw("snap_delete", input);
+  const { page, frame } = await open(pageFor("preview.html"), { tool: "snap_delete", input, result }, (n, a) => t.raw(n, a), "delete-blocked");
+  await frame.getByText(/Blocked: it is ACTIVE; pause it first/).waitFor({ timeout: 15000 });
+  assert.equal(await frame.getByLabel("Type the exact name to confirm").count(), 0);
+  assert.equal(await frame.getByRole("button", { name: "Delete permanently" }).isDisabled(), true);
+  assert.ok(t.db.adsquads.s3);
+  await page.close();
+});

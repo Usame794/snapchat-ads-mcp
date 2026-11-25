@@ -59,7 +59,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
   // Single-item edits that snap_undo can revert right after they are applied.
   const UNDOABLE = new Set(["snap_set_status", "snap_set_daily_budget", "snap_set_bid", "snap_set_targeting", "snap_set_schedule", "snap_rename", "snap_exclude_segments", "snap_set_frequency_cap", "snap_set_ad_schedule", "snap_set_bid_strategy", "snap_set_placement"]);
   const HIDE = new Set(["approval_token", "approval_expires_in_seconds", "applied", "dry_run", "ad_account", "read_only", "budget_warning", "duplicate_warning", "spend_impact", "impact_line", "note", "activation", "audit_event_id"]);
-  const state = { input: null, tool: null, result: null, phase: "preview", secs: null, message: null, details: false, undo: null };
+  const state = { input: null, tool: null, result: null, phase: "preview", secs: null, message: null, details: false, undo: null, typed: "" };
   let timer = null;
   const show = (v) => (v !== null && typeof v === "object" ? JSON.stringify(v, null, 1) : String(v));
   const mmss = (n) => Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
@@ -98,18 +98,45 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     return out;
   }
 
+  // A delete cannot be undone, so its card says what goes, shows the facts up front, and asks the person to type the item's name.
+  const ENTITY_LABEL = { campaign: "campaign", adsquad: "ad squad", ad: "ad", segment: "audience" };
+  const isDelete = () => state.tool === "snap_delete" && state.result && state.result.preview && typeof state.result.preview === "object";
+  const blockersOf = () => (isDelete() && Array.isArray(state.result.preview.blocked_because) ? state.result.preview.blocked_because : []);
+  const nameMatches = () => isDelete() && state.typed === state.result.preview.name;
+  function deleteBlock(p) {
+    const label = ENTITY_LABEL[p.entity] || p.entity || "item";
+    const also = p.will_also_remove && typeof p.will_also_remove === "object" ? Object.entries(p.will_also_remove).filter(([, n]) => n).map(([k, n]) => n + " " + (n === 1 ? k.replace(/s$/, "") : k)).join(", ") : "";
+    const box = el("div", { class: "impact" });
+    box.append(el("div", { class: "name", dir: "auto" }, "Delete " + label + " \u201c" + (p.name || p.id) + "\u201d"));
+    box.append(el("div", { class: "sub" }, "Status " + (p.status || "unknown") + " \u00b7 spent " + num(p.spend_last_30_days) + " in the last 30 days" + (also ? " \u00b7 also removes " + also : " \u00b7 nothing else is removed")));
+    for (const b of blockersOf()) box.append(el("div", { class: "err" }, "Blocked: " + (typeof b === "string" ? b : JSON.stringify(b))));
+    if (!blockersOf().length) {
+      const input = el("input", { type: "text", id: "confirmName", dir: "auto", autocomplete: "off", spellcheck: "false", "aria-label": "Type the exact name to confirm", placeholder: p.name || "", style: "width:100%;margin-top:8px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit" });
+      input.value = state.typed;
+      input.addEventListener("input", () => { state.typed = input.value; const b = document.getElementById("apply"); if (b) b.disabled = !canApply(); });
+      box.append(el("div", { class: "sub", style: "margin-top:8px" }, "Type the exact name to confirm. This cannot be undone."), input);
+    }
+    return box;
+  }
+  function canApply() {
+    const r = state.result;
+    const base = !!r.approval_token && !r.read_only && !!state.input && !!state.tool && state.secs !== 0 && state.phase !== "applying";
+    return isDelete() ? base && !blockersOf().length && nameMatches() : base;
+  }
+
   function render() {
     app.textContent = "";
     const r = state.result;
     if (!r) return;
-    const name = (state.tool || "change").replace(/^snap_/, "").replace(/_/g, " ");
+    const name = isDelete() ? "Delete " + (ENTITY_LABEL[state.result.preview.entity] || "item") : (state.tool || "change").replace(/^snap_/, "").replace(/_/g, " ");
     const done = r.applied === true || state.phase === "applied";
     const card = el("div", { class: "card" });
-    const badge = state.phase === "cancelled" ? el("span", { class: "badge off" }, "Cancelled") : done ? el("span", { class: "badge done" }, "Applied") : el("span", { class: "badge" }, "Preview: nothing has changed yet");
+    const badge = state.phase === "cancelled" ? el("span", { class: "badge off" }, "Cancelled") : done ? el("span", { class: "badge done" }, "Applied") : el("span", { class: "badge" + (isDelete() ? " perm" : "") }, isDelete() ? "Permanent: cannot be undone. Nothing deleted yet" : "Preview: nothing has changed yet");
     card.append(el("div", { style: "display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center" }, el("h1", null, name), badge));
     if (r.ad_account) card.append(el("div", { class: "sub" }, "Ad account " + r.ad_account));
     if (!done) card.append(...moneyBlock(r));
-    const rows = Object.entries(r).filter(([k, v]) => !HIDE.has(k) && v !== undefined && v !== null && !(Array.isArray(v) && !v.length));
+    if (!done && isDelete()) card.append(deleteBlock(r.preview));
+    const rows = Object.entries(r).filter(([k, v]) => !HIDE.has(k) && !(isDelete() && k === "preview") && v !== undefined && v !== null && !(Array.isArray(v) && !v.length));
     // A list of {name, change} (what happens to each item) reads best as lines; other objects go under "Show details".
     const lines = (v) => Array.isArray(v) && v.every((x) => x && typeof x === "object" && typeof x.change === "string");
     const simple = rows.filter(([, v]) => typeof v !== "object" || lines(v));
@@ -123,11 +150,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     }
     if (state.message) card.append(el("div", { class: state.message.err ? "err" : "ok" }, state.message.text));
     if (!done && state.phase !== "cancelled") {
-      const can = !!r.approval_token && !r.read_only && !!state.input && !!state.tool && state.secs !== 0;
-      const apply = el("button", { id: "apply", class: "primary", type: "button", disabled: !can || state.phase === "applying", onclick: () => applyIt() }, state.phase === "applying" ? "Applying…" : "Apply");
+      const can = canApply();
+      const apply = el("button", { id: "apply", class: "primary" + (isDelete() ? " danger" : ""), type: "button", disabled: !canApply(), onclick: () => applyIt() }, state.phase === "applying" ? (isDelete() ? "Deleting…" : "Applying…") : isDelete() ? "Delete permanently" : "Apply");
       const cancel = el("button", { type: "button", disabled: state.phase === "applying", onclick: () => { state.phase = "cancelled"; state.message = { text: "Nothing was sent." }; render(); } }, "Cancel");
       card.append(el("div", { class: "btns" }, apply, cancel, el("span", { id: "timer", class: "sub" }, state.secs ? "Approval expires in " + mmss(state.secs) : "")));
-      if (!can && state.phase === "preview") card.append(el("div", { class: "sub" }, r.read_only ? "Read-only is on in the settings, so this cannot be applied." : !r.approval_token ? "This preview cannot be applied (see above)." : "To apply this, ask in the chat."));
+      if (!can && state.phase === "preview" && !isDelete()) card.append(el("div", { class: "sub" }, r.read_only ? "Read-only is on in the settings, so this cannot be applied." : !r.approval_token ? "This preview cannot be applied (see above)." : "To apply this, ask in the chat."));
     }
     if (done && UNDOABLE.has(state.tool)) card.append(undoBlock());
     app.append(card);
@@ -174,7 +201,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
   async function applyIt() {
     state.phase = "applying"; render();
     try {
-      const r = await window.snapApp.run(state.tool, Object.assign({}, state.input, { confirm: true, approval_token: state.result.approval_token }));
+      const r = await window.snapApp.run(state.tool, Object.assign({}, state.input, { confirm: true, approval_token: state.result.approval_token }, isDelete() ? { confirm_name: state.typed } : {}));
       if (r.ok) { state.phase = "applied"; state.message = { text: "Applied" + (r.data && r.data.verified === false ? ", but Snap did not show the new value yet. Check it." : " and checked back with Snap.") }; if (r.data) state.result = Object.assign({}, state.result, r.data, { applied: true }); }
       else { state.phase = "preview"; state.message = { err: true, text: r.text }; }
     } catch (e) { state.phase = "preview"; state.message = { err: true, text: "Could not apply: " + e.message }; }

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 export const UI_MIME = "text/html;profile=mcp-app";
 // Chat apps keep a card page by its address, so a card that was redesigned but kept its address can go on showing the old page. Raise
 // CARD_REVISION whenever a card page, the shared theme or the bridge changes, and every card gets a new address.
-export const CARD_REVISION = 2;
+export const CARD_REVISION = 3;
 const uri = (name) => `ui://snap-ads/${name}-r${CARD_REVISION}`;
 export const APP_URIS = {
   dashboard: uri("dashboard"),
