@@ -17,6 +17,7 @@ import { check } from "./limits.js";
 import { openToken, sealToken } from "./crypto.js";
 import { upstreamFetch } from "./snap-identity.js";
 import assets from "./assets.generated.js";
+import { INSTRUCTIONS } from "../src/instructions.js";
 
 useAssets(assets);
 useStorage(userStorage);
@@ -102,7 +103,7 @@ export class UserSession extends DurableObject {
     const client = await this.snapClient();
     if (!client) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Not connected to Snapchat. Disconnect and sign in again." } }, 401);
     const writes = req.headers.get("x-writes") === "1";
-    const server = new McpServer({ name: "ads-mcp-for-snapchat", version: "0.10.0-hosted", ...BRAND });
+    const server = new McpServer({ name: "ads-mcp-for-snapchat", version: "0.10.0-hosted", ...BRAND }, { instructions: INSTRUCTIONS });
     // The shared tools register their own snap_connect, which saves settings in files on a computer. Here there is no computer, so
     // that one is skipped (the filter is in place before registerTools binds the register function) and the hosted one below is used.
     const realRegister = server.registerTool.bind(server);
