@@ -14,6 +14,7 @@ import { executeDelete, planDelete } from "./delete.js";
 import { breakdownReport, dailyReport, dimensionReport, DIMENSIONS, SWIPE_WINDOWS, VIEW_WINDOWS } from "./report.js";
 import { compareReport, deliveryCheck, healthCheck, pixelHealth, reviewIssues } from "./audit.js";
 import { findByName } from "./find.js";
+import { startHere } from "./start.js";
 import { fatigueReport } from "./fatigue.js";
 import { buildDynamicCreative, buildDynamicTemplate, buildProductSet, creativeProductSet, describeFilter, squadProductSet, TEMPLATE_LAYOUTS, TEMPLATE_TEXT_FIELDS } from "./catalog-ads.js";
 import { brokerUrlFrom, startBrokerLogin } from "./broker.js";
@@ -1088,6 +1089,15 @@ export function registerTools(server, client, env = process.env, { approvals: in
       shape: { adsquad_id: id().optional(), campaign_id: id().optional(), days: z.number().int().min(1).max(14).default(3) },
     },
     ({ adsquad_id, campaign_id, days }) => deliveryCheck(client, { adAccountId: account(), adsquadId: adsquad_id, campaignId: campaign_id, days }),
+  );
+
+  read(
+    "snap_start_here",
+    {
+      description: "Start here when someone has just connected, or asks what this can do: who is connected (masked), whether changes are allowed, the safety limits, which ad account is active (or the list to choose from), a quick count of campaigns and ad squads, a warning when active ad squads sit under paused campaigns, and a short list of things to say next. Read-only.",
+      shape: {},
+    },
+    () => startHere(client, { cfg, policy: describePolicy(policy), listAdAccounts }),
   );
 
   read(
