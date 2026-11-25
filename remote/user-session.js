@@ -11,6 +11,7 @@ import { SnapClient } from "../src/snap.js";
 import { useAssets, useAppDomain } from "../src/apps.js";
 import { useStorage } from "../src/storage.js";
 import { registerUserDatabase, userStorage } from "./store.js";
+import { PersistentApprovalStore } from "./approvals.js";
 import { openToken, sealToken } from "./crypto.js";
 import { upstreamFetch } from "./snap-identity.js";
 import assets from "./assets.generated.js";
@@ -64,6 +65,7 @@ export class UserSession extends DurableObject {
     this.client = null;
     this.ctx.storage.sql.exec("DELETE FROM settings");
     this.ctx.storage.sql.exec("DELETE FROM log");
+    this.ctx.storage.sql.exec("DROP TABLE IF EXISTS approvals");
   }
 
   async snapClient() {
@@ -137,7 +139,7 @@ export class UserSession extends DurableObject {
       SNAP_AD_ACCOUNT_ID: this.setting("account") ?? "",
       SNAP_ACCOUNT_CURRENCY: this.setting("currency") ?? "",
       ...(writes ? {} : { SNAP_READ_ONLY: "1" }),
-    });
+    }, { approvals: new PersistentApprovalStore(this.ctx.storage.sql) });
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     await server.connect(transport);
     return transport.handleRequest(req);
