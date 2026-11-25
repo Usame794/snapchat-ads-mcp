@@ -13,6 +13,7 @@ import { useAssets, useAppDomain } from "../src/apps.js";
 import { useStorage } from "../src/storage.js";
 import { registerUserDatabase, userStorage } from "./store.js";
 import { PersistentApprovalStore } from "./approvals.js";
+import { check } from "./limits.js";
 import { openToken, sealToken } from "./crypto.js";
 import { upstreamFetch } from "./snap-identity.js";
 import assets from "./assets.generated.js";
@@ -28,6 +29,7 @@ export class UserSession extends DurableObject {
     super(ctx, env);
     this.userId = null;
     this.client = null;
+    this.hits = []; // times of this person's recent requests, for the per-user limit
   }
 
   setting(key) {
@@ -92,6 +94,10 @@ export class UserSession extends DurableObject {
   }
 
   async mcp(req) {
+    // One person's AI app cannot send more than this many requests a minute (a runaway loop would otherwise hammer Snapchat for them).
+    const perMin = Number(this.env.RL_MCP_PER_MIN) > 0 ? Number(this.env.RL_MCP_PER_MIN) : 120;
+    const gate = check(this.hits, perMin, 60_000);
+    if (!gate.allowed) return new Response(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32029, message: `Too many requests. Wait ${gate.retryAfter} seconds and try again.` } }), { status: 429, headers: { "Content-Type": "application/json", "Retry-After": String(gate.retryAfter) } });
     useAppDomain(await this.cardDomain());
     const client = await this.snapClient();
     if (!client) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Not connected to Snapchat. Disconnect and sign in again." } }, 401);

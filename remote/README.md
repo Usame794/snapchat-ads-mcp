@@ -18,7 +18,7 @@ Run the end-to-end check (needs workerd, so it is not part of `npm test`):
     node remote/build-assets.mjs
     node remote/e2e.mjs
 
-Known gaps before real use: logs are not trimmed; no rate limits; `snap_connect` and other local-file tools are still listed but cannot
+Limits: sign-in endpoints are rate-limited per IP address (`RL_REGISTER_PER_HOUR`, default 10; `RL_SIGNIN_PER_MIN`, default 60), tool calls per person (`RL_MCP_PER_MIN`, default 120), and logs keep 90 days / 20,000 lines. Known gaps before real use: `snap_connect` and other local-file tools are still listed but cannot
 work here; the first request after a restart costs more CPU than the free plan's 10 ms (not measured on a real deploy yet);
 the operator holds the keys that protect stored tokens (stated on the privacy page); not independently reviewed.
 
