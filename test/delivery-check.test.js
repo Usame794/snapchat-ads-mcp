@@ -79,7 +79,7 @@ test("deliveryCheck: checks only ACTIVE squads, reads only, and summarises", asy
   });
   const r = await deliveryCheck(c, { adAccountId: "acc", now: NOW });
   assert.equal(r.checked, 2);
-  assert.deepEqual(r.summary, { delivering: 1, blocked: 1, no_clear_cause: 0 });
+  assert.deepEqual(r.summary, { delivering: 1, blocked: 1, no_clear_cause: 0, unknown: 0 });
   assert.equal(r.adsquads.find((s) => s.adsquad_id === "s1").spend, 12);
   assert.ok(c.calls.every((x) => x.startsWith("GET ")), "never writes");
   assert.equal(r.window.start_time, "2026-11-22T12:00:00+00:00");
@@ -99,5 +99,44 @@ test("deliveryCheck: a failed stats read is reported and does not look like zero
   c.request = async (m, p, o) => (p.endsWith("/stats") ? Promise.reject(new Error("stats down")) : orig(m, p, o));
   const r = await deliveryCheck(c, { adAccountId: "acc", now: NOW });
   assert.match(r.adsquads[0].stats_note, /could not read delivery numbers/);
-  assert.equal(r.adsquads[0].impressions, null);
+  assert.equal(r.adsquads[0].verdict, "UNKNOWN_DELIVERY", "unreadable numbers are not called no delivery");
+});
+
+test("delivery: blocked now wins even if it delivered recently; unreadable numbers are unknown, not no-delivery", () => {
+  assert.equal(judge({ campaign: camp({ status: "PAUSED" }), impressions: 5000, spend: 60 }).verdict, "BLOCKED");
+  assert.equal(judge({ impressions: null }).verdict, "UNKNOWN_DELIVERY");
+});
+
+test("deliveryCheck: numbers are not requested for squads that are blocked anyway (saves Snapchat requests)", async () => {
+  const c = fakeClient({
+    campaigns: [camp({ status: "PAUSED" })],
+    squads: [squad(), squad({ id: "s2", name: "Two" }), squad({ id: "s3", name: "Three" })],
+    ads: [ad(), ad({ id: "a2", ad_squad_id: "s2" }), ad({ id: "a3", ad_squad_id: "s3" })],
+  });
+  const r = await deliveryCheck(c, { adAccountId: "acc", now: NOW });
+  assert.equal(r.summary.blocked, 3);
+  assert.equal(c.calls.filter((x) => x.endsWith("/stats")).length, 0);
+  assert.match(r.adsquads[0].recent_delivery, /blocked right now/);
+});
+
+test("deliveryCheck: a cut-off ads list never produces a false 'no ads': squads are asked directly, and unconfirmed ones are not blocked for it", async () => {
+  const filler = Array.from({ length: 200 }, (_, i) => ad({ id: `f${i}`, ad_squad_id: "other" }));
+  const c = fakeClient({ squads: [squad({ id: "s1" }), squad({ id: "s2", name: "Two" })], ads: [], stats: { s1: { impressions: 10, spend: 1e6 }, s2: { impressions: 10, spend: 1e6 } } });
+  const orig = c.request.bind(c);
+  c.request = async (m, p, o) => {
+    if (/\/adaccounts\/[^/]+\/ads$/.test(p)) {
+      c.calls.push(`${m} ${p}`);
+      return { ads: filler.map((a) => ({ ad: a })), paging: { next_link: "https://x/ads?cursor=more" } }; // never ends: the list is always cut short
+    }
+    if (p === "/adsquads/s1/ads") { c.calls.push(`${m} ${p}`); return { ads: [{ ad: ad({ id: "real", ad_squad_id: "s1" }) }] }; } // it does have an ad
+    if (p === "/adsquads/s2/ads") { c.calls.push(`${m} ${p}`); throw new Error("rate limited"); } // cannot be confirmed
+    return orig(m, p, o);
+  };
+  const r = await deliveryCheck(c, { adAccountId: "acc", now: NOW });
+  assert.ok(r.ads_list_note);
+  const s1 = r.adsquads.find((x) => x.adsquad_id === "s1");
+  const s2 = r.adsquads.find((x) => x.adsquad_id === "s2");
+  assert.ok(!s1.findings.some((f) => f.code === "NO_ADS"), "its ad was found by asking directly");
+  assert.ok(!s2.findings.some((f) => f.code === "NO_ADS" && f.blocking), "an unconfirmed squad is not blamed for having no ads");
+  assert.ok(s2.findings.some((f) => f.code === "ADS_NOT_VERIFIED" && !f.blocking));
 });

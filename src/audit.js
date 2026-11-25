@@ -11,6 +11,7 @@ async function pages(client, path, entity, { limit = 200, maxPages = 12 } = {}) 
     if (!next) break;
     cursor = new URL(next).searchParams.get("cursor");
     if (!cursor) break;
+    if (i === maxPages - 1) out.incomplete = true; // more pages exist than this read was allowed to take
   }
   return out;
 }
@@ -186,8 +187,12 @@ export function judgeDelivery({ squad, campaign, ads, now, impressions, spend })
   if (squad.delivery_status !== undefined && squad.delivery_status !== null) says.delivery_status = squad.delivery_status;
   if (squad.targeting_reach_status !== undefined && squad.targeting_reach_status !== null) says.targeting_reach_status = squad.targeting_reach_status;
   const blocking = f.filter((x) => x.blocking);
-  let verdict = "DELIVERING";
-  if (!(impressions > 0)) verdict = blocking.length ? "BLOCKED" : "NO_DELIVERY_NO_CLEAR_CAUSE";
+  // The verdict is about the state now. Something that blocks delivery wins even if it delivered a day ago; the numbers only decide
+  // between the other cases, and a squad whose numbers could not be read is not called "no delivery".
+  let verdict;
+  if (blocking.length) verdict = "BLOCKED";
+  else if (impressions === null || impressions === undefined) verdict = "UNKNOWN_DELIVERY";
+  else verdict = impressions > 0 ? "DELIVERING" : "NO_DELIVERY_NO_CLEAR_CAUSE";
   const next = [];
   if (verdict === "NO_DELIVERY_NO_CLEAR_CAUSE") {
     next.push("Nothing structural stops it. Common causes are a bid or budget too low to win auctions, an audience that is too small, or a squad that started in the last day and is still ramping up.");
@@ -196,7 +201,7 @@ export function judgeDelivery({ squad, campaign, ads, now, impressions, spend })
   return { verdict, impressions, spend, findings: f, ...(Object.keys(says).length ? { snap_says: says } : {}), ...(next.length ? { next_checks: next } : {}) };
 }
 
-export async function deliveryCheck(client, { adAccountId, adsquadId, campaignId, days = 3, now = new Date(), maxSquads = 25 }) {
+export async function deliveryCheck(client, { adAccountId, adsquadId, campaignId, days = 3, now = new Date(), maxSquads = 25, maxStatsCalls = 12 }) {
   const end = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000);
   const start = new Date(end.getTime() - days * 86_400_000);
   const iso = (d) => d.toISOString().replace(/\.\d+Z$/, "+00:00");
@@ -208,22 +213,51 @@ export async function deliveryCheck(client, { adAccountId, adsquadId, campaignId
   if (adsquadId && !squads.length) throw new Error("That ad squad is not in this ad account.");
   const truncated = squads.length > maxSquads;
   squads = squads.slice(0, maxSquads);
-  const ads = await pages(client, `/adaccounts/${adAccountId}/ads`, "ads", { maxPages: 10 });
+
+  // One list of the account's ads is cheapest, but a large account can have more ads than one list reads. When it was cut short, a squad
+  // that shows no ads is asked about directly, and if even that cannot be confirmed it is NOT called "no ads".
+  const adList = await pages(client, `/adaccounts/${adAccountId}/ads`, "ads", { maxPages: 40 });
+  const adsIncomplete = adList.incomplete === true;
   const bySquad = new Map();
-  for (const a of ads) bySquad.set(a.ad_squad_id, [...(bySquad.get(a.ad_squad_id) ?? []), a]);
+  for (const a of adList) bySquad.set(a.ad_squad_id, [...(bySquad.get(a.ad_squad_id) ?? []), a]);
+  let directLeft = 10;
+  const adsOf = async (squad) => {
+    const known = bySquad.get(squad.id);
+    if (known?.length || !adsIncomplete) return { ads: known ?? [], verified: true };
+    if (directLeft-- <= 0) return { ads: [], verified: false };
+    try {
+      const data = await client.request("GET", `/adsquads/${squad.id}/ads`, { query: { limit: 200 } });
+      return { ads: (data.ads ?? []).map((r) => r.ad ?? r), verified: true };
+    } catch {
+      return { ads: [], verified: false };
+    }
+  };
+
   const accountIssues = account.status && account.status !== "ACTIVE" ? [{ code: "ACCOUNT_NOT_ACTIVE", blocking: true, detail: `the ad account is ${account.status}` }] : [];
   const out = [];
+  let statsLeft = maxStatsCalls;
   for (const squad of squads) {
-    let stats = {};
-    try {
-      const data = await client.request("GET", `/adsquads/${squad.id}/stats`, { query: { granularity: "TOTAL", start_time: iso(start), end_time: iso(end), fields: "impressions,spend" } });
-      stats = data.total_stats?.[0]?.total_stat?.stats ?? {};
-    } catch (e) {
-      stats = { error: String(e.message).slice(0, 120) };
+    const { ads, verified } = await adsOf(squad);
+    // First without numbers: if something already blocks it, its recent numbers are not needed (and cost a request each).
+    let j = judgeDelivery({ squad, campaign: campaigns[squad.campaign_id], ads: verified ? ads : [{ status: "ACTIVE", review_status: "APPROVED", unverified: true }], now, impressions: null, spend: null });
+    if (!verified) j.findings.push({ code: "ADS_NOT_VERIFIED", blocking: false, detail: "this account has more ads than could be listed, so whether this squad has ads could not be confirmed" });
+    if (accountIssues.length) {
+      j.findings.unshift(...accountIssues);
+      j.verdict = "BLOCKED";
     }
-    const j = judgeDelivery({ squad, campaign: campaigns[squad.campaign_id], ads: bySquad.get(squad.id) ?? [], now, impressions: stats.error ? null : Number(stats.impressions ?? 0), spend: stats.error ? null : Number(stats.spend ?? 0) / 1e6 });
-    if (stats.error) j.stats_note = `could not read delivery numbers (${stats.error})`;
-    if (accountIssues.length) j.findings.unshift(...accountIssues), (j.verdict = j.verdict === "DELIVERING" ? j.verdict : "BLOCKED");
+    if (j.verdict !== "BLOCKED") {
+      if (statsLeft-- > 0) {
+        try {
+          const data = await client.request("GET", `/adsquads/${squad.id}/stats`, { query: { granularity: "TOTAL", start_time: iso(start), end_time: iso(end), fields: "impressions,spend" } });
+          const st = data.total_stats?.[0]?.total_stat?.stats ?? {};
+          j = { ...j, ...judgeDelivery({ squad, campaign: campaigns[squad.campaign_id], ads: verified ? ads : [{ status: "ACTIVE", review_status: "APPROVED", unverified: true }], now, impressions: Number(st.impressions ?? 0), spend: Number(st.spend ?? 0) / 1e6 }), findings: j.findings };
+        } catch (e) {
+          j.stats_note = `could not read delivery numbers (${String(e.message).slice(0, 100)})`;
+        }
+      } else j.stats_note = "delivery numbers were not read for this squad (too many squads in one check); run it for this squad alone";
+    } else {
+      j.recent_delivery = "not read: it is blocked right now, so recent numbers are not needed";
+    }
     out.push({ adsquad_id: squad.id, name: squad.name, campaign: campaigns[squad.campaign_id]?.name ?? squad.campaign_id, daily_budget: squad.daily_budget_micro ? squad.daily_budget_micro / 1e6 : null, ...j });
   }
   const count = (v) => out.filter((r) => r.verdict === v).length;
@@ -231,7 +265,8 @@ export async function deliveryCheck(client, { adAccountId, adsquadId, campaignId
     window: { start_time: iso(start), end_time: iso(end), days },
     ad_account_status: account.status ?? null,
     checked: out.length,
-    summary: { delivering: count("DELIVERING"), blocked: count("BLOCKED"), no_clear_cause: count("NO_DELIVERY_NO_CLEAR_CAUSE") },
+    summary: { delivering: count("DELIVERING"), blocked: count("BLOCKED"), no_clear_cause: count("NO_DELIVERY_NO_CLEAR_CAUSE"), unknown: count("UNKNOWN_DELIVERY") },
+    ...(adsIncomplete ? { ads_list_note: "This account has more ads than one list reads; squads that showed no ads were checked directly (up to 10)." } : {}),
     ...(truncated ? { note: `Only the first ${maxSquads} active ad squads were checked. Pass adsquad_id or campaign_id to look at others.` } : {}),
     adsquads: out,
   };
