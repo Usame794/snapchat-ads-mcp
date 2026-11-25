@@ -6,6 +6,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 import { registerTools } from "../src/tools.js";
+import { listAdAccounts } from "../src/oauth.js";
 import { SnapClient } from "../src/snap.js";
 import { useAssets } from "../src/apps.js";
 import { useStorage } from "../src/storage.js";
@@ -84,6 +85,33 @@ export class UserSession extends DurableObject {
     if (!client) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Not connected to Snapchat. Disconnect and sign in again." } }, 401);
     const writes = req.headers.get("x-writes") === "1";
     const server = new McpServer({ name: "ads-mcp-for-snapchat-remote", version: "0.0.0" });
+    // The shared tools register their own snap_connect, which saves settings in files on a computer. Here there is no computer, so
+    // that one is skipped (the filter is in place before registerTools binds the register function) and the hosted one below is used.
+    const realRegister = server.registerTool.bind(server);
+    server.registerTool = (name, ...rest) => (name === "snap_connect" ? undefined : realRegister(name, ...rest));
+    const text = (obj, isError = false) => ({ content: [{ type: "text", text: typeof obj === "string" ? obj : JSON.stringify(obj, null, 2) }], ...(isError ? { isError: true } : {}) });
+    realRegister("snap_connect", {
+      description: "Choose which Snapchat ad account this connection uses. Call with no arguments to list the ad accounts you can reach and the one in use; then call again with ad_account_id to pick one. The choice is remembered. (Signing in is done when you add the connector.)",
+      inputSchema: { ad_account_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional().describe("The ad account id to use. Omit to list.") },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    }, async ({ ad_account_id }) => {
+      try {
+        const accounts = await listAdAccounts(client);
+        const current = this.setting("account");
+        if (!ad_account_id) {
+          return text({ connected: true, current_ad_account: current, ad_accounts: accounts.map(({ id, name, currency, organization }) => ({ id, name, currency, organization })), next: accounts.length ? "Ask the person which ad account to use, then call snap_connect with its ad_account_id." : "This sign-in reaches no ad account. Check the Snapchat account you signed in with." });
+        }
+        const chosen = accounts.find((a) => a.id === ad_account_id);
+        if (!chosen) throw new Error("That ad account is not one this sign-in can reach. Call snap_connect with no arguments to list them.");
+        // With changes allowed, pointing the connection at another account is itself a change: do it by signing in again on purpose.
+        if (current && current !== chosen.id && writes) throw new Error("Changes are allowed on this connection, so the ad account cannot be switched from the chat. Use snap_disconnect, then sign in again and choose the account.");
+        this.put("account", chosen.id);
+        if (/^[A-Z]{3}$/.test(chosen.currency ?? "")) this.put("currency", chosen.currency);
+        return text({ ok: true, account: { id: chosen.id, name: chosen.name, currency: chosen.currency }, next: "Used from your next request on. Call snap_ping to check." });
+      } catch (e) {
+        return text(`Error: ${e.message}`, true);
+      }
+    });
     // Registered first: the shared tool code filters whatever is registered after it by its own list of tool names.
     server.registerTool("snap_disconnect", {
       description: "Delete everything this service stores about you (your Snapchat connection, settings and change log). Also revoke the app in Snapchat Business Manager. Needs confirm=true.",
@@ -98,6 +126,7 @@ export class UserSession extends DurableObject {
       SNAP_TOOLSETS: "core",
       SNAP_LOG_FILE: `${this.userId}/changes.jsonl`,
       SNAP_AD_ACCOUNT_ID: this.setting("account") ?? "",
+      SNAP_ACCOUNT_CURRENCY: this.setting("currency") ?? "",
       ...(writes ? {} : { SNAP_READ_ONLY: "1" }),
     });
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
