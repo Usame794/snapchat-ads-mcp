@@ -7,6 +7,10 @@ compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 name = "USER_SESSION"
 class_name = "UserSession"
 
+[[durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "RateLimiter"
+
 [[kv_namespaces]]
 binding = "OAUTH_KV"
 id = "978a1f8ac48c442abe2d2404943d3ffb"
@@ -14,6 +18,10 @@ id = "978a1f8ac48c442abe2d2404943d3ffb"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["UserSession"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["RateLimiter"]
 
 # Packs the card pages into assets.generated.js before every deploy or dev run.
 [build]

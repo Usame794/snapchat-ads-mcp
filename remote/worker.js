@@ -3,6 +3,8 @@
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { handle } from "./auth.js";
 export { UserSession } from "./user-session.js";
+export { RateLimiter } from "./limiter.js";
+import { limitFor } from "./limits.js";
 
 const apiHandler = {
   async fetch(req, env, ctx) {
@@ -21,6 +23,15 @@ const apiHandler = {
 // PUBLIC_URL setting and the provider is built on first use.
 let provider = null;
 let providerFor = null;
+// Returns a 429 response when this address is over its limit, otherwise null.
+async function limited(req, env, rule) {
+  const ip = req.headers.get("cf-connecting-ip") || "unknown";
+  const stub = env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`${rule.bucket}:${ip}`));
+  const r = await (await stub.fetch(`https://limit/?limit=${rule.limit}&windowMs=${rule.windowMs}`)).json();
+  if (r.allowed) return null;
+  return new Response("Too many requests. Please wait and try again.", { status: 429, headers: { "Retry-After": String(r.retryAfter), "Content-Type": "text/plain" } });
+}
+
 export default {
   fetch(req, env, ctx) {
     const base = String(env.PUBLIC_URL ?? "").replace(/\/+$/, "");
@@ -39,6 +50,9 @@ export default {
       });
       providerFor = base;
     }
+    // Public sign-in endpoints are limited per IP address (Cloudflare sets cf-connecting-ip itself; a caller cannot choose it).
+    const rule = limitFor(new URL(req.url).pathname, env);
+    if (rule && env.RATE_LIMITER) return limited(req, env, rule).then((res) => res ?? provider.fetch(req, env, ctx));
     return provider.fetch(req, env, ctx);
   },
 };
