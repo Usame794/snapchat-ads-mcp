@@ -162,6 +162,7 @@ export class UserSession extends DurableObject {
     });
     registerTools(server, client, {
       SNAP_TOOLSETS: "core",
+      SNAP_COMPACT: "1",
       SNAP_LOG_FILE: `${this.userId}/changes.jsonl`,
       SNAP_AD_ACCOUNT_ID: this.setting("account") ?? "",
       SNAP_ACCOUNT_CURRENCY: this.setting("currency") ?? "",

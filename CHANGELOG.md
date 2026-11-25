@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **Lite tool set:** `SNAP_TOOLSETS=lite` gives 24 everyday tools with short descriptions, about 7,800 tokens instead of about 25,500 for the core set. `SNAP_COMPACT=1` shortens descriptions for any tool set; the hosted version uses it.
+- **New tool `snap_account_admin`** (read-only, core set, now 59 tools): the ad account's settings, the organization's billing centers and who has access with which role. Emails are masked and addresses left out; a part the login may not read says why. `snap_billing_check` joined the core set too.
 - **Fix: spend pacing on huge accounts** reads campaigns 1000 at a time, so it fits the hosted plan's request limit.
 - **Fix: dashboard and reports on the hosted version.** Daily reports must start at midnight in the ad account's own time zone (Snapchat refuses anything else with a 400). When `SNAP_REPORT_UTC_OFFSET` is not set, the offset is now taken from the ad account's time zone automatically, so `snap_dashboard`, the board, pacing, anomaly, hourly and funnel reports work for accounts outside UTC.
 - **Hosted:** a tool that would go over Cloudflare's 50-requests-per-call limit now stops at 40 with a plain message (ask about one campaign or ad squad) instead of a cryptic error.
