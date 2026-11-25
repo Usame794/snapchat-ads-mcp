@@ -6,6 +6,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 import { registerTools } from "../src/tools.js";
+import { BRAND } from "../src/brand.js";
 import { listAdAccounts } from "../src/oauth.js";
 import { SnapClient } from "../src/snap.js";
 import { useAssets, useAppDomain } from "../src/apps.js";
@@ -95,7 +96,7 @@ export class UserSession extends DurableObject {
     const client = await this.snapClient();
     if (!client) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Not connected to Snapchat. Disconnect and sign in again." } }, 401);
     const writes = req.headers.get("x-writes") === "1";
-    const server = new McpServer({ name: "ads-mcp-for-snapchat-remote", version: "0.0.0" });
+    const server = new McpServer({ name: "ads-mcp-for-snapchat", version: "0.9.10-hosted", ...BRAND });
     // The shared tools register their own snap_connect, which saves settings in files on a computer. Here there is no computer, so
     // that one is skipped (the filter is in place before registerTools binds the register function) and the hosted one below is used.
     const realRegister = server.registerTool.bind(server);
