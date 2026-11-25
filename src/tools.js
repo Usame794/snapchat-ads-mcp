@@ -42,6 +42,7 @@ import { executeBulkStatus, loadBulkItems, planBulkStatus } from "./bulk.js";
 import { buildAd, buildCreative, claimAdCode, getMedia, runInfluencerFlow, validateAdCode } from "./influencer.js";
 import { describePolicy, loadPolicy } from "./policy.js";
 import { publicMe } from "./identity.js";
+import { offsetFor } from "./tz.js";
 import { ApprovalStore, digest, fingerprintOf, stabilizeState } from "./approval.js";
 import { addedDailyBudgetInWindow, auditIntent, auditResult, redact, windowStartMicro } from "./audit-log.js";
 import { Ownership } from "./ownership.js";
@@ -135,10 +136,12 @@ export function registerTools(server, client, env = process.env, { approvals: in
   const START_KEYS = ["start_time", "current_start", "previous_start"];
   const END_KEYS = ["end_time", "current_end", "previous_end"];
   const PLAIN_DATE = /^\d{4}-\d{2}-\d{2}$/;
-  const withDates = (handler) => (args, ...more) => {
+  const withDates = (handler) => async (args, ...more) => {
     let next = args;
-    for (const k of START_KEYS) if (typeof next?.[k] === "string" && PLAIN_DATE.test(next[k])) next = { ...next, [k]: `${next[k]}T00:00:00${policy.reportUtcOffset}` };
-    for (const k of END_KEYS) if (typeof next?.[k] === "string" && PLAIN_DATE.test(next[k])) next = { ...next, [k]: shiftIso(`${next[k]}T00:00:00${policy.reportUtcOffset}`, 86_400_000) };
+    const hasPlain = [...START_KEYS, ...END_KEYS].some((k) => typeof next?.[k] === "string" && PLAIN_DATE.test(next[k]));
+    const o = hasPlain ? await off() : null;
+    for (const k of START_KEYS) if (typeof next?.[k] === "string" && PLAIN_DATE.test(next[k])) next = { ...next, [k]: `${next[k]}T00:00:00${o}` };
+    for (const k of END_KEYS) if (typeof next?.[k] === "string" && PLAIN_DATE.test(next[k])) next = { ...next, [k]: shiftIso(`${next[k]}T00:00:00${o}`, 86_400_000) };
     return handler(next, ...more);
   };
   const LIST_OUTPUT = z.object({
@@ -273,6 +276,19 @@ export function registerTools(server, client, env = process.env, { approvals: in
     const a = given ?? cfg.account;
     if (!a) throw new Error("ad_account_id missing and SNAP_AD_ACCOUNT_ID not set");
     return a;
+  };
+  // Daily reports must start at midnight in the ad account's own time zone. SNAP_REPORT_UTC_OFFSET wins when set; otherwise the offset
+  // comes from the account's time zone (one extra read, once), and only then the +00:00 default.
+  let reportOffset = env.SNAP_REPORT_UTC_OFFSET ? policy.reportUtcOffset : null;
+  const off = async () => {
+    if (reportOffset) return reportOffset;
+    try {
+      const a = (await client.request("GET", `/adaccounts/${account()}`)).adaccounts?.[0]?.adaccount;
+      reportOffset = offsetFor(a?.timezone);
+    } catch {
+      reportOffset = null;
+    }
+    return reportOffset ?? policy.reportUtcOffset;
   };
   const brandProfile = (given) => {
     const p = given ?? cfg.profile;
@@ -878,7 +894,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
         "Is spend on track? (read-only) Today: each ACTIVE ad squad's spend so far vs its daily budget for this time of day (AHEAD, BEHIND, NOT_SPENDING, BUDGET_NEARLY_USED, ON_TRACK). This month: spend to date, projected month total, the most it could spend, and, with monthly_budget, whether it is over or under and the daily spend needed to land on budget. Days follow SNAP_REPORT_UTC_OFFSET.",
       shape: { monthly_budget: z.number().positive().optional().describe("Your planned spend for this month, in account currency") },
     },
-    ({ monthly_budget }) => pacingReport(client, { adAccountId: account(), offset: policy.reportUtcOffset, monthlyBudget: monthly_budget }),
+    async ({ monthly_budget }) => pacingReport(client, { adAccountId: account(), offset: await off(), monthlyBudget: monthly_budget }),
   );
 
   read(
@@ -907,7 +923,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
         "Did something change sharply yesterday? (read-only) Compares the last full local day with the usual day (the average of the days before the last two): spend spike or drop, zero or falling purchases (possible broken pixel or store), ROAS drop, cost-per-purchase spike. Account level. Days follow SNAP_REPORT_UTC_OFFSET; today is left out.",
       shape: { baseline_days: z.number().int().min(3).max(29).default(7), min_daily_spend: z.number().positive().default(20).describe("Below this usual daily spend nothing is judged") },
     },
-    ({ baseline_days, min_daily_spend }) => anomalyCheck(client, { adAccountId: account(), offset: policy.reportUtcOffset, baselineDays: baseline_days, minSpend: min_daily_spend }),
+    async ({ baseline_days, min_daily_spend }) => anomalyCheck(client, { adAccountId: account(), offset: await off(), baselineDays: baseline_days, minSpend: min_daily_spend }),
   );
 
   read(
@@ -917,7 +933,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
         "Compare Snap's reported revenue with the revenue your store confirms (read-only). Give store_revenue: what your store credits to Snapchat (for example Shopify or Google Analytics with utm_source=snapchat) for the same days and currency. Window: the last `days` full local days, or start_date and end_date (YYYY-MM-DD, both included, up to 31 days). Says whether Snap overstates, understates or is consistent, with both ROAS figures. Optional store_orders adds the store's cost per order.",
       shape: { store_revenue: z.number().positive(), store_orders: z.number().int().positive().optional(), days: z.number().int().min(1).max(31).default(7), start_date: z.string().optional(), end_date: z.string().optional() },
     },
-    ({ store_revenue, store_orders, days, start_date, end_date }) => blendedRoas(client, { adAccountId: account(), offset: policy.reportUtcOffset, storeRevenue: store_revenue, storeOrders: store_orders, days, startDate: start_date, endDate: end_date }),
+    async ({ store_revenue, store_orders, days, start_date, end_date }) => blendedRoas(client, { adAccountId: account(), offset: await off(), storeRevenue: store_revenue, storeOrders: store_orders, days, startDate: start_date, endDate: end_date }),
   );
 
   read(
@@ -989,9 +1005,9 @@ export function registerTools(server, client, env = process.env, { approvals: in
       description: "Which hours of the day work best? (read-only) Spend, purchases, ROAS and cost per purchase for each local hour of the day, summed over the last 1-7 full days, with the best and worst hours and four dayparts. Account level by default, or one campaign, ad squad or ad. Hours follow SNAP_REPORT_UTC_OFFSET.",
       shape: { entity: z.enum(["adaccount", "campaign", "adsquad", "ad"]).default("adaccount"), id: id().optional().describe("Required unless entity is adaccount"), days: z.number().int().min(1).max(7).default(7) },
     },
-    ({ entity, id: entityId, days }) => {
+    async ({ entity, id: entityId, days }) => {
       if (entity !== "adaccount" && !entityId) throw new Error("id is required for a campaign, ad squad or ad");
-      return hourlyReport(client, { entity, id: entity === "adaccount" ? account() : entityId, offset: policy.reportUtcOffset, days });
+      return hourlyReport(client, { entity, id: entity === "adaccount" ? account() : entityId, offset: await off(), days });
     },
   );
 
@@ -1010,7 +1026,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
       description: "Where could budget move? (read-only suggestions; nothing is changed) Compares ACTIVE ad squads that have a daily budget by ROAS over the last days. Suggests lowering the ones far under the median (-25%) and raising the proven ones (+20%, never above the configured limits), funded by what is freed, plus optional extra_budget per day. Each suggestion names the tool that applies it, which previews and waits for your approval.",
       shape: { days: z.number().int().min(3).max(28).default(7), min_spend: z.number().positive().default(50), extra_budget: z.number().min(0).default(0).describe("Extra daily budget you are willing to add, in account currency") },
     },
-    ({ days, min_spend, extra_budget }) => budgetAdvice(client, { adAccountId: account(), policy, offset: policy.reportUtcOffset, days, minSpend: min_spend, extraBudget: extra_budget }),
+    async ({ days, min_spend, extra_budget }) => budgetAdvice(client, { adAccountId: account(), policy, offset: await off(), days, minSpend: min_spend, extraBudget: extra_budget }),
   );
 
   read(
@@ -1046,9 +1062,9 @@ export function registerTools(server, client, env = process.env, { approvals: in
       description: "Where do people drop off? (read-only) Impressions, swipes, content views, add to cart, checkout and purchases with the rate from each step to the next and the weakest step, for the account or one campaign, ad squad or ad over the last 1-31 full local days. Steps your pixel does not send are listed as missing.",
       shape: { entity: z.enum(["adaccount", "campaign", "adsquad", "ad"]).default("adaccount"), id: id().optional().describe("Required unless entity is adaccount"), days: z.number().int().min(1).max(31).default(7) },
     },
-    ({ entity, id: entityId, days }) => {
+    async ({ entity, id: entityId, days }) => {
       if (entity !== "adaccount" && !entityId) throw new Error("id is required for a campaign, ad squad or ad");
-      return funnelReport(client, { adAccountId: account(), entity, id: entityId, offset: policy.reportUtcOffset, days });
+      return funnelReport(client, { adAccountId: account(), entity, id: entityId, offset: await off(), days });
     },
   );
 
@@ -1973,7 +1989,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
       description: "Account dashboard (read-only): spend, ROAS, purchases, cost per purchase and swipe rate for the last 1 to 30 days, spend by day, and this month's pacing. Shows an interactive card with a 7, 14 or 30 day switch in apps that support cards; the same numbers come back as data otherwise. Not for one campaign's detail: use snap_report.",
       shape: { days: z.number().int().min(1).max(30).default(7) },
     },
-    ({ days }) => dashboardData(client, { adAccountId: account(), offset: policy.reportUtcOffset, days, currency: policy.currency }),
+    async ({ days }) => dashboardData(client, { adAccountId: account(), offset: await off(), days, currency: policy.currency }),
   );
 
   read(
@@ -1987,7 +2003,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
         limit: z.number().int().min(1).max(100).default(30),
       },
     },
-    ({ level, days, status, limit }) => boardData(client, { adAccountId: account(), offset: policy.reportUtcOffset, level, days, status, limit, currency: policy.currency }),
+    async ({ level, days, status, limit }) => boardData(client, { adAccountId: account(), offset: await off(), level, days, status, limit, currency: policy.currency }),
   );
 
   read(

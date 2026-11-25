@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **Fix: dashboard and reports on the hosted version.** Daily reports must start at midnight in the ad account's own time zone (Snapchat refuses anything else with a 400). When `SNAP_REPORT_UTC_OFFSET` is not set, the offset is now taken from the ad account's time zone automatically, so `snap_dashboard`, the board, pacing, anomaly, hourly and funnel reports work for accounts outside UTC.
+- **Hosted:** a tool that would go over Cloudflare's 50-requests-per-call limit now stops at 40 with a plain message (ask about one campaign or ad squad) instead of a cryptic error.
 - **Fix: delivery check on big accounts.** `snap_delivery_check` made too many requests for one call (Cloudflare allows 50 on the free plan) and failed on accounts with thousands of campaigns. It now reads only what it needs (one ad squad, one campaign, or a sample of active ad squads under active campaigns), counts its own requests and stays under 45.
 - **Start card:** `snap_start_here` now shows a card in apps that draw cards: connection and ad account, a progress bar, and one-tap "first win" tiles (performance, why it is not delivering, find by name, tracking check, budget advice). Everything else still works as text.
 - **Short answers:** the server now sends the AI short answer-style instructions when it connects (finding first, a few bullets, one next step).
