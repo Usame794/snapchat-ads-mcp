@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Catalog (dynamic product) ads:** the six catalog tools (list catalogs, product sets and templates, create a product set and a layout, feed status) are now in the default core set, which grows from 48 to 54 tools. They were hidden before, so an AI app could not see your catalogs.
 - **Cards:** a shared dark and light theme and a cleaner look on all six cards. The cards use their own colors (not the chat app's, which could be light inside a dark chat) and each has a Light mode / Dark mode button. Card addresses now carry a revision (`-r2`), so a redesign is never shown from a chat app's saved copy.
 - **Name and icon:** the server now introduces itself with a title, description, website and icon (`assets/logo.svg`).
 - **Hosted version** (`remote/`, private test on Cloudflare): sign-in with Snapchat, per-user encrypted storage, read-only unless the person allows changes, the same previews, limits and approval codes. Not part of the npm package.

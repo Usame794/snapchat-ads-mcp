@@ -15,7 +15,7 @@ const OF = new Map(Object.entries(TOOLSETS).flatMap(([group, names]) => names.ma
 export const LEGACY_ALIASES = { snap_set_status_bulk: "snap_set_status", snap_bulk_rename: "snap_rename", snap_bulk_set_schedule: "snap_set_schedule", snap_bulk_exclude_segments: "snap_exclude_segments", snap_bulk_set_budget: "snap_set_daily_budget", snap_report_daily: "snap_report", snap_report_hourly: "snap_report", snap_report_compare: "snap_report", snap_report_audience: "snap_report" };
 export const toolsetOf = (name) => OF.get(name) ?? OF.get(LEGACY_ALIASES[name]) ?? null;
 
-// "core": the everyday tools for reading, checking and launching campaigns (about 40), for apps that do better with fewer tools.
+// "core": the everyday tools for reading, checking and launching campaigns (about 55), for apps that do better with fewer tools.
 // Everything else stays available: SNAP_TOOLSETS=core,reports adds a group, and the default (all) shows every tool.
 export const CORE_TOOLS = [
   "snap_ping", "snap_connect", "snap_list_campaigns", "snap_list_adsquads", "snap_list_ads", "snap_list_creatives", "snap_list_media", "snap_list_segments", "snap_get_entity",
@@ -23,6 +23,8 @@ export const CORE_TOOLS = [
   "snap_set_status", "snap_set_daily_budget", "snap_set_bid", "snap_set_targeting", "snap_set_schedule", "snap_rename", "snap_exclude_segments", "snap_undo", "snap_change_log", "snap_change_history", "snap_setup_check",
   "snap_create_campaign", "snap_create_adsquad", "snap_create_creative", "snap_create_ad", "snap_upload_media", "snap_copy_campaign", "snap_copy_adsquad", "snap_clone_ad",
   "snap_targeting_options", "snap_ad_preview", "snap_delete",
+  // catalog (dynamic product) ads: find the catalog and its product sets, make a product set and a layout, check the feed
+  "snap_list_catalogs", "snap_list_product_sets", "snap_list_dynamic_templates", "snap_create_product_set", "snap_create_dynamic_template", "snap_catalog_feed_status",
   // used by the playbooks, so every playbook can run with only the core tools
   "snap_check_landing_pages", "snap_audience_size", "snap_pixel_health", "snap_blended_roas", "snap_capi_status", "snap_competitor_ads", "snap_clone_creative",
 ];
