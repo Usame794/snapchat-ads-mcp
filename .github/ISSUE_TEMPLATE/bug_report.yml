@@ -1,0 +1,43 @@
+name: Bug report
+description: Something does not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not paste tokens, client secrets, ad account ids, names of people or screenshots with account details.** Remove or blur them first. To report a security problem, use the Security tab ("Report a vulnerability") instead of a public issue.
+  - type: dropdown
+    id: where
+    attributes:
+      label: How are you using it?
+      options:
+        - Hosted connector
+        - On my computer (Claude Desktop extension)
+        - On my computer (npm / npx)
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown by `snap_ping`, or in the extension's details.
+  - type: input
+    id: client
+    attributes:
+      label: AI app
+      description: For example Claude Desktop, Claude Code, ChatGPT.
+  - type: input
+    id: tool
+    attributes:
+      label: Tool name
+      description: For example snap_billing_check.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: output
+    attributes:
+      label: Error or output
+      description: Paste the message the tool gave, with any ids removed.
+      render: text
