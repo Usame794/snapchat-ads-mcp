@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Fix: public profiles on accounts where Snapchat offers no profile list.** `snap_list_profiles` now also tries the `public_profiles` paths, and if none answers it reads the profile ids already used by the ad account's own creatives, so creating a creative or ad no longer needs an id typed in by hand.
 - **More read-only lists in one tool, `snap_account_details`** (core set): invoices, transactions, lead forms, a lead count (no lead details), mobile apps, event details, interaction zones, offer disclaimers, phone numbers (masked), sponsored content, organizations, organization pixels, media stats and catalog products. Contact details are masked; if Snapchat does not answer on any of the likely paths the answer lists them instead of failing.
 - **More targeting lookups** in `snap_targeting_options`: genders, advanced demographics, carriers, connection types, iOS and Android versions, device models and postal codes.
 - **Upload from a link, `snap_upload_media_from_url`** (core set, write): for the hosted version, which cannot read files from your computer. https only, public domain names only (no IP addresses, no internal names, redirects checked one by one), JPEG, PNG, MP4 or MOV, at most 32 MB, and the bytes must match the type. It previews first like every write. Core set is now 62 tools, 87 in all.
