@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.3 (2026-11-26)
 - **Hosted connector: you approve each change outside the chat.** When your AI asks to apply a previewed change, it now gets a link to a page of the service instead of applying it. You open it in the browser you signed in with, check the change and press Approve. The AI cannot press it: the page needs a signed cookie that only your browser holds. The approval code is not used up while waiting, so the AI repeats the same call after you approve. Nothing changes on the local version. If you connected before this release, remove the connector and add it again once so your browser gets the cookie. `HOSTED_INCHAT_APPROVAL=1` switches the page off.
 
 ## 0.11.2 (2026-11-26)
