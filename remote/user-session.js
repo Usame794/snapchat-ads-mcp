@@ -13,6 +13,8 @@ import { useAssets, useAppDomain } from "../src/apps.js";
 import { useStorage } from "../src/storage.js";
 import { registerUserDatabase, userStorage } from "./store.js";
 import { PersistentApprovalStore } from "./approvals.js";
+import { OutsideApprovals } from "./outside-approval.js";
+import { outsideApprovalOn } from "./access.js";
 import { check } from "./limits.js";
 import { openToken, sealToken } from "./crypto.js";
 import { upstreamFetch } from "./snap-identity.js";
@@ -51,8 +53,23 @@ export class UserSession extends DurableObject {
     }
     const path = new URL(req.url).pathname;
     if (path === "/internal/connect" && req.method === "POST") return this.connect(await req.json());
+    if (path === "/internal/approval" && req.method === "POST") return this.approvalPage(await req.json());
     if (path === "/mcp") return this.mcp(req);
     return new Response("Not found", { status: 404 });
+  }
+
+  outside() {
+    return new OutsideApprovals(this.ctx.storage.sql, { publicUrl: this.env.PUBLIC_URL });
+  }
+
+  // The approval page asks here: what is waiting, and the person's answer. Only our own Worker can reach this route, and only after it
+  // checked the signed-in cookie for this very user.
+  async approvalPage({ id, decide }) {
+    if (typeof id !== "string" || !/^[A-Za-z0-9_-]{16,64}$/.test(id)) return json({ found: false });
+    const store = this.outside();
+    if (decide === "approve" || decide === "reject") return json({ ...store.decide(id, decide === "approve"), found: true });
+    const item = store.get(id);
+    return json(item ? { found: true, ...item } : { found: false });
   }
 
   async connect({ refreshToken, adAccounts }) {
@@ -70,6 +87,7 @@ export class UserSession extends DurableObject {
     this.ctx.storage.sql.exec("DELETE FROM settings");
     this.ctx.storage.sql.exec("DELETE FROM log");
     this.ctx.storage.sql.exec("DROP TABLE IF EXISTS approvals");
+    this.ctx.storage.sql.exec("DROP TABLE IF EXISTS outside_approvals");
   }
 
   async snapClient() {
@@ -173,7 +191,7 @@ export class UserSession extends DurableObject {
       SNAP_BRAND_PROFILE_ID: this.setting("profile") ?? "",
       SNAP_ACCOUNT_CURRENCY: this.setting("currency") ?? "",
       ...(writes ? {} : { SNAP_READ_ONLY: "1" }),
-    }, { approvals: new PersistentApprovalStore(this.ctx.storage.sql) });
+    }, { approvals: new PersistentApprovalStore(this.ctx.storage.sql), externalApproval: writes && outsideApprovalOn(this.env) ? this.outside() : null });
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     await server.connect(transport);
     return transport.handleRequest(req);

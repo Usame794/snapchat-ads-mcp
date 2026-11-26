@@ -12,5 +12,6 @@ export function limitFor(pathname, env) {
   const n = (v, d) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
   if (pathname === "/register") return { bucket: "register", limit: n(env.RL_REGISTER_PER_HOUR, env.PAID_PLAN === "1" ? 60 : 10), windowMs: 3_600_000 };
   if (pathname === "/authorize" || pathname === "/token" || pathname === "/callback") return { bucket: "signin", limit: n(env.RL_SIGNIN_PER_MIN, env.PAID_PLAN === "1" ? 240 : 60), windowMs: 60_000 };
+  if (pathname.startsWith("/approve/")) return { bucket: "approve", limit: n(env.RL_SIGNIN_PER_MIN, env.PAID_PLAN === "1" ? 240 : 60), windowMs: 60_000 };
   return null;
 }

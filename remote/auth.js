@@ -1,7 +1,7 @@
 // The pages a person sees when connecting: consent, then Snapchat's own sign-in, then back here. Wording matters: say plainly what
 // is stored and what the app can do. Everything that came from the client app (its name, address) is escaped before it is shown.
 import { AuthorizationError, authorizationErrorRedirect } from "@cloudflare/workers-oauth-provider";
-import { need, userIdFor } from "./crypto.js";
+import { need, readUserCookie, signUserCookie, userIdFor } from "./crypto.js";
 import { LOGO_SVG, WEBSITE } from "../src/brand.js";
 import { memberAccess, writesDisabled } from "./access.js";
 import { exchangeCode, loadIdentity, snapAuthorizeUrl } from "./snap-identity.js";
@@ -33,7 +33,8 @@ const SUPPORT = `<h1>Support</h1>
 <p>To delete your data yourself, ask your AI assistant to run <code>snap_disconnect</code> (confirm when asked), then revoke the app in Snapchat Business Manager.</p>`;
 const PRIVACY = `<h1>What is stored</h1><ul>
 <li>Your Snapchat sign-in token (a refresh token), <strong>encrypted</strong>, so the app can reach your ad account for you. <strong>The operator of this service holds the keys and could decrypt it.</strong> Only sign in if you trust the operator.</li>
-<li>A log of changes made through this service (what changed, when), used for spending limits and undo.</li>
+<li>A log of changes made through this service (what changed, when), used for spending limits and undo, and the changes waiting for your approval (deleted after an hour).</li>
+<li>A cookie in your browser that says who signed in, used only by the approval page. It is signed, holds no Snapchat token, and expires after 30 days.</li>
 <li>Your Snapchat member id is not stored; a one-way code made from it is, so your data stays yours.</li>
 </ul><p>You can disconnect at any time with the <code>snap_disconnect</code> tool, which deletes all of this. Also revoke the app in Snapchat Business Manager.</p>`;
 
@@ -44,11 +45,43 @@ function consentPage(details, handle, writes = true) {
 ${details.redirectIsLoopback ? "<p class='warn'><strong>This sends access to an app on your computer.</strong> Continue only if you just started this from it.</p>" : ""}
 <p>Next you sign in with Snapchat. By default the app can <strong>read</strong> your ad account only.</p>
 <form method="post"><input type="hidden" name="handle" value="${esc(handle)}">
-${writes ? `<p><label><input type="checkbox" name="write" value="1"> Also allow <strong>changes</strong>: create and edit things (always created paused), within spending limits, after a preview and your approval.</label><br><span class="foot">Your approval is the permission prompt of your AI app: this service cannot show you its own. If you tick this, keep your AI app asking before it runs the tools that change things.</span></p>` : "<p class='warn'>Changes are switched off on this service for now. You can only read.</p>"}
+${writes ? `<p><label><input type="checkbox" name="write" value="1"> Also allow <strong>changes</strong>: create and edit things (always created paused), within spending limits, after a preview and your approval.</label><br><span class="foot">Each change waits until you press Approve on a page of this service, in this browser. Your AI app cannot press it for you.</span></p>` : "<p class='warn'>Changes are switched off on this service for now. You can only read.</p>"}
 <p class="foot">Unofficial service, not affiliated with Snap Inc. By continuing you accept the <a href="/terms">terms</a> and <a href="/privacy">what is stored</a>.</p>
 <p><button name="decision" value="approve">Continue to Snapchat</button><button name="decision" value="deny">Deny</button></p></form>`;
 }
 
+
+const APPROVAL_COOKIE = "ads_mcp_who";
+const cookieValue = (req, name) => (req.headers.get("cookie") ?? "").split(/;\s*/).map((c) => c.split("=")).find(([k]) => k === name)?.slice(1).join("=");
+
+// The page where the person approves or rejects a change the AI asked for. The link alone is not enough: this browser must also hold the
+// cookie made when they signed in, which the AI app never sees, and the change must belong to that person's own database.
+async function approvalPage(req, env, id) {
+  const noStore = new Headers();
+  const userId = await readUserCookie(env, cookieValue(req, APPROVAL_COOKIE));
+  if (!userId) {
+    return page("Approve a change", "<h1>Open this in the browser where you signed in</h1><p>This page can only be used in the browser you used to sign in with Snapchat. If you signed in before this feature existed, remove the connector in your AI app and add it again once, then ask for the change again.</p>", { headers: noStore, status: 403 });
+  }
+  const stub = env.USER_SESSION.get(env.USER_SESSION.idFromName(userId));
+  const ask = async (body) => (await stub.fetch(new Request("https://session/internal/approval", { method: "POST", headers: { "x-user-id": userId, "content-type": "application/json" }, body: JSON.stringify({ id, ...body }) }))).json();
+  if (req.method === "POST") {
+    const origin = req.headers.get("origin");
+    if (origin && origin !== new URL(req.url).origin) return page("Not allowed", "<h1>Not allowed</h1><p>This request did not come from this page.</p>", { status: 403 });
+    const form = await req.formData();
+    const decision = form.get("decision") === "approve" ? "approve" : form.get("decision") === "reject" ? "reject" : null;
+    if (!decision) return page("Approve a change", "<h1>Nothing chosen</h1>", { status: 400 });
+    const r = await ask({ decide: decision });
+    if (!r.found) return page("Approve a change", "<h1>Not found</h1><p>This change is not waiting any more.</p>", { status: 404 });
+    if (!r.ok) return page("Approve a change", `<h1>Too late</h1><p>This change was already ${esc(r.reason === "expired" ? "expired" : r.reason)}. Ask your AI assistant to preview it again if you still want it.</p>`, { headers: noStore });
+    return page("Approve a change", r.status === "approved" ? "<h1>Approved</h1><p>Go back to your AI app and tell it you approved. It will apply this one change now.</p>" : "<h1>Rejected</h1><p>Nothing will be changed.</p>", { headers: noStore });
+  }
+  const item = await ask({});
+  if (!item.found) return page("Approve a change", "<h1>Not found</h1><p>This change is not waiting any more, or it belongs to another sign-in.</p>", { headers: noStore, status: 404 });
+  if (item.status !== "pending") return page("Approve a change", `<h1>Already ${esc(item.status)}</h1><p>Nothing more to do here. Ask your AI assistant to preview again if you still want this change.</p>`, { headers: noStore });
+  const s = item.summary ?? {};
+  const targets = Array.isArray(s.targets) && s.targets.length ? `<p>Targets: ${s.targets.map((t) => `<code>${esc(t)}</code>`).join(", ")}</p>` : "";
+  return page("Approve a change", `<h1>Approve this change?</h1><p>Your AI assistant asked to run <strong>${esc(s.tool ?? item.tool)}</strong> on your Snapchat ad account <code>${esc(s.ad_account ?? "?")}</code>.</p><p class="warn">${esc(s.impact ?? "")}</p>${targets}<details open><summary>Details of the change</summary><pre style="white-space:pre-wrap;word-break:break-word">${esc(JSON.stringify(s.preview ?? {}, null, 1).slice(0, 4000))}</pre></details><p>Created things start paused. Spending limits still apply.</p><form method="post"><p><button name="decision" value="approve">Approve</button><button name="decision" value="reject">Reject</button></p></form>`, { headers: noStore });
+}
 
 export async function handle(req, env) {
   const url = new URL(req.url);
@@ -103,8 +136,12 @@ export async function handle(req, env) {
       if (!res.ok) throw new Error(`Could not save the connection (${res.status})`);
       const { redirectTo } = await oauth.completeAuthorization({ request: original, userId, metadata: {}, scope: original.scope, props: { userId, writes } });
       clear.set("Location", redirectTo);
+      // Remember, in this browser only, who signed in: the approval page needs it. The AI app never receives this cookie.
+      clear.append("Set-Cookie", `${APPROVAL_COOKIE}=${await signUserCookie(env, userId)}; Path=/approve; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`);
       return new Response(null, { status: 302, headers: clear });
     }
+    const approve = /^\/approve\/([A-Za-z0-9_-]{16,64})$/.exec(url.pathname);
+    if (approve && (req.method === "GET" || req.method === "POST")) return approvalPage(req, env, approve[1]);
     return new Response("Not found", { status: 404 });
   } catch (e) {
     if (e instanceof AuthorizationError) {

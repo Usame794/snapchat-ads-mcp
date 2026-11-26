@@ -39,3 +39,27 @@ export async function openToken(env, userId, sealed) {
   const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(iv), additionalData: enc.encode(userId) }, await tokenKey(env, userId), unb64(ct));
   return dec.decode(pt);
 }
+
+// The cookie that proves "this browser signed in as this person". Set when they sign in with Snapchat, read by the approval page.
+// The AI app never receives it. Signed with a key derived from TOKEN_KEY, so no new secret has to be set.
+const hmacKey = async (env) => {
+  need(env, "TOKEN_KEY");
+  return crypto.subtle.importKey("raw", enc.encode(`approval-cookie:${env.TOKEN_KEY}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+};
+export async function signUserCookie(env, userId) {
+  const sig = await crypto.subtle.sign("HMAC", await hmacKey(env), enc.encode(`cookie:${userId}`));
+  return `${userId}.${b64url(sig)}`;
+}
+// Returns the user id, or null when the value is missing or was not made by us.
+export async function readUserCookie(env, value) {
+  const v = String(value ?? "");
+  const i = v.lastIndexOf(".");
+  if (i < 1) return null;
+  const userId = v.slice(0, i);
+  try {
+    const sig = Uint8Array.from(atob(v.slice(i + 1).replace(/-/g, "+").replace(/_/g, "/") + "==".slice(0, (4 - (v.slice(i + 1).length % 4)) % 4)), (c) => c.charCodeAt(0));
+    return (await crypto.subtle.verify("HMAC", await hmacKey(env), sig, enc.encode(`cookie:${userId}`))) ? userId : null;
+  } catch {
+    return null;
+  }
+}
