@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+More fixes from the release audit.
+
+- **Token refresh**: requests that run at the same time now share one refresh instead of each making their own (Snap may rotate the refresh token on every refresh, so parallel refreshes could leave an old one saved and force a reconnect). Retrying on server errors is now decided by the caller, not by whether the address contains `access_token`, so Conversions API test events are no longer repeated.
+- **Local files are only read from one folder**: `~/SnapAds` by default (created if missing; the Desktop extension has a setting for it). Set `SNAP_MEDIA_DIR` to another folder, or to `any` to allow files from anywhere. If you uploaded from other folders before, move the files or set `SNAP_MEDIA_DIR`.
+- **Hosted connector**: the consent page and README now say plainly that the approval code is not a human approval and that your AI app's permission prompt is the real one. (The connector already starts read-only; changes need a tick on the consent page.)
+
 ## 0.11.1 (2026-11-26)
 Fixes from the release audit (read tools that did not match Snapchat's published API).
 

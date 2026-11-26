@@ -7,6 +7,9 @@ import { loadPolicy } from "./policy.js";
 import { SnapClient } from "./snap.js";
 import { registerTools } from "./tools.js";
 import { INSTRUCTIONS } from "./instructions.js";
+import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
 // A Claude Desktop extension passes optional settings the person left empty as unreplaced "${user_config.x}" text on some
 // versions. Treat those as unset, so an empty optional setting can never stop the server or become a real value.
@@ -15,6 +18,13 @@ loadEnv();
 // The Desktop extension offers "core" when its Tool set setting is empty or was never saved (an upgraded install has no value for a
 // setting added later). A real value, including "all", always wins.
 if (!process.env.SNAP_TOOLSETS && process.env.SNAP_TOOLSETS_DEFAULT) process.env.SNAP_TOOLSETS = process.env.SNAP_TOOLSETS_DEFAULT;
+// Local files are only read from one folder (~/SnapAds by default), so an instruction hidden in an ad name or a web page cannot make
+// the server read some other file. SNAP_MEDIA_DIR=any switches this off; any other absolute path replaces the folder.
+if (!String(process.env.SNAP_MEDIA_DIR ?? "").trim()) {
+  const dir = join(homedir(), "SnapAds");
+  try { mkdirSync(dir, { recursive: true }); } catch { /* the upload tools say so if it cannot be used */ }
+  process.env.SNAP_MEDIA_DIR = dir;
+}
 let policy;
 try {
   // Safety settings are validated before anything else. An invalid value stops the server instead of disabling a limit.

@@ -1,4 +1,4 @@
-// Optional folder allow-list for local files this server reads and uploads (media and customer lists). With SNAP_MEDIA_DIR set,
+// Folder allow-list for local files this server reads and uploads (media and customer lists), ~/SnapAds unless SNAP_MEDIA_DIR says otherwise. A file must be inside it after symbolic links are resolved,
 // a file must be inside that folder after symbolic links are resolved, so an instruction hidden in an ad name or a web page
 // cannot make the server read some other file on the computer.
 import { realpathSync } from "node:fs";
@@ -11,7 +11,7 @@ export function assertFileAllowed(filePath, mediaDir) {
   try {
     root = realpathSync(mediaDir);
   } catch {
-    throw new Error(`SNAP_MEDIA_DIR (${mediaDir}) does not exist or cannot be read.`);
+    throw new Error(`The upload folder (${mediaDir}) does not exist or cannot be read. Create it, or set SNAP_MEDIA_DIR to another folder.`);
   }
   try {
     real = realpathSync(resolve(String(filePath)));
@@ -20,6 +20,6 @@ export function assertFileAllowed(filePath, mediaDir) {
   }
   const rel = relative(root, real);
   if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
-    throw new Error(`That file is outside the folder allowed by SNAP_MEDIA_DIR (${mediaDir}). Put the file inside that folder and try again.`);
+    throw new Error(`That file is outside the upload folder (${mediaDir}). Put the file inside that folder and try again (SNAP_MEDIA_DIR changes the folder; SNAP_MEDIA_DIR=any allows files from anywhere).`);
   }
 }

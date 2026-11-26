@@ -121,6 +121,7 @@ A second way to use the same tools with **nothing to install**: a connector you 
 What it does:
 - You add the connector, sign in with Snapchat, and choose which ad account to use (`snap_connect`).
 - **Read-only unless you tick "allow changes" on the consent page.** With changes allowed you get the same safety rules as the local version: everything created is paused, every change is previewed first with an approval code that works once for exactly that request, spending limits apply, and the change log lives in your own private database.
+- **Who approves a change:** the approval code only proves the change was previewed and has not moved. It does not prove that you looked at it, because your AI app receives the code. On the hosted connector the real approval is **your AI app's permission prompt**, so ticking "allow changes" is only safe if you keep that prompt on for the tools that change things.
 - Each person gets a separate private database. `snap_disconnect` deletes everything stored about you; also revoke the app in Snapchat Business Manager.
 - Interactive cards (below) are shown in Claude with this version.
 - **Works with apps that support remote MCP servers with sign-in** (OAuth with dynamic registration, which is what this server offers). It has been **tested with Claude only**. ChatGPT's custom connectors use the same standard, but it has **not been tested there**, and what ChatGPT allows depends on your plan.
@@ -154,7 +155,7 @@ With this setting the server asks **you**, through the MCP client's own dialog (
 | `SNAP_MAX_RESPONSE_CHARS` | 100000 | Longest answer a tool returns; longer ones are cut with a note saying how to ask for less. |
 | `SNAP_LEGACY_TOOLS` | off | Set to 1 to also show the old tool names that were merged into other tools (for example `snap_set_status_bulk`, `snap_bulk_set_budget`, `snap_report_daily`). They work as before and say which tool replaced them. Off by default, so the assistant sees fewer tools. |
 | `SNAP_TOOLSETS_DEFAULT` | (none) | Set by the Claude Desktop extension to `core`: used only when `SNAP_TOOLSETS` is empty or was never saved, so upgraded installs start with the core tool set. A real `SNAP_TOOLSETS` value always wins. |
-| `SNAP_MEDIA_DIR` | (none) | Optional folder allow-list: when set, `snap_upload_media` and `snap_upload_customer_list` only read files inside this folder (symbolic links are resolved first). Recommended, so the server cannot be steered into reading other files on your computer. |
+| `SNAP_MEDIA_DIR` | `~/SnapAds` | The one folder `snap_upload_media` and `snap_upload_customer_list` may read files from (symbolic links are resolved first), so the server cannot be steered into reading other files on your computer. Created if missing. Set another absolute folder to change it, or `any` to allow files from anywhere. |
 | `SNAP_WARN_DAILY_BUDGET` | (none) | Optional **warning** level, not a limit: a change that adds more than this daily budget shows a `budget_warning` in the preview. Without it, the preview still warns when a change adds more than twice your largest running ad squad (or, on an account with none running, more than half of `SNAP_MAX_DAILY_BUDGET`). |
 | `SNAP_MIN_DAILY_BUDGET` | 5 | Lowest daily budget |
 | `SNAP_MAX_BID` | 50 | Highest max bid |

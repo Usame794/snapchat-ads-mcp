@@ -41,7 +41,8 @@
         "SNAP_READ_ONLY": "${user_config.read_only}",
         "SNAP_TOOLSETS": "${user_config.toolsets}",
         "SNAP_TOOLSETS_DEFAULT": "core",
-        "SNAP_HUMAN_APPROVAL": "${user_config.human_approval}"
+        "SNAP_HUMAN_APPROVAL": "${user_config.human_approval}",
+        "SNAP_MEDIA_DIR": "${user_config.media_dir}"
       }
     }
   },
@@ -86,6 +87,12 @@
       "title": "Tool set",
       "description": "Optional. core (the default) = 62 everyday tools: read, check, launch campaigns. Type all to show every tool, or a list such as core,reports.",
       "default": "core",
+      "required": false
+    },
+    "media_dir": {
+      "type": "directory",
+      "title": "Folder for files to upload",
+      "description": "Optional. Pictures, videos and customer lists are only read from this folder, so nothing else on your computer can be read by mistake. Leave empty to use SnapAds in your home folder.",
       "required": false
     },
     "human_approval": {
