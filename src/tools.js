@@ -43,6 +43,7 @@ import { buildAd, buildCreative, claimAdCode, getMedia, runInfluencerFlow, valid
 import { describePolicy, loadPolicy } from "./policy.js";
 import { publicMe } from "./identity.js";
 import { accountAdmin } from "./admin.js";
+import { listProfiles, resolveProfile } from "./profiles.js";
 import { offsetFor } from "./tz.js";
 import { ApprovalStore, digest, fingerprintOf, stabilizeState } from "./approval.js";
 import { addedDailyBudgetInWindow, auditIntent, auditResult, redact, windowStartMicro } from "./audit-log.js";
@@ -308,11 +309,9 @@ export function registerTools(server, client, env = process.env, { approvals: in
     offsetByAccount.set(id, found ?? policy.reportUtcOffset);
     return offsetByAccount.get(id);
   };
-  const brandProfile = (given) => {
-    const p = given ?? cfg.profile;
-    if (!p) throw new Error("profile_id missing and SNAP_BRAND_PROFILE_ID not set");
-    return p;
-  };
+  // The public profile for a creative: given, configured (SNAP_BRAND_PROFILE_ID), or the only one the organization has.
+  const brandProfile = (given) => resolveProfile(client, { given, configured: cfg.profile, adAccountId: account() });
+
   const entityEnum = z.enum(["campaign", "adsquad", "ad"]);
 
   // Limits are expressed in account currency. When SNAP_ACCOUNT_CURRENCY is set, writes are refused unless the account matches.
@@ -1057,6 +1056,19 @@ export function registerTools(server, client, env = process.env, { approvals: in
   );
 
   read(
+    "snap_list_profiles",
+    {
+      description: "Which public profiles can this login use? (read-only) The brand identities an ad can show, with their ids. A new creative needs one; with only one profile it is picked automatically, otherwise ask which one and pass its id as profile_id.",
+      shape: { limit: z.number().int().min(1).max(500).default(100), ...PAGING },
+    },
+    async ({ limit, offset, response_format }) => {
+      const found = await listProfiles(client, { adAccountId: account() });
+      const notes = found.failures?.length ? [`No profile list could be read (${found.failures.join(" | ")}). Copy the id from Ads Manager (Public Profiles, the id in the page address).`] : [];
+      return new ListResult(found.profiles, notes, { limit, offset, format: response_format });
+    },
+  );
+
+  read(
     "snap_account_admin",
     {
       description: "Who and what is behind this ad account? (read-only) Its settings (status, currency, time zone, billing type, spend cap), the organization's billing centers, and how many people have access with which role (emails masked). Never changes anything; funding sources and card expiry are in snap_billing_check.",
@@ -1340,7 +1352,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
     },
     async ({ ad_code, profile_id }) => {
       const code = validateAdCode(ad_code);
-      const profileId = brandProfile(profile_id);
+      const profileId = await brandProfile(profile_id);
       const adAccountId = account();
       return {
         preview: { applied: false, dry_run: true, ad_code_format: "valid", brand_profile_id: profileId, warning: "Claiming uses up the creator's single-use code. Nothing was sent. Re-run with confirm=true." },
@@ -1370,7 +1382,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
     async ({ media_id, name, headline, creative_type, url, call_to_action, profile_id, dynamic_template_id, product_set_id, url_macro_parameters }) => {
       if (creative_type === "DYNAMIC_PRODUCT") {
         if (media_id || url) throw new Error("A DYNAMIC_PRODUCT creative has no media or url of its own: the products come from the catalog. Leave media_id and url out.");
-        const obj = buildDynamicCreative({ adAccountId: account(), profileId: brandProfile(profile_id), name, headline, callToAction: call_to_action, templateId: dynamic_template_id, productSetId: product_set_id, urlMacroParameters: url_macro_parameters });
+        const obj = buildDynamicCreative({ adAccountId: account(), profileId: await brandProfile(profile_id), name, headline, callToAction: call_to_action, templateId: dynamic_template_id, productSetId: product_set_id, urlMacroParameters: url_macro_parameters });
         await ownProductSet(product_set_id);
         const template = await client.getEntity("dynamic_template", dynamic_template_id);
         if (!template.ad_account_id) throw new Error("Snap did not say which ad account that dynamic template belongs to, so it cannot be verified; refusing to use it.");
@@ -1389,8 +1401,8 @@ export function registerTools(server, client, env = process.env, { approvals: in
       if (dynamic_template_id || product_set_id || url_macro_parameters) throw new Error("dynamic_template_id, product_set_id and url_macro_parameters belong to DYNAMIC_PRODUCT creatives");
       if (creative_type === "SNAP_AD" && url) throw new Error("A SNAP_AD creative has no link; leave url out or use creative_type WEB_VIEW");
       const obj = creative_type === "SNAP_AD"
-        ? buildSnapAdCreative({ adAccountId: account(), profileId: brandProfile(profile_id), mediaId: media_id, name, headline })
-        : buildCreative({ adAccountId: account(), profileId: brandProfile(profile_id), mediaId: media_id, name, headline, callToAction: call_to_action, url });
+        ? buildSnapAdCreative({ adAccountId: account(), profileId: await brandProfile(profile_id), mediaId: media_id, name, headline })
+        : buildCreative({ adAccountId: account(), profileId: await brandProfile(profile_id), mediaId: media_id, name, headline, callToAction: call_to_action, url });
       const media = await getMedia(client, media_id);
       if (media.media_status !== "READY") throw new Error(`Media is ${media.media_status}, not READY yet`);
       return {
@@ -1450,7 +1462,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
     },
     async ({ name, headline, creative_ids, preview, profile_id }) => {
       const adAccountId = account();
-      const profileId = brandProfile(profile_id);
+      const profileId = await brandProfile(profile_id);
       buildCompositeCreative({ adAccountId, profileId, name, headline, creativeIds: creative_ids });
       const parts = [];
       for (const cid of creative_ids) {
@@ -1508,7 +1520,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
     },
     async ({ name, top_snap_media_id, headline, fallback_url, button_label, products, profile_id }) => {
       const adAccountId = account();
-      const profileId = brandProfile(profile_id);
+      const profileId = await brandProfile(profile_id);
       const elements = products.map((p) => buildCreativeElement({ adAccountId, name: p.name, imageMediaId: p.image_media_id, url: p.url, title: p.title, description: p.description }));
       buildInteractionZone({ adAccountId, name: `${name} - products`, headline: button_label, creativeElementIds: products.map((_, i) => `placeholder-${i}`) });
       buildCollectionCreative({ adAccountId, profileId, name, topSnapMediaId: top_snap_media_id, headline, interactionZoneId: "placeholder", fallbackUrl: fallback_url });
@@ -1572,7 +1584,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
     },
     async ({ ad_code, adsquad_id, name, headline, url, call_to_action, profile_id }) => {
       const code = validateAdCode(ad_code);
-      const profileId = brandProfile(profile_id);
+      const profileId = await brandProfile(profile_id);
       const adAccountId = account();
       const squad = await client.getEntity("adsquad", adsquad_id);
       buildCreative({ adAccountId, profileId, mediaId: "preview", name, headline, callToAction: call_to_action, url });
@@ -1880,7 +1892,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
     },
     async ({ adsquad_id, items, headline, url, call_to_action, profile_id }) => {
       const checked = checkBatch(items);
-      const profileId = brandProfile(profile_id);
+      const profileId = await brandProfile(profile_id);
       const adAccountId = account();
       const squad = await client.getEntity("adsquad", adsquad_id);
       buildCreative({ adAccountId, profileId, mediaId: "preview", name: "preview", headline, callToAction: call_to_action, url });
