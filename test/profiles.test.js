@@ -29,3 +29,27 @@ test("resolveProfile: a given or configured id wins; the only profile is used; s
   await assert.rejects(resolveProfile(fake({ profiles: [] }), { adAccountId: "a1" }), /snap_list_profiles/);
   await assert.rejects(resolveProfile(fake({ fail: ["profiles"] }), { adAccountId: "a1" }), /no public profile could be found/);
 });
+
+test("profiles: when Snapchat offers no list, the ones already used by this account's creatives are found", async () => {
+  const c = {
+    async request() { return { adaccounts: [{ adaccount: { organization_id: "o1" } }] }; },
+    async listPaged(path) {
+      if (path.endsWith("/creatives")) return { items: [{ id: "c1", profile_properties: { profile_id: "pA" } }, { id: "c2", profile_properties: { profile_id: "pA" } }, { id: "c3", profile_properties: { profile_id: "pB" } }, { id: "c4" }], complete: true };
+      throw new Error("404 Resource can not be found");
+    },
+  };
+  const r = await listProfiles(c, { adAccountId: "a1" });
+  assert.deepEqual(r.profiles.map((p) => [p.id, p.used_by_creatives]), [["pA", 2], ["pB", 1]]);
+  assert.match(r.source, /existing creatives/);
+  await assert.rejects(resolveProfile(c, { adAccountId: "a1" }), /2 public profiles: .*pA.*used by 2 creatives/);
+  const one = { ...c, async listPaged(path) { if (path.endsWith("/creatives")) return { items: [{ profile_properties: { profile_id: "only" } }], complete: true }; throw new Error("404"); } };
+  assert.equal(await resolveProfile(one, { adAccountId: "a1" }), "only");
+});
+
+test("profiles: the public_profiles spellings are tried before profiles", async () => {
+  const tried = [];
+  const c = { async request() { return { adaccounts: [{ adaccount: { organization_id: "o1" } }] }; }, async listPaged(path) { tried.push(path); if (path.endsWith("/organizations/o1/public_profiles")) return { items: [{ profile: { id: "p9", display_name: "TORA" } }], complete: true }; throw new Error("404"); } };
+  const r = await listProfiles(c, { adAccountId: "a1" });
+  assert.equal(r.profiles[0].id, "p9");
+  assert.equal(tried[0], "/organizations/o1/public_profiles");
+});
