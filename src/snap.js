@@ -4,6 +4,7 @@ import { fixFor } from "./snap-errors.js";
 const API = "https://adsapi.snapchat.com/v1";
 const TOKEN_URL = "https://accounts.snapchat.com/login/oauth2/access_token";
 const TR = "https://tr.snapchat.com"; // Conversions API test-event tools
+const BUSINESS = "https://businessapi.snapchat.com/v1"; // Public Profile API (read-only)
 
 // Fields the API returns but rejects (or ignores) on update.
 const READ_ONLY = [
@@ -77,6 +78,7 @@ export const ENTITIES = {
   member: { plural: "members", singular: "member", getPath: (id) => `/members/${id}` },
   role: { plural: "roles", singular: "role", getPath: (id) => `/roles/${id}` },
   profile: { plural: "profiles", singular: "profile", getPath: (id) => `/profiles/${id}` },
+  public_profile: { plural: "public_profiles", singular: "public_profile", getPath: (id) => `/public_profiles/${id}` },
   catalog: {
     plural: "catalogs",
     singular: "catalog",
@@ -259,8 +261,9 @@ export class SnapClient {
     return this.token;
   }
 
-  async request(method, path, { query, body } = {}) {
-    const url = new URL(API + path);
+  async request(method, path, { query, body, business = false } = {}) {
+    if (business && method !== "GET") throw new Error("The business API host is read-only here.");
+    const url = new URL((business ? BUSINESS : API) + path);
     for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
     const send = async () =>
       this.fetchRetry(url, {
@@ -336,11 +339,11 @@ export class SnapClient {
 
   // Reads a list endpoint page by page. Returns { items, complete }. `complete` is false when the page limit was reached or a
   // next-page link could not be followed; callers that need the whole list (safety checks) must treat that as an error.
-  async listPaged(path, entity, { query = {}, maxPages = MAX_LIST_PAGES } = {}) {
+  async listPaged(path, entity, { query = {}, maxPages = MAX_LIST_PAGES, business = false } = {}) {
     const items = [];
     let cursor;
     for (let page = 0; page < maxPages; page++) {
-      const data = await this.request("GET", path, { query: { limit: 500, ...query, cursor } });
+      const data = await this.request("GET", path, { query: { limit: 500, ...query, cursor }, business });
       items.push(...SnapClient.unwrap(data, entity));
       const next = data.paging?.next_link;
       if (!next) return { items, complete: true };

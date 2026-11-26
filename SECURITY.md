@@ -19,6 +19,7 @@ Everything runs on your computer. These are the only outside addresses it contac
 | Address | What for | What is sent |
 |---|---|---|
 | `adsapi.snapchat.com`, `accounts.snapchat.com` | The Snapchat Marketing API and login | Your requests, with your access token |
+| `businessapi.snapchat.com` | Snapchat's Public Profile API (read-only list of public profiles) | The organization id, with your access token |
 | `tr.snapchat.com` | Conversions API **test** events and their status (`snap_capi_*`) | Your access token and one test event; an email is hashed first. Real conversion events are never sent. |
 | `adsapi.snapchat.com/v1/ads_library/...` | Competitor ads (`snap_competitor_ads`) | The advertiser name you search for. **No token**, nothing about your account. |
 | The links of your own active ads | `snap_check_landing_pages` opens each link once | A plain request. Only `https`, never private, loopback or link-local addresses, and every redirect is checked again. No credentials. |

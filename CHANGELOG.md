@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+Fixes from the release audit (read tools that did not match Snapchat's published API).
+
+- **Invoices**: amounts (`amount_cent`, in cents), document numbers and statuses are now read, so an overdue invoice shows its amount and the unpaid total is right. Invoices are listed per ad account; the old note saying they belong to the billing center was wrong. The invoice PDF is no longer included in answers.
+- **Transactions**: amounts (`total_amount`) are kept instead of dropped.
+- **Public profiles**: the list is now requested from Snapchat's business API host, where it lives. It needs the `snapchat-profile-api` permission, which is off by default so a login can never fail for an app without it. To turn it on, set `SNAP_PROFILE_SCOPE=1` and connect again. Without it, profile ids are still read from existing creatives.
+- **Removed** the lead count and sponsored content options of `snap_account_details`: Snapchat documents no such endpoints (use lead forms, and `snap_competitor_ads` for ads from the Ads Library).
+- Lists ask Snapchat for at least 50 rows, its minimum page size.
+
 ## 0.11.0 (2026-11-26)
 The hosted version grew up and the local one gets everything it learned: shorter answers, a first-run guide, more tools, and fixes found by real accounts.
 

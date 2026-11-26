@@ -37,8 +37,21 @@ test("billing check: an overdue invoice turns the verdict to ATTENTION; unreadab
   assert.equal(late.verdict, "ATTENTION");
   assert.ok(late.findings.some((f) => f.code === "INVOICE_OVERDUE"));
   assert.equal(late.invoices.not_yet_collected, 1);
-  assert.match(late.invoices.note, /billing center/);
+  assert.match(late.invoices.note, /per ad account/);
+  assert.doesNotMatch(late.invoices.note, /billing center/);
   const none = await billingCheck(mk(null), { adAccountId: "a1", now: NOW });
   assert.equal(none.invoices, undefined);
   assert.equal(none.verdict, "OK");
+});
+
+test("invoices: Snap's documented shape (amount_cent, document_number, invoice_status) is read: cents become units, the number shows", () => {
+  const j = judgeInvoices([
+    { invoice_id: "u1", document_number: "146810", amount_cent: 1171496, currency: "USD", due_date: "2026-11-01T00:00:00.000Z", invoice_status: "SENT_FOR_COLLECTION" },
+    { invoice_id: "u2", document_number: "151141", amount_cent: 375222, currency: "USD", due_date: "2026-08-01T00:00:00.000Z", invoice_status: "COLLECTED" },
+  ], NOW);
+  assert.equal(j.unpaid.length, 1);
+  assert.equal(j.unpaid[0].number, "146810");
+  assert.equal(j.unpaid[0].amount, 11714.96);
+  assert.equal(j.unpaid_total, 11714.96);
+  assert.match(j.findings[0].detail, /146810 of 11714\.96 USD/);
 });

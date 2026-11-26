@@ -1,5 +1,5 @@
 // More read-only lists in one tool, so the AI's tool list stays short: invoices, transactions, lead forms, mobile apps, event details,
-// interaction zones, offer disclaimers, phone numbers, sponsored content, organizations, organization pixels, media stats and catalog
+// interaction zones, offer disclaimers, phone numbers, organizations, organization pixels, media stats and catalog
 // products. For each, Snapchat's path is tried in a few likely spellings; the first that answers wins, and if none does the answer says
 // which were tried instead of failing. Nothing here writes. Contact details are masked: the answer lands in a chat history.
 
@@ -20,7 +20,12 @@ export function tidyRow(obj) {
   const row = {};
   for (const [k, v] of Object.entries(obj ?? {})) {
     if (v === null || v === undefined) continue;
-    if (typeof v === "object" && !Array.isArray(v)) continue;
+    // Snap sends money as { amount, currency_type } (transactions). Keep it; every other nested object is dropped.
+    if (typeof v === "object" && !Array.isArray(v)) {
+      if (typeof v.amount === "number" && typeof v.currency_type === "string") { row[k] = v.amount; row.currency = v.currency_type; }
+      continue;
+    }
+    if (k === "invoice_content") continue; // a base64 PDF: far too large for a chat answer
     if (Array.isArray(v)) {
       if (v.length && v.every((x) => ["string", "number", "boolean"].includes(typeof x))) row[k] = SENSITIVE_KEY.test(k) ? v.slice(0, 5).map((x) => maskValue(k, x)) : v.slice(0, 8);
       continue;
@@ -47,16 +52,14 @@ export function rowsOf(data) {
 }
 
 export const WHAT = {
-  invoices: { about: "invoices (billing history)", paths: ({ acc, org, billing }) => [`/adaccounts/${acc}/invoices`, `/organizations/${org}/invoices`, ...billing.map((b) => `/billingcenters/${b}/invoices`)] },
+  invoices: { about: "invoices (billing history)", paths: ({ acc }) => [`/adaccounts/${acc}/invoices`] },
   transactions: { about: "payments and charges", paths: ({ acc, org, funding }) => [`/adaccounts/${acc}/transactions`, `/organizations/${org}/transactions`, ...funding.map((f) => `/fundingsources/${f}/transactions`)] },
   lead_forms: { about: "lead generation forms", paths: ({ acc }) => [`/adaccounts/${acc}/lead_generation_forms`, `/adaccounts/${acc}/leadgenforms`] },
-  leads_summary: { about: "how many leads came in (no contact details)", countOnly: true, paths: ({ acc }) => [`/adaccounts/${acc}/leads_report`, `/adaccounts/${acc}/leads`] },
   mobile_apps: { about: "the organization's mobile apps", paths: ({ org, acc }) => [`/organizations/${org}/mobile_apps`, `/organizations/${org}/apps`, `/adaccounts/${acc}/mobile_apps`] },
   event_details: { about: "event details (for event ads)", paths: ({ acc }) => [`/adaccounts/${acc}/event_details`] },
   interaction_zones: { about: "interaction zones", paths: ({ acc }) => [`/adaccounts/${acc}/interaction_zones`] },
   offer_disclaimers: { about: "offer disclaimers", paths: ({ acc }) => [`/adaccounts/${acc}/offer_disclaimers`] },
   phone_numbers: { about: "phone numbers (for click-to-call ads), masked", paths: ({ org, acc }) => [`/organizations/${org}/phone_numbers`, `/adaccounts/${acc}/phone_numbers`] },
-  sponsored_content: { about: "sponsored content", paths: ({ acc, org }) => [`/adaccounts/${acc}/sponsored_content`, `/organizations/${org}/sponsored_content`] },
   organizations: { about: "the organizations this login belongs to", paths: () => ["/me/organizations"] },
   organization_pixels: { about: "pixels across the whole organization", paths: ({ org }) => [`/organizations/${org}/pixels`] },
   media_stats: { about: "performance of one media file (pass id)", needsId: true, paths: ({ id }) => [`/media/${id}/stats`] },
@@ -69,17 +72,14 @@ export async function accountDetails(client, { adAccountId, what, id, limit = 50
   if (spec.needsId && !id) throw new Error(`id is required for ${what} (${spec.about})`);
   const acct = (await client.request("GET", `/adaccounts/${adAccountId}`)).adaccounts?.[0]?.adaccount ?? {};
   const org = acct.organization_id;
-  const ctx = { acc: adAccountId, org, id, funding: acct.funding_source_ids ?? [], billing: [] };
+  const ctx = { acc: adAccountId, org, id, funding: acct.funding_source_ids ?? [] };
   if (!org && spec.paths({ ...ctx, org: "x" }).some((p) => p.includes("/organizations/x/")) && !spec.paths({ ...ctx, org: "x" }).some((p) => !p.includes("/organizations/x/"))) {
     return { what, could_not_read: ["This ad account did not say which organization it belongs to."] };
-  }
-  if (what === "invoices" && org) {
-    try { ctx.billing = (await client.listPaged(`/organizations/${org}/billingcenters`, "billingcenter")).items.map((b) => b?.id).filter(Boolean).slice(0, 5); } catch { ctx.billing = []; }
   }
   const tried = [];
   for (const path of spec.paths(ctx).filter((p) => !p.includes("/undefined/") && !p.includes("/organizations/undefined"))) {
     try {
-      const data = await client.request("GET", path, { query: { limit: Math.min(Math.max(limit, 1), 200) } });
+      const data = await client.request("GET", path, { query: { limit: Math.min(Math.max(limit, 50), 200) } });
       const rows = rowsOf(data);
       return {
         what,

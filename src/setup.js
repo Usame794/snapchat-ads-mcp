@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { envFile, ROOT, setEnvValue, dataDir } from "./env.js";
 import { secretProblems } from "./clipboard.js";
-import { authorizeUrl, DEFAULT_REDIRECT, exchangeCode, extractCode, listAdAccounts, looksLikeClientId, newState } from "./oauth.js";
+import { authorizeUrl, DEFAULT_REDIRECT, exchangeCode, extractCode, listAdAccounts, looksLikeClientId, newState, scopeFor } from "./oauth.js";
 import { SnapClient } from "./snap.js";
 import { brokerUrlFrom, startBrokerLogin } from "./broker.js";
 import { init } from "./init.js";
@@ -168,7 +168,7 @@ export async function runSetup({ io, file = envFile(), fetchImpl = fetch, open =
     token = null;
     for (let i = 0; i < 3 && !token; i++) {
       const state = newState();
-      const url = authorizeUrl({ clientId, redirectUri, state });
+      const url = authorizeUrl({ clientId, redirectUri, state, scope: scopeFor(process.env) });
       const opened = open(url);
       say(opened ? "  Your browser opened. Log in to Snapchat and click Continue." : "  Open this link, log in to Snapchat and click Continue:");
       if (!opened) say(`  ${url}`);
