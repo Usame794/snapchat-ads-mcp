@@ -72,6 +72,11 @@ export const ENTITIES = {
     singular: "fundingsource",
     getPath: (id) => `/fundingsources/${id}`,
   },
+  // Read-only lists used by snap_account_admin and snap_list_profiles (no create or update paths).
+  billingcenter: { plural: "billingcenters", singular: "billingcenter", getPath: (id) => `/billingcenters/${id}` },
+  member: { plural: "members", singular: "member", getPath: (id) => `/members/${id}` },
+  role: { plural: "roles", singular: "role", getPath: (id) => `/roles/${id}` },
+  profile: { plural: "profiles", singular: "profile", getPath: (id) => `/profiles/${id}` },
   catalog: {
     plural: "catalogs",
     singular: "catalog",
