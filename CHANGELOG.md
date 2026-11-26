@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **Fix: "profile id" no longer asked for.** New read tool `snap_list_profiles` lists the public profiles a login can use; creatives, story, collection and ad-code tools now pick the only public profile automatically (or say which ones exist) instead of asking for an id that people cannot find. Core set now 60 tools.
+- **Fix: preview card after a used approval.** When the chat already applied a change and the card's Apply is clicked (or clicked twice), the card now says "Already applied, nothing was repeated" instead of an error with an Apply button still showing.
 - **Lite tool set:** `SNAP_TOOLSETS=lite` gives 24 everyday tools with short descriptions, about 7,800 tokens instead of about 25,500 for the core set. `SNAP_COMPACT=1` shortens descriptions for any tool set; the hosted version uses it.
 - **New tool `snap_account_admin`** (read-only, core set, now 59 tools): the ad account's settings, the organization's billing centers and who has access with which role. Emails are masked and addresses left out; a part the login may not read says why. `snap_billing_check` joined the core set too.
 - **Fix: spend pacing on huge accounts** reads campaigns 1000 at a time, so it fits the hosted plan's request limit.

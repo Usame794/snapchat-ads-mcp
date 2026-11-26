@@ -203,6 +203,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     try {
       const r = await window.snapApp.run(state.tool, Object.assign({}, state.input, { confirm: true, approval_token: state.result.approval_token }, isDelete() ? { confirm_name: state.typed } : {}));
       if (r.ok) { state.phase = "applied"; state.message = { text: "Applied" + (r.data && r.data.verified === false ? ", but Snap did not show the new value yet. Check it." : " and checked back with Snap.") }; if (r.data) state.result = Object.assign({}, state.result, r.data, { applied: true }); }
+      // The same approval was already used (the chat applied it, or it was clicked twice). Nothing was repeated; do not offer Apply again.
+      else if (/already used/i.test(r.text || "")) { state.phase = "applied"; state.message = { text: "Already applied: this approval was used before (from the chat or an earlier click). Nothing was repeated. Ask in the chat to check the result." }; }
       else { state.phase = "preview"; state.message = { err: true, text: r.text }; }
     } catch (e) { state.phase = "preview"; state.message = { err: true, text: "Could not apply: " + e.message }; }
     render();

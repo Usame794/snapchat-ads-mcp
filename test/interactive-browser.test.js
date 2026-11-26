@@ -252,3 +252,16 @@ test("start card: shows the account and progress, and a first-win tile runs its 
   await frame.getByText(/3 of 8 done/).waitFor({ timeout: 15000 });
   await page.close();
 });
+
+test("preview card: an approval that was already used shows 'already applied' and no Apply button (nothing is repeated)", { skip }, async () => {
+  const t = await setup();
+  const input = { entity: "adsquad", id: "s1", daily_budget: 15 };
+  const result = await t.raw("snap_set_daily_budget", input);
+  const used = { isError: true, content: [{ type: "text", text: "Error: This approval_token was already used. The operation is not repeated. Check the result of the first call; preview again only if a new change is really wanted." }] };
+  const { page, frame } = await open(pageFor("preview.html"), { tool: "snap_set_daily_budget", input, result }, async (n, a) => (a && a.confirm === true ? used : t.raw(n, a)), "preview-used");
+  await frame.getByRole("button", { name: "Apply" }).click();
+  await frame.getByText(/Already applied/).waitFor({ timeout: 15000 });
+  assert.equal(await frame.getByRole("button", { name: "Apply" }).count(), 0, "no second Apply");
+  assert.equal(t.writes().length, 0);
+  await page.close();
+});
