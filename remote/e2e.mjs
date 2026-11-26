@@ -78,7 +78,7 @@ async function signIn({ member, write }) {
   if (!loc.startsWith("http://localhost:9999/cb")) return { html, page, cbStatus: cb.status, cbBody: await cb.text(), reg };
   const code = new URL(loc).searchParams.get("code");
   const tok = await (await fetch(W + "/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: "http://localhost:9999/cb", client_id: reg.client_id, code_verifier: verifier }) })).json();
-  return { token: tok.access_token, scope: tok.scope, state: new URL(loc).searchParams.get("state"), html, reg };
+  return { token: tok.access_token, scope: tok.scope, state: new URL(loc).searchParams.get("state"), html, reg, cookie: cookies() };
 }
 const rpc = (token, method, params, id = 1) => fetch(W + "/mcp", { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ jsonrpc: "2.0", id, method, params }) });
 const text = (r) => r?.result?.content?.[0]?.text ?? JSON.stringify(r);
@@ -170,7 +170,25 @@ try {
   const prev = await (await rpc(t3.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ APPLY", objective: "TRAFFIC" } })).json();
   const tok = /"approval_token":\s*"([^"]+)"/.exec(text(prev))?.[1];
   check("preview gives an approval code and sends nothing to Snapchat", !!tok && applied.length === 0, text(prev).slice(0, 300));
-  const app1 = await (await rpc(t3.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ APPLY", objective: "TRAFFIC", confirm: true, approval_token: tok } })).json();
+  const callApply = () => rpc(t3.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ APPLY", objective: "TRAFFIC", confirm: true, approval_token: tok } }).then((r) => r.json());
+  const waiting = await callApply();
+  const link = /"approval_link":\s*"([^"]+)"/.exec(text(waiting))?.[1];
+  check("applying waits for the person: a link on the service's own page, nothing sent", !!link && /waiting_for_the_persons_approval/.test(text(waiting)) && applied.length === 0, text(waiting).slice(0, 400));
+  const noCookie = await fetch(link, { redirect: "manual" });
+  check("the approval page refuses a browser that did not sign in (the AI app has no such cookie)", noCookie.status === 403 && !/Approve this change/.test(await noCookie.text()));
+  const wrongPerson = await fetch(link, { redirect: "manual", headers: { cookie: w.cookie } });
+  check("another person's sign-in cannot open this person's change", wrongPerson.status === 404, String(wrongPerson.status));
+  const bearer = await fetch(link, { redirect: "manual", headers: { authorization: `Bearer ${t3.token}` } });
+  check("the AI app's own access token does not open the page", bearer.status === 403);
+  const stillWaiting = await callApply();
+  check("still nothing sent while the person has not clicked", /waiting_for_the_persons_approval/.test(text(stillWaiting)) && applied.length === 0);
+  const pageHtml = await (await fetch(link, { redirect: "manual", headers: { cookie: t3.cookie } })).text();
+  check("the person sees what will change, with Approve and Reject", /Approve this change/.test(pageHtml) && /ZZ APPLY/.test(pageHtml) && /value="reject"/.test(pageHtml), pageHtml.slice(0, 300));
+  const foreign = await fetch(link, { method: "POST", redirect: "manual", headers: { cookie: t3.cookie, origin: "https://evil.example", "content-type": "application/x-www-form-urlencoded" }, body: "decision=approve" });
+  check("a click that comes from another website is refused", foreign.status === 403 && applied.length === 0);
+  const click = await fetch(link, { method: "POST", redirect: "manual", headers: { cookie: t3.cookie, origin: W, "content-type": "application/x-www-form-urlencoded" }, body: "decision=approve" });
+  check("the person presses Approve", click.ok && /Approved/.test(await click.text()));
+  const app1 = await callApply();
   check("the code from the preview works on the next request (campaign created, PAUSED)", applied.length === 1 && applied[0].status === "PAUSED" && applied[0].name === "ZZ APPLY", `${JSON.stringify(applied)} :: ${text(app1).slice(0, 1500)}`);
   const app2 = await (await rpc(t3.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ APPLY", objective: "TRAFFIC", confirm: true, approval_token: tok } })).json();
   check("the same code cannot be used twice", applied.length === 1 && /already used|Nothing/i.test(text(app2)), `${applied.length} :: ${text(app2).slice(0, 300)}`);

@@ -114,7 +114,7 @@ const brief = (o) => ({
 const id = () => z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "must be an id (letters, digits, '-' or '_')");
 const TWO_STEP = " Two steps: confirm=false returns a preview and an approval_token; to apply, repeat the same arguments with confirm=true and that approval_token.";
 
-export function registerTools(server, client, env = process.env, { approvals: injectedApprovals } = {}) {
+export function registerTools(server, client, env = process.env, { approvals: injectedApprovals, externalApproval = null } = {}) {
   // Safety settings are parsed once, here. Invalid settings throw, so the server does not start with a limit switched off.
   const policy = loadPolicy(env);
   // SNAP_TOOLSETS hides whole groups of tools (see toolsets.js). Prompts and settings are not affected.
@@ -447,6 +447,23 @@ export function registerTools(server, client, env = process.env, { approvals: in
             });
           }
           if (p.blocked) throw new Error(p.blocked);
+          // The hosted connector: the change waits until the person clicks Approve on a page of the service. The approval code is not
+          // used up while waiting, so the same request can be sent again once they have clicked.
+          if (externalApproval) {
+            const live = approvals.precheck(name, approval_token);
+            if (live.binding === binding) {
+              const st = externalApproval.status({ token: approval_token, tool: name, summary: { tool: name, ad_account: cfg.account ?? null, impact: added > 0 ? `Adds ${added} per day of spending.` : "Does not add daily spending.", targets: targetIds.slice(0, 10), preview: redact(p.preview) } });
+              if (st.state === "rejected") throw new Error("The person rejected this change on the approval page. Nothing was sent. Do not retry it; ask what they want instead.");
+              if (st.state !== "approved") {
+                return text({
+                  waiting_for_the_persons_approval: true,
+                  approval_link: st.url,
+                  link_expires_in_seconds: st.expires_in_seconds,
+                  next: "Nothing was sent. Give the person this link and ask them to open it in their browser, check the change and press Approve. The link is the only way to approve; you cannot do it for them. When they say they approved, repeat this same call (same arguments, same approval_token).",
+                });
+              }
+            }
+          }
           approvals.consume(name, approval_token, binding, detail);
           if (repeatGuard) {
             const repeat = approvals.recentRepeat(requestDigest);

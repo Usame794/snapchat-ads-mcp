@@ -7,7 +7,7 @@ can use them. Design: `DESIGN.md`.
 
 What it does:
 - Sign-in with the OAuth library (`@cloudflare/workers-oauth-provider`), a consent page, then Snapchat's own login.
-- Access: `ALLOWED_MEMBERS` is a list of Snapchat member ids, or `*` for everyone. `BLOCKED_MEMBERS` always refuses the ids listed, even when everyone is allowed. `HOSTED_READ_ONLY=1` turns changes off for everyone at once (the emergency switch). Someone not allowed sees a "not approved" page with their own code.
+- Access: `ALLOWED_MEMBERS` is a list of Snapchat member ids, or `*` for everyone. `BLOCKED_MEMBERS` always refuses the ids listed, even when everyone is allowed. `HOSTED_READ_ONLY=1` turns changes off for everyone at once (the emergency switch). Someone not allowed sees a "not approved" page with their own code. Changes are applied only after the person presses Approve on the service's own page (`HOSTED_INCHAT_APPROVAL=1` puts the approval back in the chat; not recommended).
 - `/terms`, `/privacy` and `/support` pages are served and linked from every page.
 - Read-only unless the person ticks the changes box. Everything created is paused; previews and approval tokens as in the local version.
 - One Durable Object per user: encrypted Snapchat refresh token, settings, and the change and audit logs (limits and undo).
