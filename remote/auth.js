@@ -44,7 +44,7 @@ function consentPage(details, handle, writes = true) {
 ${details.redirectIsLoopback ? "<p class='warn'><strong>This sends access to an app on your computer.</strong> Continue only if you just started this from it.</p>" : ""}
 <p>Next you sign in with Snapchat. By default the app can <strong>read</strong> your ad account only.</p>
 <form method="post"><input type="hidden" name="handle" value="${esc(handle)}">
-${writes ? `<p><label><input type="checkbox" name="write" value="1"> Also allow <strong>changes</strong>: create and edit things (always created paused), within spending limits, after a preview and your approval.</label></p>` : "<p class='warn'>Changes are switched off on this service for now. You can only read.</p>"}
+${writes ? `<p><label><input type="checkbox" name="write" value="1"> Also allow <strong>changes</strong>: create and edit things (always created paused), within spending limits, after a preview and your approval.</label><br><span class="foot">Your approval is the permission prompt of your AI app: this service cannot show you its own. If you tick this, keep your AI app asking before it runs the tools that change things.</span></p>` : "<p class='warn'>Changes are switched off on this service for now. You can only read.</p>"}
 <p class="foot">Unofficial service, not affiliated with Snap Inc. By continuing you accept the <a href="/terms">terms</a> and <a href="/privacy">what is stored</a>.</p>
 <p><button name="decision" value="approve">Continue to Snapchat</button><button name="decision" value="deny">Deny</button></p></form>`;
 }

@@ -185,9 +185,10 @@ export class SnapClient {
 
   // Reads (and the token call) retry on 429/5xx and network errors. Writes retry ONLY on 429, which Snap sends before
   // processing, so a create/claim is never repeated by accident.
-  async fetchRetry(url, opts = {}, { timeoutMs = this.timeoutMs } = {}) {
+  async fetchRetry(url, opts = {}, { timeoutMs = this.timeoutMs, idempotent = false } = {}) {
     const method = (opts.method ?? "GET").toUpperCase();
-    const safe = method === "GET" || String(url).includes("access_token");
+    // Only reads, and calls the caller says are repeatable (the token refresh), are retried on 5xx and network errors. Never decided from the URL.
+    const safe = method === "GET" || idempotent;
     let last;
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       try {
@@ -223,8 +224,15 @@ export class SnapClient {
     }
   }
 
+  // One refresh at a time: requests that run in parallel (dashboards fan out) share it. Snap may rotate the refresh token on each
+  // refresh, so several refreshes at once could leave a stale one saved.
   async accessToken() {
     if (this.token && Date.now() < this.tokenExpiry - 60_000) return this.token;
+    this.refreshing ??= this.refreshAccessToken().finally(() => { this.refreshing = null; });
+    return this.refreshing;
+  }
+
+  async refreshAccessToken() {
     this.beforeToken?.();
     const { SNAP_CLIENT_ID, SNAP_CLIENT_SECRET, SNAP_REFRESH_TOKEN } = this.env;
     // Shared login: no app secret on this computer; the login service holds it and swaps the refresh token.
@@ -250,7 +258,7 @@ export class SnapClient {
         client_secret: SNAP_CLIENT_SECRET,
         refresh_token: SNAP_REFRESH_TOKEN,
       }),
-    });
+    }, { idempotent: true });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.access_token) {
       throw new Error(`Snap token refresh failed (${res.status}): ${data.error_description || data.error || "no detail"}`);

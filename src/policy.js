@@ -70,8 +70,9 @@ export function loadPolicy(env = process.env) {
   let mediaDir = null;
   if (env.SNAP_MEDIA_DIR !== undefined && String(env.SNAP_MEDIA_DIR).trim() !== "") {
     const d = String(env.SNAP_MEDIA_DIR).trim();
-    if (/^(\/|[A-Za-z]:[\\/])/.test(d)) mediaDir = d;
-    else errors.push("SNAP_MEDIA_DIR must be an absolute folder path (media and customer-list files must be inside it).");
+    if (d.toLowerCase() === "any") mediaDir = null; // the owner chose to allow files from anywhere
+    else if (/^(\/|[A-Za-z]:[\\/])/.test(d)) mediaDir = d;
+    else errors.push("SNAP_MEDIA_DIR must be an absolute folder path (media and customer-list files must be inside it), or \"any\" to allow files from anywhere.");
   }
   let warnDailyBudget = null;
   if (env.SNAP_WARN_DAILY_BUDGET !== undefined && String(env.SNAP_WARN_DAILY_BUDGET).trim() !== "") {

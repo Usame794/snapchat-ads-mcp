@@ -20,7 +20,7 @@ test("with no SNAP_MEDIA_DIR nothing is restricted", () => {
 
 test("a file inside the folder is allowed, one outside is refused", () => {
   assert.doesNotThrow(() => assertFileAllowed(join(allowed, "a.png"), allowed));
-  assert.throws(() => assertFileAllowed(join(other, "b.png"), allowed), /outside the folder allowed by SNAP_MEDIA_DIR/);
+  assert.throws(() => assertFileAllowed(join(other, "b.png"), allowed), /outside the upload folder/);
   assert.throws(() => assertFileAllowed(join(allowed, "..", "other", "b.png"), allowed), /outside/, "a .. path cannot escape");
 });
 
@@ -31,7 +31,7 @@ test("a symbolic link inside the folder that points outside is refused", { skip:
 
 test("a missing file or a missing folder gives a clear error", () => {
   assert.throws(() => assertFileAllowed(join(allowed, "nope.png"), allowed), /File not found/);
-  assert.throws(() => assertFileAllowed(join(allowed, "a.png"), join(root, "gone")), /SNAP_MEDIA_DIR .* does not exist/);
+  assert.throws(() => assertFileAllowed(join(allowed, "a.png"), join(root, "gone")), /upload folder .* does not exist/);
 });
 
 test("SNAP_MEDIA_DIR must be an absolute path", () => {
@@ -45,7 +45,7 @@ import { setup } from "./helpers/harness.js";
 test("the upload tools respect SNAP_MEDIA_DIR, and the four relabeled tools are marked destructive", async () => {
   const t = await setup({ env: { SNAP_MEDIA_DIR: allowed } });
   const refused = await t.call("snap_upload_media", { file_path: join(other, "b.png") });
-  assert.match(refused.error, /outside the folder allowed by SNAP_MEDIA_DIR/);
+  assert.match(refused.error, /outside the upload folder/);
   const tools = (await t.client.listTools()).tools;
   for (const n of ["snap_set_frequency_cap", "snap_set_ad_schedule", "snap_set_placement", "snap_claim_ad_code"]) {
     assert.equal(tools.find((x) => x.name === n).annotations.destructiveHint, true, n);
