@@ -1,4 +1,4 @@
-# Hosted version (private test, not deployed)
+# Hosted version (live, unofficial)
 
 A Cloudflare Worker that serves the same tools over HTTP, so apps that cannot run a program on your computer (claude.ai and others)
 can use them. Design: `DESIGN.md`.

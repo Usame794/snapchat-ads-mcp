@@ -36,11 +36,11 @@ For contributors. Unofficial MCP server (Node ESM) for the Snapchat Marketing AP
 - Chunked media upload: INIT/ADD/FINALIZE, 30 MiB chunks, up to 1 GB.
 - Snap's default attribution (1-day view) overstates results vs last-click store data. Use Snap numbers to compare trends, not as revenue.
 
-## Hosted version (`remote/`, private test)
+## Hosted version (`remote/`)
 A Cloudflare Worker that serves the same `registerTools` over HTTP. `worker.js` wraps Cloudflare's OAuth provider; `auth.js` is the consent page, the Snapchat redirect and the allowlist (`ALLOWED_MEMBERS`); `user-session.js` is one Durable Object per user that builds the tools for that user only; `store.js` and `approvals.js` keep the change log, audit log and approval codes in that user's own SQLite database (the server is rebuilt for every request, so nothing may live in memory); `crypto.js` derives the user id and encrypts the Snapchat refresh token. `remote/e2e.mjs` runs the whole flow against a fake Snapchat in the local Workers runtime (not part of `npm test`). Details and known gaps: `remote/README.md`, `remote/DESIGN.md`.
 
 ## Not built
-- A public hosted service: the hosted version is an invitation-only test (no rate limits, no independent review, operator can decrypt stored tokens). It needs those and Snap's confirmation that a shared app may serve other advertisers before it is opened up.
+- Independent review and Snap's confirmation: the hosted version is open to anyone with a Snapchat login and has per-IP and per-person rate limits, but it has had no independent security review, the operator can decrypt stored tokens, and Snap has not confirmed that one shared app may serve other advertisers.
 - Non-WEB_VIEW creatives (Collection, Story, video formats), product set creation, position-level reports, lifetime / reach-and-frequency budgets, custom location targeting.
 - Not run live on their own: `snap_create_creative`, `snap_create_ad` (ran inside the influencer flow), campaign-level `snap_set_daily_budget`, a successful `snap_delete` of an ad squad / ad / audience, real-data customer-list upload.
 
