@@ -44,6 +44,8 @@ import { describePolicy, loadPolicy } from "./policy.js";
 import { publicMe } from "./identity.js";
 import { accountAdmin } from "./admin.js";
 import { listProfiles, resolveProfile } from "./profiles.js";
+import { accountDetails, WHAT } from "./details.js";
+import { describeMediaUrl, uploadMediaFromUrl } from "./media-url.js";
 import { offsetFor } from "./tz.js";
 import { ApprovalStore, digest, fingerprintOf, stabilizeState } from "./approval.js";
 import { addedDailyBudgetInWindow, auditIntent, auditResult, redact, windowStartMicro } from "./audit-log.js";
@@ -831,7 +833,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
   read(
     "snap_targeting_options",
     {
-      description: "Look up targeting ids (read-only): interests (lifestyle, shopper, visitation), regions, languages, age groups. Use the returned ids with snap_set_targeting.",
+      description: "Look up targeting ids (read-only): interests (lifestyle, shopper, visitation), regions, languages, age groups, genders, carriers, connection types, device versions and models, postal codes. Use the returned ids with snap_set_targeting.",
       shape: { kind: z.enum(Object.keys(TARGETING_KINDS)), country: z.string().optional().describe("2-letter code; defaults to SNAP_DEFAULT_COUNTRY"), search: z.string().optional() },
     },
     ({ kind, country, search }) => targetingOptions(client, { kind, country: country ?? policy.defaultCountry, search }),
@@ -1066,6 +1068,15 @@ export function registerTools(server, client, env = process.env, { approvals: in
       const notes = found.failures?.length ? [`No profile list could be read (${found.failures.join(" | ")}). Copy the id from Ads Manager (Public Profiles, the id in the page address).`] : [];
       return new ListResult(found.profiles, notes, { limit, offset, format: response_format });
     },
+  );
+
+  read(
+    "snap_account_details",
+    {
+      description: "More lists from the ad account and its organization (read-only): invoices, transactions, lead forms, a lead count, mobile apps, event details, interaction zones, offer disclaimers, phone numbers (masked), sponsored content, organizations, organization pixels, media stats, catalog products. Pick one with `what`. Contact details are masked.",
+      shape: { what: z.enum(Object.keys(WHAT)).describe("Which list: " + Object.entries(WHAT).map(([k, v]) => `${k} (${v.about})`).join("; ")), id: id().optional().describe("Needed for media_stats (media id) and catalog_products (catalog id)"), limit: z.number().int().min(1).max(200).default(50) },
+    },
+    ({ what, id: itemId, limit }) => accountDetails(client, { adAccountId: account(), what, id: itemId, limit }),
   );
 
   read(
@@ -1696,6 +1707,24 @@ export function registerTools(server, client, env = process.env, { approvals: in
         ...(catalog ? { targetIds: [catalog_id], state: { catalog: catalog.id } } : {}),
         preview: { applied: false, dry_run: true, would_create: { name: name.trim(), objective, status: "PAUSED", ...(catalog ? { catalog: catalog.name } : {}) }, note: "Nothing created. Re-run with confirm=true." },
         execute: async () => ({ applied: true, campaign_id: (await createCampaign({ client, campaign: buildCampaign({ adAccountId, name, objective, catalogId: catalog_id }), logFile })).id, status: "PAUSED" }),
+      };
+    },
+  );
+
+  write(
+    "snap_upload_media_from_url",
+    {
+      description: "Upload a picture (JPEG or PNG) or a video (MP4 or MOV) from a public https link to the ad account, up to 32 MB. For the hosted version, which cannot read files from your computer. It is not attached to any ad. Then poll snap_get_media until READY and use its id in a creative.",
+      shape: { url: z.string().min(12).max(2000).describe("A public https link straight to the file"), name: z.string().min(1).max(100).optional() },
+      repeatGuard: true,
+    },
+    async ({ url, name }) => {
+      const where = describeMediaUrl(url);
+      const adAccountId = account();
+      return {
+        state: { url },
+        preview: { applied: false, dry_run: true, from: where.host, file: where.file, note: "Nothing downloaded or uploaded yet. Re-run with confirm=true; the link is checked (https, public address, JPEG/PNG/MP4/MOV, at most 32 MB) before anything is sent to Snapchat." },
+        execute: async () => ({ applied: true, ...(await uploadMediaFromUrl({ client, adAccountId, url, name, logFile })) }),
       };
     },
   );

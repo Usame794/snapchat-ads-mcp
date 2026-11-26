@@ -62,6 +62,15 @@ export const TARGETING_KINDS = {
   regions: { path: (cc) => `/targeting/v1/geo/${cc}/region` },
   languages: { path: () => "/targeting/v1/demographics/languages" },
   age_groups: { path: () => "/targeting/v1/demographics/age_group" },
+  // Added from Snapchat's own list of targeting lookups; paths follow the same pattern, so an answer of "not found" names the path.
+  genders: { path: () => "/targeting/v1/demographics/gender" },
+  advanced_demographics: { path: () => "/targeting/v1/demographics/advanced" },
+  carriers: { path: () => "/targeting/v1/device/carrier", needsCountry: true },
+  connection_types: { path: () => "/targeting/v1/device/connection_type" },
+  ios_versions: { path: () => "/targeting/v1/device/ios_os_version" },
+  android_versions: { path: () => "/targeting/v1/device/android_os_version" },
+  device_models: { path: () => "/targeting/v1/device/marketing_name" },
+  postal_codes: { path: (cc) => `/targeting/v1/geo/${cc}/postal_code` },
 };
 
 export async function targetingOptions(client, { kind, country, search }) {

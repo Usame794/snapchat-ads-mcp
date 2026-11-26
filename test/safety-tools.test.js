@@ -1,5 +1,5 @@
 // End-to-end safety tests: the real MCP tools over an in-memory transport against a fake Snap API.
-import { test } from "node:test";
+import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { appendFileSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -329,6 +329,7 @@ const WRITE_CALLS = (csv, img) => ({
   snap_influencer_ad: { ad_code: AD_CODE, adsquad_id: "s2", name: "Paid - x", headline: "Hello", url: "https://example.com/" },
   snap_influencer_batch: { adsquad_id: "s2", items: [{ ad_code: AD_CODE, name: "Paid - x" }], headline: "Hello", url: "https://example.com/" },
   snap_upload_media: { file_path: img },
+  snap_upload_media_from_url: { url: "https://cdn.example.com/pic.png" },
   snap_upload_customer_list: { file_path: csv, kind: "email", name: "Customers" },
   snap_delete: { entity: "adsquad", id: "s2", confirm_name: "Squad s2" },
   snap_undo: {},
@@ -344,12 +345,16 @@ test("every mutating tool previews with an approval token, refuses confirm=true 
   writeFileSync(csv, "email\nA@Example.com\nb@example.com\n");
   writeFileSync(img, Buffer.alloc(64));
   const calls = WRITE_CALLS(csv, img);
+  // snap_upload_media_from_url downloads the link when it is applied: answer that with a tiny real PNG instead of touching the network.
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (String(url).startsWith("https://cdn.example.com/") ? new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]), { headers: { "content-type": "image/png" } }) : realFetch(url, init));
+  after(() => { globalThis.fetch = realFetch; });
 
   const listing = await setup();
   const { tools } = await listing.client.listTools();
   const writeTools = tools.filter((x) => x.annotations?.readOnlyHint === false && x.inputSchema.properties.confirm).map((x) => x.name).sort();
   assert.deepEqual(writeTools, [...new Set(Object.keys(calls).map((k) => MERGED_TOOL[k] ?? k))].sort(), "the table above covers every mutating tool");
-  assert.equal(tools.length, 85);
+  assert.equal(tools.length, 87);
   for (const tool of tools) {
     assert.equal(tool.inputSchema.additionalProperties, false, `${tool.name} rejects unknown arguments`);
     assert.equal(typeof tool.annotations?.readOnlyHint, "boolean", `${tool.name} is annotated`);
