@@ -17,6 +17,18 @@ An [MCP](https://modelcontextprotocol.io) server, available as a **hosted connec
 
 This is **unofficial** and run by one independent maintainer. Before you sign in, read [what the hosted version stores](#hosted-version) (your Snapchat login token is kept, encrypted, so the service can act for you; you can delete everything with `snap_disconnect` and revoke the app in Snapchat at any time).
 
+#### Using the hosted connector in ChatGPT (not tested yet)
+ChatGPT can add a remote MCP server by its address. The menu names change from version to version, so look for the closest match. You need a ChatGPT plan that allows custom connectors (the paid plans; an organization admin may have to allow it on Business and Enterprise).
+1. Open **Settings**, then **Apps** (called **Connectors** in some versions), then **Advanced settings**, and turn on **Developer mode**.
+2. Choose **Create** (or **Add a custom app / connector**), and fill in:
+   - **Name:** `Ads MCP for Snapchat`
+   - **MCP server URL:** `https://ads-mcp-remote.ads-mcp.workers.dev/mcp`
+   - **Authentication:** **OAuth** (it registers itself automatically; leave any client ID and secret empty)
+3. Tick the box that says you trust the application, and press **Create**. ChatGPT sends you to the sign-in page: sign in with Snapchat and finish within a few minutes, in one tab. Changes stay off unless you tick "allow changes" there.
+4. In a **new chat**, open the **+** menu, choose **Developer mode** (or **More**), and switch on **Ads MCP for Snapchat**. Then ask: "Use snap_start_here".
+
+This server works with ChatGPT's standard sign-in as far as we can check (the discovery and registration pages are tested), but **nobody has run it in ChatGPT yet**. If a step fails, please open an issue with the exact words ChatGPT shows. Cards may not appear in ChatGPT; every answer also arrives as text.
+
 ### Option 2: on your own computer (private, no third-party server)
 Pick this if you do not want any server run by someone else to hold your Snapchat login.
 
@@ -33,7 +45,7 @@ Choose **1. Shared login**, log in with Snapchat, pick the ad account, and press
 | Install | none | one file or one command |
 | Where your login token lives | encrypted on the maintainer's Cloudflare account | only on your computer |
 | Interactive cards in Claude | yes | not in the Claude Desktop extension |
-| Works with ChatGPT and other remote-only apps | designed for it, not tested yet | no |
+| Works with ChatGPT and other remote-only apps | designed for it, [setup steps](#using-the-hosted-connector-in-chatgpt-not-tested-yet), not tested yet | no |
 | Folder uploads and customer-list files | no | yes |
 
 ## How this relates to Snap's own Ads MCP server
