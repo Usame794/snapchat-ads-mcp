@@ -11,6 +11,9 @@ import { OutsideApprovals } from "../remote/outside-approval.js";
 import { readUserCookie, signUserCookie } from "../remote/crypto.js";
 import { outsideApprovalOn } from "../remote/access.js";
 
+// Workers have a global crypto; Node 18 does not.
+globalThis.crypto ??= (await import("node:crypto")).webcrypto;
+
 let DatabaseSync = null;
 try { ({ DatabaseSync } = await import("node:sqlite")); } catch { /* older Node: the store tests are skipped */ }
 const SKIP = !DatabaseSync;
