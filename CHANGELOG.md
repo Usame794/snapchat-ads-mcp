@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Tests:** a sweep now runs every tool through the real client on empty and filled lists and fails on any crash inside our own code; a second check makes sure every list type the code asks for is registered. The hosted end-to-end check runs the recently added read tools in the real Worker runtime. Both fail on the bug fixed above.
 - **Fix:** `snap_account_admin` and `snap_list_profiles` crashed inside the client ("reading plural") because their list types were not registered. Found by running them on a real account; a test now runs them through the real pager.
 - **Hosted: one switch for the paid Cloudflare plan.** `PAID_PLAN = "1"` in `remote/wrangler.toml` (commented out until you subscribe) raises the per-call request cap from 40 to 900, a person to 300 calls a minute, the sign-in limits to 240 a minute and 60 registrations an hour, and lets `snap_delivery_check` read up to about 860 requests and 80 ad squads at once (`SNAP_REQUEST_BUDGET`).
 - **Fix: "profile id" no longer asked for.** New read tool `snap_list_profiles` lists the public profiles a login can use; creatives, story, collection and ad-code tools now pick the only public profile automatically (or say which ones exist) instead of asking for an id that people cannot find. Core set now 60 tools.

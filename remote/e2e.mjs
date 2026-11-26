@@ -113,6 +113,12 @@ try {
   check("real tool reaches (fake) Snapchat as that user's account", text(camps).includes(`Campaign of ${members.good}`), text(camps).slice(0, 300));
   const start = await (await rpc(a.token, "tools/call", { name: "snap_start_here", arguments: {} })).json();
   check("the first-run guide works on the hosted server: connected, states read-only, shows only a masked login", /"connected": true/.test(text(start)) && /READ-ONLY/.test(text(start)) && /"signed_in_as":\s*(null|"[^"]*\*\*\*[^"]*")/.test(text(start)), text(start).slice(0, 300));
+  // Every read tool added lately, run in the real Worker runtime. The fake Snapchat returns little, so a plain "could not read" is fine;
+  // what must never appear is a crash inside our own code.
+  for (const name of ["snap_account_admin", "snap_list_profiles", "snap_billing_check", "snap_dashboard", "snap_spend_pacing", "snap_delivery_check", "snap_find"]) {
+    const r = await (await rpc(a.token, "tools/call", { name, arguments: name === "snap_find" ? { query: "camp" } : {} })).json();
+    check(`${name} does not crash inside the Worker`, !/Cannot read propert|is not a function|\(reading '|TypeError|ReferenceError|\bundefined\b/.test(text(r)) && (r.result || r.error), text(r).slice(0, 300));
+  }
   const write = await (await rpc(a.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ TEST", objective: "TRAFFIC" } })).json();
   check("a write is not allowed without the changes box", /read-only|cannot be applied/i.test(text(write)), text(write).slice(0, 300));
 
