@@ -1,6 +1,7 @@
 // Thin client for the Snapchat Marketing API (https://adsapi.snapchat.com/v1).
 import { brokerUrlFrom, refreshViaBroker } from "./broker.js";
 import { fixFor } from "./snap-errors.js";
+import { currentSignal, runWithZone } from "./zone.js";
 const API = "https://adsapi.snapchat.com/v1";
 const TOKEN_URL = "https://accounts.snapchat.com/login/oauth2/access_token";
 const TR = "https://tr.snapchat.com"; // Conversions API test-event tools
@@ -190,16 +191,22 @@ export class SnapClient {
     // Only reads, and calls the caller says are repeatable (the token refresh), are retried on 5xx and network errors. Never decided from the URL.
     const safe = method === "GET" || idempotent;
     let last;
+    // The person pressed stop in their AI app: the call's own signal ends every request it still has to make.
+    const stop = currentSignal();
+    const cancelled = () => new Error(method === "GET" ? "Cancelled: the request was stopped from the AI app." : `Cancelled: the AI app stopped this ${method} request. OUTCOME UNKNOWN: it may or may not have been applied. Read the item back before trying again.`);
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      if (stop?.aborted) throw cancelled();
       try {
         // Every request has a deadline, so a stalled connection can never hang a tool call forever.
-        const res = await this.fetch(url, { ...opts, signal: AbortSignal.timeout(timeoutMs) });
+        const deadline = AbortSignal.timeout(timeoutMs);
+        const res = await this.fetch(url, { ...opts, signal: stop && typeof AbortSignal.any === "function" ? AbortSignal.any([stop, deadline]) : deadline });
         const retryable = safe ? RETRY_STATUSES.includes(res.status) : res.status === 429;
         if (!retryable || attempt === MAX_ATTEMPTS) return res;
         const ra = Number(res.headers?.get?.("retry-after"));
         await this.sleep(Number.isFinite(ra) && ra > 0 ? Math.min(ra, 30) * 1000 : Math.min(500 * 2 ** (attempt - 1), 8000));
       } catch (e) {
         last = e;
+        if (stop?.aborted) throw cancelled();
         if (!safe) {
           // A write that failed in transit may or may not have reached Snap. It is never re-sent automatically.
           const why = e?.name === "TimeoutError" ? `timed out after ${Math.round(timeoutMs / 1000)}s` : `failed in transit (${e?.message ?? e})`;
@@ -228,7 +235,8 @@ export class SnapClient {
   // refresh, so several refreshes at once could leave a stale one saved.
   async accessToken() {
     if (this.token && Date.now() < this.tokenExpiry - 60_000) return this.token;
-    this.refreshing ??= this.refreshAccessToken().finally(() => { this.refreshing = null; });
+    // The refresh is shared, so it runs outside any one call's stop signal: stopping one call must not break the refresh others wait for.
+    this.refreshing ??= runWithZone(() => this.refreshAccessToken(), null).finally(() => { this.refreshing = null; });
     return this.refreshing;
   }
 

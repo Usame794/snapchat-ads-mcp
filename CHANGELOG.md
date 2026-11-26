@@ -6,6 +6,7 @@ Last fixes from the release audit.
 - **Upload from a link (local version):** a public-looking name that points at a private address (for example one that resolves to `127.0.0.1` or a home-network address) is now refused, at every redirect.
 - The "not approved" page and the package description no longer say "private test" or "local only".
 - `scripts/smoke.js` no longer prints your Snapchat display name. One test that needs a git checkout is skipped when there is none (for example in a tarball copy).
+- **Stop works:** when you press stop in your AI app, the tool call now stops sending requests to Snapchat (a long report no longer keeps running). A stopped change says its outcome is unknown, so read the item back before trying again.
 - CI now also runs the hosted end-to-end check (local Workers runtime) on every push.
 
 ## 0.11.3 (2026-11-26)

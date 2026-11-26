@@ -163,7 +163,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
     for (const k of START_KEYS) if (typeof next?.[k] === "string" && PLAIN_DATE.test(next[k])) next = { ...next, [k]: `${next[k]}T00:00:00${dayOffset(next[k], o)}` };
     for (const k of END_KEYS) if (typeof next?.[k] === "string" && PLAIN_DATE.test(next[k])) next = { ...next, [k]: shiftIso(`${next[k]}T00:00:00${dayOffset(next[k], o)}`, 86_400_000) };
     return handler(next, ...more);
-  });
+  }, more[0]?.signal ?? null);
   const LIST_OUTPUT = z.object({
     items: z.array(z.record(z.string(), z.unknown())),
     returned: z.number().optional(),
