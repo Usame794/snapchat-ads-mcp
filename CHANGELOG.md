@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Overdue invoice warning:** `snap_billing_check` now reads the invoices and warns about any that are past their due date and not collected, with the amount and how many days late. It says plainly that invoices belong to the billing center and can cover several ad accounts.
+- **Daylight saving:** daily reports, the dashboard, pacing, anomaly and budget checks now start every day at that day's own local midnight, so a window that crosses a clock change (a US account in early November, a European one in late October) no longer gets rejected by Snapchat. Accounts without clock changes are unaffected.
+- **Remember the public profile** on the hosted version: `snap_connect` takes `profile_id` and keeps it, so new creatives stop asking for it. `snap_list_profiles` says how.
+- **Shorter spend-pacing answers:** `snap_spend_pacing` lists only the ad squads that need attention (at most 20) and counts the rest; `show_all` lists everything.
 - **Fix: public profiles on accounts where Snapchat offers no profile list.** `snap_list_profiles` now also tries the `public_profiles` paths, and if none answers it reads the profile ids already used by the ad account's own creatives, so creating a creative or ad no longer needs an id typed in by hand.
 - **More read-only lists in one tool, `snap_account_details`** (core set): invoices, transactions, lead forms, a lead count (no lead details), mobile apps, event details, interaction zones, offer disclaimers, phone numbers (masked), sponsored content, organizations, organization pixels, media stats and catalog products. Contact details are masked; if Snapchat does not answer on any of the likely paths the answer lists them instead of failing.
 - **More targeting lookups** in `snap_targeting_options`: genders, advanced demographics, carriers, connection types, iOS and Android versions, device models and postal codes.

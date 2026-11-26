@@ -127,10 +127,11 @@ export class UserSession extends DurableObject {
     const text = (obj, isError = false) => ({ content: [{ type: "text", text: typeof obj === "string" ? obj : JSON.stringify(obj, null, 2) }], ...(isError ? { isError: true } : {}) });
     realRegister("snap_connect", {
       description: "Choose which Snapchat ad account this connection uses. Call with no arguments to list the ad accounts you can reach and the one in use; then call again with ad_account_id to pick one. The choice is remembered. (Signing in is done when you add the connector.)",
-      inputSchema: { ad_account_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional().describe("The ad account id to use. Omit to list."), ad_account_name: z.string().min(1).max(100).optional().describe("Or choose by (part of) the name, for example: Zyros") },
+      inputSchema: { ad_account_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional().describe("The ad account id to use. Omit to list."), ad_account_name: z.string().min(1).max(100).optional().describe("Or choose by (part of) the name, for example: Zyros"), profile_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional().describe("Remember this public profile id for new creatives (see snap_list_profiles), so it is not asked again") },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-    }, async ({ ad_account_id, ad_account_name }) => {
+    }, async ({ ad_account_id, ad_account_name, profile_id }) => {
       try {
+        if (profile_id) this.put("profile", profile_id);
         const accounts = await listAdAccounts(client);
         const current = this.setting("account");
         if (ad_account_name && !ad_account_id) {
@@ -140,7 +141,7 @@ export class UserSession extends DurableObject {
           ad_account_id = picked.chosen.id;
         }
         if (!ad_account_id) {
-          return text({ connected: true, current_ad_account: current, ad_accounts: accounts.map(({ id, name, currency, organization }) => ({ id, name, currency, organization })), next: accounts.length ? "Ask the person which ad account to use, then call snap_connect with its ad_account_id." : "This sign-in reaches no ad account. Check the Snapchat account you signed in with." });
+          return text({ connected: true, current_ad_account: current, default_profile: this.setting("profile") ?? null, ad_accounts: accounts.map(({ id, name, currency, organization }) => ({ id, name, currency, organization })), next: accounts.length ? "Ask the person which ad account to use, then call snap_connect with its ad_account_id." : "This sign-in reaches no ad account. Check the Snapchat account you signed in with." });
         }
         const chosen = accounts.find((a) => a.id === ad_account_id);
         if (!chosen) throw new Error("That ad account is not one this sign-in can reach. Call snap_connect with no arguments to list them.");
@@ -169,6 +170,7 @@ export class UserSession extends DurableObject {
       SNAP_REQUEST_BUDGET: String(Math.max(40, this.requestCap() - 40)),
       SNAP_LOG_FILE: `${this.userId}/changes.jsonl`,
       SNAP_AD_ACCOUNT_ID: this.setting("account") ?? "",
+      SNAP_BRAND_PROFILE_ID: this.setting("profile") ?? "",
       SNAP_ACCOUNT_CURRENCY: this.setting("currency") ?? "",
       ...(writes ? {} : { SNAP_READ_ONLY: "1" }),
     }, { approvals: new PersistentApprovalStore(this.ctx.storage.sql) });

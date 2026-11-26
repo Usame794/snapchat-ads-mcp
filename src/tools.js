@@ -47,6 +47,7 @@ import { listProfiles, resolveProfile } from "./profiles.js";
 import { accountDetails, WHAT } from "./details.js";
 import { describeMediaUrl, uploadMediaFromUrl } from "./media-url.js";
 import { offsetFor } from "./tz.js";
+import { runWithZone, useZone, currentZone, offsetAtMidnight } from "./zone.js";
 import { ApprovalStore, digest, fingerprintOf, stabilizeState } from "./approval.js";
 import { addedDailyBudgetInWindow, auditIntent, auditResult, redact, windowStartMicro } from "./audit-log.js";
 import { Ownership } from "./ownership.js";
@@ -154,14 +155,15 @@ export function registerTools(server, client, env = process.env, { approvals: in
   const START_KEYS = ["start_time", "current_start", "previous_start"];
   const END_KEYS = ["end_time", "current_end", "previous_end"];
   const PLAIN_DATE = /^\d{4}-\d{2}-\d{2}$/;
-  const withDates = (handler) => async (args, ...more) => {
+  const dayOffset = (ymd, fallback) => { const [y, m, d] = ymd.split("-").map(Number); return offsetAtMidnight(currentZone(), y, m, d) ?? fallback; };
+  const withDates = (handler) => (args, ...more) => runWithZone(async () => {
     let next = args;
     const hasPlain = [...START_KEYS, ...END_KEYS].some((k) => typeof next?.[k] === "string" && PLAIN_DATE.test(next[k]));
     const o = hasPlain ? await off() : null;
-    for (const k of START_KEYS) if (typeof next?.[k] === "string" && PLAIN_DATE.test(next[k])) next = { ...next, [k]: `${next[k]}T00:00:00${o}` };
-    for (const k of END_KEYS) if (typeof next?.[k] === "string" && PLAIN_DATE.test(next[k])) next = { ...next, [k]: shiftIso(`${next[k]}T00:00:00${o}`, 86_400_000) };
+    for (const k of START_KEYS) if (typeof next?.[k] === "string" && PLAIN_DATE.test(next[k])) next = { ...next, [k]: `${next[k]}T00:00:00${dayOffset(next[k], o)}` };
+    for (const k of END_KEYS) if (typeof next?.[k] === "string" && PLAIN_DATE.test(next[k])) next = { ...next, [k]: shiftIso(`${next[k]}T00:00:00${dayOffset(next[k], o)}`, 86_400_000) };
     return handler(next, ...more);
-  };
+  });
   const LIST_OUTPUT = z.object({
     items: z.array(z.record(z.string(), z.unknown())),
     returned: z.number().optional(),
@@ -299,19 +301,25 @@ export function registerTools(server, client, env = process.env, { approvals: in
   // comes from the account's time zone (one extra read, once), and only then the +00:00 default.
   const offsetByAccount = new Map(); // one answer per ad account, so switching accounts never reuses another account's time zone
   const off = async () => {
-    if (env.SNAP_REPORT_UTC_OFFSET) return policy.reportUtcOffset;
-    const id = account();
-    if (offsetByAccount.has(id)) return offsetByAccount.get(id);
-    let found = null;
-    try {
-      found = offsetFor((await client.request("GET", `/adaccounts/${id}`)).adaccounts?.[0]?.adaccount?.timezone);
-    } catch {
-      found = null;
+    if (env.SNAP_REPORT_UTC_OFFSET) {
+      useZone(null);
+      return policy.reportUtcOffset;
     }
-    offsetByAccount.set(id, found ?? policy.reportUtcOffset);
-    return offsetByAccount.get(id);
+    const id = account();
+    if (!offsetByAccount.has(id)) {
+      let zone = null;
+      try {
+        zone = (await client.request("GET", `/adaccounts/${id}`)).adaccounts?.[0]?.adaccount?.timezone ?? null;
+      } catch {
+        zone = null;
+      }
+      offsetByAccount.set(id, { zone: offsetFor(zone) ? zone : null });
+    }
+    // The zone is kept for this call (see zone.js), so every day in a window gets the offset of its own midnight.
+    const { zone } = offsetByAccount.get(id);
+    useZone(zone);
+    return (zone && offsetFor(zone)) || policy.reportUtcOffset;
   };
-  // The public profile for a creative: given, configured (SNAP_BRAND_PROFILE_ID), or the only one the organization has.
   const brandProfile = (given) => resolveProfile(client, { given, configured: cfg.profile, adAccountId: account() });
 
   const entityEnum = z.enum(["campaign", "adsquad", "ad"]);
@@ -911,9 +919,9 @@ export function registerTools(server, client, env = process.env, { approvals: in
     {
       description:
         "Is spend on track? (read-only) Today: each ACTIVE ad squad's spend so far vs its daily budget for this time of day (AHEAD, BEHIND, NOT_SPENDING, BUDGET_NEARLY_USED, ON_TRACK). This month: spend to date, projected month total, the most it could spend, and, with monthly_budget, whether it is over or under and the daily spend needed to land on budget. Days follow SNAP_REPORT_UTC_OFFSET.",
-      shape: { monthly_budget: z.number().positive().optional().describe("Your planned spend for this month, in account currency") },
+      shape: { monthly_budget: z.number().positive().optional().describe("Your planned spend for this month, in account currency"), show_all: z.boolean().default(false).describe("List every ad squad, not only the ones that need attention") },
     },
-    async ({ monthly_budget }) => pacingReport(client, { adAccountId: account(), offset: await off(), monthlyBudget: monthly_budget }),
+    async ({ monthly_budget, show_all }) => pacingReport(client, { adAccountId: account(), offset: await off(), monthlyBudget: monthly_budget, showAll: show_all }),
   );
 
   read(
@@ -1065,7 +1073,9 @@ export function registerTools(server, client, env = process.env, { approvals: in
     },
     async ({ limit, offset, response_format }) => {
       const found = await listProfiles(client, { adAccountId: account() });
-      const notes = found.failures?.length ? [`No profile list could be read (${found.failures.join(" | ")}). Copy the id from Ads Manager (Public Profiles, the id in the page address).`] : [];
+      const notes = [];
+      if (found.failures?.length && !found.profiles.length) notes.push(`No profile list could be read (${found.failures.join(" | ")}). Copy the id from Ads Manager (Public Profiles, the id in the page address).`);
+      if (found.profiles.length > 1) notes.push("To stop being asked, remember one: on the hosted version call snap_connect with profile_id; on your own computer set SNAP_BRAND_PROFILE_ID in the settings file.");
       return new ListResult(found.profiles, notes, { limit, offset, format: response_format });
     },
   );

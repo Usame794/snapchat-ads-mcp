@@ -1,8 +1,11 @@
 // Creative fatigue: compare each ad this window against the one before it.
 import { compareReport } from "./audit.js";
+import { currentZone, offsetAtMidnight } from "./zone.js";
 
 // Move an ISO date-time by deltaMs and keep its UTC offset (so day boundaries stay at local midnight).
 export function shiftIso(iso, deltaMs) {
+  const zoned = shiftIsoInZone(iso, deltaMs);
+  if (zoned) return zoned;
   const m = String(iso).match(/(Z|[+-]\d{2}:?\d{2})$/);
   if (!m) throw new Error("Times need an offset, e.g. 2026-10-27T00:00:00+00:00");
   const off = m[1];
@@ -12,6 +15,24 @@ export function shiftIso(iso, deltaMs) {
   const p = (n) => String(n).padStart(2, "0");
   const stamp = `${local.getUTCFullYear()}-${p(local.getUTCMonth() + 1)}-${p(local.getUTCDate())}T${p(local.getUTCHours())}:${p(local.getUTCMinutes())}:${p(local.getUTCSeconds())}`;
   return stamp + (off === "Z" ? "Z" : `${off.slice(0, 3)}:${off.slice(-2)}`);
+}
+
+// Whole days from a local midnight, in the ad account's own time zone: the calendar date moves and the offset of the NEW day's midnight is
+// used, so a window that crosses a clock change still starts at local midnight. Anything else (no zone known, hours, other times of day)
+// falls back to the plain shift above.
+function shiftIsoInZone(iso, deltaMs) {
+  const zone = currentZone();
+  const m = zone && /^(\d{4})-(\d{2})-(\d{2})T00:00:00(?:\.0+)?(?:Z|[+-]\d{2}:?\d{2})$/.exec(String(iso));
+  if (!m || deltaMs % 86_400_000 !== 0) return null;
+  const days = deltaMs / 86_400_000;
+  const day = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + days));
+  const y = day.getUTCFullYear();
+  const mo = day.getUTCMonth() + 1;
+  const d = day.getUTCDate();
+  const off = offsetAtMidnight(zone, y, mo, d);
+  if (!off) return null;
+  const p = (n) => String(n).padStart(2, "0");
+  return `${y}-${p(mo)}-${p(d)}T00:00:00${off}`;
 }
 
 const RANK = { FATIGUED: 0, WATCH: 1, STOPPED: 2, NEW: 3, HEALTHY: 4, LOW_SPEND: 5 };
