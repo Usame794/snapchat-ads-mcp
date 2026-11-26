@@ -66,6 +66,8 @@ const ARGS = {
   snap_create_product_set: { catalog_id: ID, name: "Set", filter: { AVAILABILITY: { EQ: "IN_STOCK" } } },
   snap_ad_preview: { ad_id: ID },
   snap_creative_compare: { entity: "campaign", id: ID, start_time: "2026-11-01T00:00:00+00:00", end_time: "2026-11-08T00:00:00+00:00" },
+  snap_account_details: { what: "invoices" },
+  snap_upload_media_from_url: { url: "https://cdn.example.com/a.mp4" },
   snap_create_story_creative: { name: "Story", headline: "Hi", creative_ids: [ID, "def456"], profile_id: ID },
 };
 const dummy = (schema = {}, key = "") => {
