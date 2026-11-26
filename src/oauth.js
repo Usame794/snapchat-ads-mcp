@@ -11,10 +11,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const newState = () => `ads-mcp-${randomBytes(9).toString("base64url")}`;
 export const looksLikeClientId = (text) => UUID.test(String(text).trim());
 
-export function authorizeUrl({ clientId, redirectUri = DEFAULT_REDIRECT, state }) {
+export const MARKETING_SCOPE = "snapchat-marketing-api";
+export const PROFILE_SCOPE = "snapchat-profile-api";
+// The Public Profile API needs its own scope. It is opt-in (SNAP_PROFILE_SCOPE=1) because Snap only grants it to OAuth apps that were
+// approved for it; asking for it from an app that was not would make the whole login fail.
+export const scopeFor = (env = {}) => (String(env.SNAP_PROFILE_SCOPE ?? "") === "1" ? `${MARKETING_SCOPE} ${PROFILE_SCOPE}` : MARKETING_SCOPE);
+
+export function authorizeUrl({ clientId, redirectUri = DEFAULT_REDIRECT, state, scope = MARKETING_SCOPE }) {
   if (!looksLikeClientId(clientId)) throw new Error("The Client ID should look like xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx (from Business Details > OAuth Apps).");
   const u = new URL(AUTHORIZE_URL);
-  u.search = new URLSearchParams({ response_type: "code", client_id: clientId.trim(), redirect_uri: redirectUri, scope: "snapchat-marketing-api", state }).toString();
+  u.search = new URLSearchParams({ response_type: "code", client_id: clientId.trim(), redirect_uri: redirectUri, scope, state }).toString();
   return u.toString();
 }
 

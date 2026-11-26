@@ -3,7 +3,7 @@ import { randomInt } from "node:crypto";
 import { z } from "zod";
 import { SnapClient } from "./snap.js";
 import { envFile, setEnvValue } from "./env.js";
-import { authorizeUrl, DEFAULT_REDIRECT, exchangeCode, extractCode, listAdAccounts, newState, pickAccount } from "./oauth.js";
+import { authorizeUrl, DEFAULT_REDIRECT, exchangeCode, extractCode, listAdAccounts, newState, pickAccount, scopeFor } from "./oauth.js";
 import { executeChange, LOG_FILE, BID_STRATEGIES, planBid, planBidStrategy, planBudget, planExcludeSegments, planRename, planSchedule, planStatus, planTargeting, planUndo, prepareChange, previewOf, readLog, undoableEntries } from "./changes.js";
 import { executeBulkEdit, plans, prepareBulkEdit } from "./bulk-edit.js";
 import { runBatch, checkBatch } from "./influencer-batch.js";
@@ -600,7 +600,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
           pendingState = newState();
           return asResult({
             step: 1,
-            link: authorizeUrl({ clientId: e.SNAP_CLIENT_ID, redirectUri, state: pendingState }),
+            link: authorizeUrl({ clientId: e.SNAP_CLIENT_ID, redirectUri, state: pendingState, scope: scopeFor(e) }),
             tell_the_person: "Open this link, log in to Snapchat and click Continue. The browser then shows an error page (that is normal). Copy the whole address from the address bar and paste it here.",
           });
         }

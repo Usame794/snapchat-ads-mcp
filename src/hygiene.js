@@ -51,8 +51,10 @@ export function judgeInvoices(rows, now = Date.now()) {
     if (!status || PAID.has(status)) continue;
     const dueRaw = first(r, ["due_date", "payment_due_date", "due_at", "due", "due_time"]);
     const due = dueRaw ? Date.parse(String(dueRaw)) : NaN;
-    const amount = Number(first(r, ["total", "total_amount", "amount_due", "amount", "balance"]));
-    const row = { number: first(r, ["invoice_number", "number", "id"]) ?? null, status, due: Number.isNaN(due) ? null : new Date(due).toISOString().slice(0, 10), amount: Number.isFinite(amount) ? amount : null, currency: first(r, ["currency"]) ?? null };
+    // Snap's invoices carry amount_cent (cents); other shapes are read as whole currency units.
+    const cents = first(r, ["amount_cent"]);
+    const amount = cents !== undefined ? Number(cents) / 100 : Number(first(r, ["total", "total_amount", "amount_due", "amount", "balance"]));
+    const row = { number: first(r, ["document_number", "invoice_number", "number", "invoice_id", "id"]) ?? null, status, due: Number.isNaN(due) ? null : new Date(due).toISOString().slice(0, 10), amount: Number.isFinite(amount) ? amount : null, currency: first(r, ["currency"]) ?? null };
     unpaid.push(row);
     if (!Number.isNaN(due) && due < now) {
       const days = Math.floor((now - due) / 86_400_000);
@@ -93,14 +95,14 @@ export async function billingCheck(client, { adAccountId, now = Date.now() }) {
   }));
   for (const r of rows) findings.push(...r.findings.map((x) => ({ ...x, funding_source: r.name ?? r.id })));
   if (!rows.length && !sourcesError) findings.push({ severity: "WARN", code: "NO_FUNDING_SOURCE_READ", detail: "No funding source was found for this ad account (or this login may not be allowed to see them)." });
-  // Invoices belong to the billing center, so they can cover other ad accounts too. Not being able to read them is not a problem here.
+  // Invoices are listed per ad account. Not being able to read them is not a problem here.
   let invoices = null;
   try {
     const got = await accountDetails(client, { adAccountId, what: "invoices", limit: 100 });
     if (got.items) {
       const j = judgeInvoices(got.items, now);
       findings.push(...j.findings);
-      invoices = { read: got.items.length, not_yet_collected: j.unpaid.length, not_yet_collected_total: j.unpaid_total, unpaid: j.unpaid.slice(0, 10), note: "Invoices belong to the billing center and can cover several ad accounts, not only this one." };
+      invoices = { read: got.items.length, not_yet_collected: j.unpaid.length, not_yet_collected_total: j.unpaid_total, unpaid: j.unpaid.slice(0, 10), note: "Invoices are listed per ad account (Snapchat creates them; only some login roles can read them)." };
     }
   } catch {
     invoices = null;

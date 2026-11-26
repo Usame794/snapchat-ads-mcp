@@ -29,9 +29,9 @@ test("every SNAP_ setting the code reads is documented in the README or .env.exa
 
 test("SECURITY.md lists the outside addresses the server contacts", () => {
   const sec = read("SECURITY.md");
-  for (const host of ["adsapi.snapchat.com", "accounts.snapchat.com", "tr.snapchat.com"]) assert.ok(sec.includes(host), host);
+  for (const host of ["adsapi.snapchat.com", "accounts.snapchat.com", "tr.snapchat.com", "businessapi.snapchat.com"]) assert.ok(sec.includes(host), host);
   const code = ["snap.js", "intel.js", "checks.js", "oauth.js", "broker.js"].map((f) => read(`src/${f}`)).join("\n");
   const hosts = new Set([...code.matchAll(/https:\/\/([a-z0-9.-]+\.[a-z]{2,})/g)].map((m) => m[1]));
-  const allowed = ["adsapi.snapchat.com", "accounts.snapchat.com", "tr.snapchat.com", "ad-preview.snapchat.com", "ads-interfaces.sc-cdn.net", "snap.com", "developers.snap.com"];
+  const allowed = ["adsapi.snapchat.com", "accounts.snapchat.com", "tr.snapchat.com", "businessapi.snapchat.com", "ad-preview.snapchat.com", "ads-interfaces.sc-cdn.net", "snap.com", "developers.snap.com"];
   assert.deepEqual([...hosts].filter((h) => !allowed.includes(h) && !h.endsWith("example.com") && !h.endsWith("example")), [], "a new outside address must be reviewed and added to SECURITY.md");
 });

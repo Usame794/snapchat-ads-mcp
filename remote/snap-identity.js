@@ -29,7 +29,7 @@ export function snapAuthorizeUrl(env, params) {
     u.protocol = base.protocol;
     u.host = base.host;
   }
-  u.search = new URLSearchParams({ response_type: "code", scope: "snapchat-marketing-api", ...params }).toString();
+  u.search = new URLSearchParams({ response_type: "code", scope: String(env.SNAP_PROFILE_SCOPE ?? "") === "1" ? "snapchat-marketing-api snapchat-profile-api" : "snapchat-marketing-api", ...params }).toString();
   return u.toString();
 }
 

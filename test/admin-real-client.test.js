@@ -20,7 +20,7 @@ test("account admin and profiles work through the real pager (billing centers, m
     [/billingcenters$/, { billingcenters: [{ billingcenter: { id: "b1", name: "Main", currency: "USD" } }] }],
     [/members$/, { members: [{ member: { id: "m1", email: "a@b.com", member_status: "ACTIVE" } }] }],
     [/roles$/, { roles: [{ role: { member_id: "m1", type: "ADMIN" } }] }],
-    [/organizations\/o1\/profiles$/, { profiles: [{ profile: { id: "p1", display_name: "TORA" } }] }],
+    [/organizations\/o1\/public_profiles$/, { public_profiles: [{ sub_request_status: "SUCCESS", public_profile: { id: "p1", display_name: "TORA" } }] }],
   ]);
   const r = await accountAdmin(c, { adAccountId: "a1" });
   assert.equal(r.could_not_read, undefined, JSON.stringify(r.could_not_read));
