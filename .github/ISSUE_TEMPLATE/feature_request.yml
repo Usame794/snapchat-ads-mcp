@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest a tool or an improvement
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Anything that changes spending needs a preview and an explicit approval, and new things start paused. Please keep that in mind. Do not paste tokens or account ids.
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to be able to do?
+    validations: { required: true }
+  - type: textarea
+    id: snap
+    attributes:
+      label: Does Snapchat's Marketing API support it?
+      description: A link to the page in Snap's documentation helps a lot.
+  - type: textarea
+    id: alt
+    attributes:
+      label: What do you do today instead?
