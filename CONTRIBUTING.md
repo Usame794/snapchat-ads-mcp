@@ -19,5 +19,10 @@ The hosted version in `remote/` has an end-to-end check that runs the sign-in, t
 
 Add tests for every change: the normal case, invalid input, and the case where it should be refused. Describe in the pull request what you verified against a mock and what only the real API can confirm.
 
+## Tests that catch crashes before users do
+- **Run new tools through the real client.** A hand-made fake client hides the real one (a missing list type crashed two tools that passed their own tests). `test/no-crash-sweep.test.js` runs every tool through the real `SnapClient`, with only the network faked, on empty and on filled lists, and fails on any crash inside our own code. A new tool is picked up automatically; give it plausible arguments in that file's `ARGS` table if its inputs cannot be guessed from its schema.
+- **Register every list type.** A new `listPaged(path, "thing")` needs `thing` in `ENTITIES` (`src/snap.js`); the same file checks this.
+- **Run it on a real account before calling a tool done.** Read-only tools can be tried safely; say what you could not try.
+
 ## Reporting security problems
 Do not open a public issue. See `SECURITY.md`.
