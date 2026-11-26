@@ -205,12 +205,12 @@ export function judgeDelivery({ squad, campaign, ads, now, impressions, spend })
 // in full anyway. So this reads only what it needs: the one ad squad or campaign asked about, or, for the whole account, the active
 // campaigns and a few of their active ad squads. It counts its own requests and never goes over REQUEST_BUDGET.
 export const REQUEST_BUDGET = 44;
-export async function deliveryCheck(client, { adAccountId, adsquadId, campaignId, days = 3, now = new Date(), maxSquads = 15 }) {
+export async function deliveryCheck(client, { adAccountId, adsquadId, campaignId, days = 3, now = new Date(), budget = REQUEST_BUDGET, maxSquads = budget > 100 ? 80 : 15 }) {
   const end = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000);
   const start = new Date(end.getTime() - days * 86_400_000);
   const iso = (d) => d.toISOString().replace(/\.\d+Z$/, "+00:00");
   let used = 0;
-  const left = () => REQUEST_BUDGET - used;
+  const left = () => budget - used;
   const get = async (path, opts) => {
     if (left() <= 0) throw new Error("request budget used");
     used++;

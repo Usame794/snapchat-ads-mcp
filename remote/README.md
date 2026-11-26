@@ -25,3 +25,8 @@ the operator holds the keys that protect stored tokens (stated on the privacy pa
 
 Settings a deploy needs: `PUBLIC_URL`, `SNAP_CLIENT_ID`, `SNAP_CLIENT_SECRET`, `USER_ID_KEY`, `TOKEN_KEY` (each key 32+ random characters),
 `ALLOWED_MEMBERS`, and a KV namespace for `OAUTH_KV`. `DEV_FAKE_SNAP_URL` is for the local test only and must never be set when deployed.
+
+## The free plan and the $5 plan
+The hosted version runs on Cloudflare's free plan, which allows 50 outgoing requests per call, 1,000 new KV records a day and 10 ms of processing per call. To keep every call under those, one call stops at 40 requests, a person may make 120 calls a minute, and the sign-in limits are 60 a minute and 10 app registrations an hour per IP address.
+
+After subscribing to **Workers Paid** ($5 a month for the account), remove the `#` before `[vars]` and `PAID_PLAN = "1"` in `wrangler.toml` and run `npx wrangler deploy`. That raises the per-call cap to 900 requests, a person to 300 calls a minute and the sign-in limits to 240 a minute and 60 registrations an hour, and lets the delivery check read up to 860 requests and 80 ad squads at once. `REQUEST_CAP`, `RL_MCP_PER_MIN`, `RL_SIGNIN_PER_MIN` and `RL_REGISTER_PER_HOUR` override any of these individually. Set a Workers spending limit and an email alert in the Cloudflare dashboard as well.

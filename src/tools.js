@@ -1143,7 +1143,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
       description: "Why is an ad squad not spending? (read-only) For each ACTIVE ad squad (or the one you name): did it show anything in the last days, and if not, what stops it: a paused campaign, a schedule that has not started or has ended, no ads or none approved, no budget, a missing pixel, an account that is not active. Snap's own delivery status is passed through. Use when the dashboard shows active ad squads but zero spend. On a big account pass campaign_id (or adsquad_id): without either it checks a sample of ACTIVE ad squads under the active campaigns, not everything.",
       shape: { adsquad_id: id().optional(), campaign_id: id().optional(), days: z.number().int().min(1).max(14).default(3) },
     },
-    ({ adsquad_id, campaign_id, days }) => deliveryCheck(client, { adAccountId: account(), adsquadId: adsquad_id, campaignId: campaign_id, days }),
+    ({ adsquad_id, campaign_id, days }) => deliveryCheck(client, { adAccountId: account(), adsquadId: adsquad_id, campaignId: campaign_id, days, ...(Number(env.SNAP_REQUEST_BUDGET) > 0 ? { budget: Number(env.SNAP_REQUEST_BUDGET) } : {}) }),
   );
 
   read(

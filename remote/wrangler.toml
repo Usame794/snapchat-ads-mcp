@@ -3,6 +3,11 @@ main = "worker.js"
 compatibility_date = "2025-09-01"
 compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
+# After you subscribe to Cloudflare's Workers Paid plan, remove the # on the next two lines and run `npx wrangler deploy`:
+# it raises the per-call request cap (40 to 900), the per-person rate (120 to 300 a minute) and the sign-in limits.
+# [vars]
+# PAID_PLAN = "1"
+
 [[durable_objects.bindings]]
 name = "USER_SESSION"
 class_name = "UserSession"
