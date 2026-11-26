@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.2 (2026-11-26)
 More fixes from the release audit.
 
 - **Token refresh**: requests that run at the same time now share one refresh instead of each making their own (Snap may rotate the refresh token on every refresh, so parallel refreshes could leave an old one saved and force a reconnect). Retrying on server errors is now decided by the caller, not by whether the address contains `access_token`, so Conversions API test events are no longer repeated.
