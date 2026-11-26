@@ -54,3 +54,21 @@ test("media link: wrong type, too big, empty, or not what it claims is refused b
   const ok = await run(async () => resp(MP4, "video/mp4"));
   assert.equal(ok.type, "VIDEO");
 });
+
+test("media link: a public-looking name that points at a private address is refused, at every redirect", async () => {
+  const { isPrivateAddress } = await import("../src/media-url.js");
+  for (const ip of ["127.0.0.1", "10.2.3.4", "172.16.0.1", "172.31.255.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:10.0.0.1"]) assert.equal(isPrivateAddress(ip), true, ip);
+  for (const ip of ["8.8.8.8", "172.32.0.1", "1.1.1.1", "2606:4700::1111"]) assert.equal(isPrivateAddress(ip), false, ip);
+  let fetched = 0;
+  const base = { client: fakeClient(), adAccountId: "a1", fetchImpl: async () => { fetched++; return resp(PNG, "image/png"); } };
+  await assert.rejects(uploadMediaFromUrl({ ...base, url: "https://sneaky.example.com/a.png", lookup: async () => ["10.0.0.5"] }), /points to a private address/);
+  assert.equal(fetched, 0, "nothing was fetched");
+  await assert.rejects(uploadMediaFromUrl({ ...base, url: "https://sneaky.example.com/a.png", lookup: async () => ["8.8.8.8", "169.254.169.254"] }), /private address/, "one bad address among good ones is enough");
+  const redirect = (to) => new Response(null, { status: 302, headers: { location: to } });
+  let hop = 0;
+  await assert.rejects(uploadMediaFromUrl({ ...base, url: "https://cdn.example.com/a.png", lookup: async (h) => (h === "evil.example.com" ? ["127.0.0.1"] : ["8.8.8.8"]), fetchImpl: async () => (hop++ === 0 ? redirect("https://evil.example.com/a.png") : resp(PNG, "image/png")) }), /private address/, "a redirect to a private name is refused");
+  const ok = await uploadMediaFromUrl({ ...base, client: fakeClient(), url: "https://cdn.example.com/a.png", lookup: async () => ["8.8.8.8"] });
+  assert.equal(ok.type, "IMAGE");
+  const unresolved = await uploadMediaFromUrl({ ...base, client: fakeClient(), url: "https://cdn.example.com/a.png", lookup: async () => { throw new Error("ENOTFOUND"); } });
+  assert.equal(unresolved.type, "IMAGE", "a name that cannot be resolved here is left to the download itself");
+});

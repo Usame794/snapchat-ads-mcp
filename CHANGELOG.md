@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+Last fixes from the release audit.
+
+- **Upload from a link (local version):** a public-looking name that points at a private address (for example one that resolves to `127.0.0.1` or a home-network address) is now refused, at every redirect.
+- The "not approved" page and the package description no longer say "private test" or "local only".
+- `scripts/smoke.js` no longer prints your Snapchat display name. One test that needs a git checkout is skipped when there is none (for example in a tarball copy).
+- CI now also runs the hosted end-to-end check (local Workers runtime) on every push.
+
 ## 0.11.3 (2026-11-26)
 - **Hosted connector: you approve each change outside the chat.** When your AI asks to apply a previewed change, it now gets a link to a page of the service instead of applying it. You open it in the browser you signed in with, check the change and press Approve. The AI cannot press it: the page needs a signed cookie that only your browser holds. The approval code is not used up while waiting, so the AI repeats the same call after you approve. Nothing changes on the local version. If you connected before this release, remove the connector and add it again once so your browser gets the cookie. `HOSTED_INCHAT_APPROVAL=1` switches the page off.
 
@@ -164,7 +172,7 @@ Fixes from the first run of `verify` on a real ad account (19 of 24 checks passe
 - New: `PRIVACY.md`, `broker/README.md` (how to deploy and what to check before announcing it), `SNAP_BROKER_URL`, `adsMcpBroker` in `package.json` (the default service address, empty until one is deployed).
 - Not yet run against the real Snapchat login: the service is tested against a fake one. Follow `broker/README.md` step 5 before announcing it. ChatGPT support is not part of this: ChatGPT needs a hosted MCP server.
 
-## Unreleased
+## Earlier notes (released without their own version)
 
 - Docs: `SECURITY.md` now lists every outside address the server contacts and what is sent. New tests fail when a tool or a `SNAP_` setting is missing from the README, or when the code starts contacting an address that `SECURITY.md` does not list. `SNAP_HOME` was missing from the README and is now documented.
 

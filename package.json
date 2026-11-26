@@ -1,7 +1,7 @@
 {
   "name": "ads-mcp-for-snapchat",
   "version": "0.11.3",
-  "description": "Unofficial local MCP server for the Snapchat Marketing API: reports, audits and safe, previewed changes to campaigns, ad squads and ads.",
+  "description": "Unofficial MCP server for the Snapchat Marketing API, local or hosted: reports, audits and previewed, paused-by-default changes to campaigns, ad squads and ads.",
   "mcpName": "io.github.Usame794/ads-mcp-for-snapchat",
   "adsMcpBroker": "https://ads-mcp-for-snapchat-login.ads-mcp.workers.dev",
   "type": "module",

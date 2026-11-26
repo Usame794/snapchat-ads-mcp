@@ -38,9 +38,42 @@ export function describeMediaUrl(raw) {
   return { host: u.hostname, file: last || "(no file name in the address)" };
 }
 
-async function download(url, fetchImpl) {
+// An address that is not on the public internet (loopback, private, link-local, carrier-grade NAT, multicast, documentation ranges).
+export function isPrivateAddress(ip) {
+  const s = String(ip).toLowerCase();
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(s);
+  if (mapped) return isPrivateAddress(mapped[1]);
+  const v4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(s);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19)) || (a === 198 && b === 51) || (a === 203 && b === 0);
+  }
+  if (s.includes(":")) return s === "::" || s === "::1" || /^f[cd]/.test(s) || /^fe[89ab]/.test(s) || s.startsWith("ff");
+  return false;
+}
+
+// A public-looking name can still point at a private address. Where the runtime can resolve names (Node, on your own computer), every
+// address the name resolves to must be public. Where it cannot (the hosted Worker, which has no private network to reach), this is skipped.
+// A name that does not resolve is left to the download itself to fail. (A determined attacker who controls DNS could still answer
+// differently a moment later; this closes the plain case, not that one.)
+async function defaultLookup(hostname) {
+  const dns = await import("node:dns/promises");
+  return (await dns.lookup(hostname, { all: true })).map((r) => r.address);
+}
+async function assertPublicHost(hostname, lookup) {
+  let addresses;
+  try {
+    addresses = await lookup(hostname);
+  } catch {
+    return;
+  }
+  if (Array.isArray(addresses) && addresses.some(isPrivateAddress)) throw new Error("url must be a public web address (that name points to a private address)");
+}
+
+async function download(url, fetchImpl, lookup = defaultLookup) {
   let current = checkMediaUrl(url);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    await assertPublicHost(current.hostname, lookup);
     const res = await fetchImpl(current.href, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { Accept: "image/jpeg,image/png,video/mp4,video/quicktime" } });
     if ([301, 302, 303, 307, 308].includes(res.status)) {
       const next = res.headers.get("location");
@@ -77,8 +110,8 @@ async function download(url, fetchImpl) {
   throw new Error(`The link redirects more than ${MAX_REDIRECTS} times.`);
 }
 
-export async function uploadMediaFromUrl({ client, adAccountId, url, name, logFile, fetchImpl = fetch }) {
-  const got = await download(url, fetchImpl);
+export async function uploadMediaFromUrl({ client, adAccountId, url, name, logFile, fetchImpl = fetch, lookup = defaultLookup }) {
+  const got = await download(url, fetchImpl, lookup);
   const { file } = describeMediaUrl(url);
   const label = String(name ?? file.replace(/\.[A-Za-z0-9]+$/, "") ?? "").trim() || `upload-${Date.now()}`;
   const fileName = `${label.replace(/[^\w.-]+/g, "_").slice(0, 60)}.${got.spec.ext}`;
