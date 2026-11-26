@@ -153,3 +153,16 @@ test("deliveryCheck: a huge account stays under the 50-request limit, and asking
   await deliveryCheck(c3, { adAccountId: "acc", adsquadId: "s5", now: NOW });
   assert.ok(c3.calls.length <= 6, `used ${c3.calls.length}`);
 });
+
+test("deliveryCheck: a bigger request budget (the paid hosting plan) reads more ad squads at once", async () => {
+  const campaigns = Array.from({ length: 10 }, (_, i) => camp({ id: `c${i}`, name: `Camp ${i}` }));
+  const squads = Array.from({ length: 200 }, (_, i) => squad({ id: `s${i}`, name: `Squad ${i}`, campaign_id: `c${i % 10}` }));
+  const ads = squads.map((q, i) => ad({ id: `a${i}`, ad_squad_id: q.id }));
+  const small = fakeClient({ campaigns, squads, ads, stats: {} });
+  const big = fakeClient({ campaigns, squads, ads, stats: {} });
+  const a = await deliveryCheck(small, { adAccountId: "acc", now: NOW });
+  const b = await deliveryCheck(big, { adAccountId: "acc", now: NOW, budget: 400 });
+  assert.ok(small.calls.length <= 44);
+  assert.ok(big.calls.length <= 400);
+  assert.ok(b.checked > a.checked, `${b.checked} vs ${a.checked}`);
+});

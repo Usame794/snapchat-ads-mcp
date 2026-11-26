@@ -10,7 +10,7 @@ export function check(hits, limit, windowMs, now = Date.now()) {
 // What counts, per address. Defaults are for real use; the local test sets them differently through settings.
 export function limitFor(pathname, env) {
   const n = (v, d) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
-  if (pathname === "/register") return { bucket: "register", limit: n(env.RL_REGISTER_PER_HOUR, 10), windowMs: 3_600_000 };
-  if (pathname === "/authorize" || pathname === "/token" || pathname === "/callback") return { bucket: "signin", limit: n(env.RL_SIGNIN_PER_MIN, 60), windowMs: 60_000 };
+  if (pathname === "/register") return { bucket: "register", limit: n(env.RL_REGISTER_PER_HOUR, env.PAID_PLAN === "1" ? 60 : 10), windowMs: 3_600_000 };
+  if (pathname === "/authorize" || pathname === "/token" || pathname === "/callback") return { bucket: "signin", limit: n(env.RL_SIGNIN_PER_MIN, env.PAID_PLAN === "1" ? 240 : 60), windowMs: 60_000 };
   return null;
 }

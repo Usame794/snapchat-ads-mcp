@@ -20,3 +20,12 @@ test("rate limit rules: registrations are limited hardest, sign-in paths moderat
   assert.equal(limitFor("/mcp", {}), null);
   assert.equal(limitFor("/register", { RL_REGISTER_PER_HOUR: "garbage" }).limit, 10, "a bad setting falls back to the default");
 });
+
+test("limits: the paid-plan switch raises the sign-in and registration defaults, and explicit settings still win", async () => {
+  const { limitFor } = await import("../remote/limits.js");
+  assert.equal(limitFor("/authorize", {}).limit, 60);
+  assert.equal(limitFor("/authorize", { PAID_PLAN: "1" }).limit, 240);
+  assert.equal(limitFor("/register", {}).limit, 10);
+  assert.equal(limitFor("/register", { PAID_PLAN: "1" }).limit, 60);
+  assert.equal(limitFor("/authorize", { PAID_PLAN: "1", RL_SIGNIN_PER_MIN: "5" }).limit, 5);
+});

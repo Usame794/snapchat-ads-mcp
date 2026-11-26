@@ -88,11 +88,14 @@ export class UserSession extends DurableObject {
 
   // Cloudflare's free plan allows 50 outgoing requests per call. A tool that would go over (a huge account read in full) gets a plain
   // message at 40, which leaves room for token refreshes and retries, instead of Cloudflare's cryptic error. One counter per call.
+  // Cloudflare's free plan allows 50 outgoing requests per call, so a call is stopped at 40. On the Workers Paid plan (PAID_PLAN=1 in
+  // wrangler.toml) the platform allows 10,000, so the cap is 900 and the big-account tools read much more at once.
+  requestCap() { return Number(this.env.REQUEST_CAP) > 0 ? Number(this.env.REQUEST_CAP) : this.env.PAID_PLAN === "1" ? 900 : 40; }
   limited(base) {
     const client = Object.create(base);
     let used = 0;
     client.request = async (...args) => {
-      if (++used > 40) throw new Error("This account is too big to read in one step on the free hosting plan (Cloudflare allows about 50 outgoing requests per call). Ask about one campaign or ad squad instead, for example find it by name first with snap_find, then use its id.");
+      if (++used > this.requestCap()) throw new Error("This account is too big to read in one step on the free hosting plan (Cloudflare allows about 50 outgoing requests per call). Ask about one campaign or ad squad instead, for example find it by name first with snap_find, then use its id.");
       return base.request.apply(base, args);
     };
     return client;
@@ -108,7 +111,7 @@ export class UserSession extends DurableObject {
 
   async mcp(req) {
     // One person's AI app cannot send more than this many requests a minute (a runaway loop would otherwise hammer Snapchat for them).
-    const perMin = Number(this.env.RL_MCP_PER_MIN) > 0 ? Number(this.env.RL_MCP_PER_MIN) : 120;
+    const perMin = Number(this.env.RL_MCP_PER_MIN) > 0 ? Number(this.env.RL_MCP_PER_MIN) : this.env.PAID_PLAN === "1" ? 300 : 120;
     const gate = check(this.hits, perMin, 60_000);
     if (!gate.allowed) return new Response(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32029, message: `Too many requests. Wait ${gate.retryAfter} seconds and try again.` } }), { status: 429, headers: { "Content-Type": "application/json", "Retry-After": String(gate.retryAfter) } });
     useAppDomain(await this.cardDomain());
@@ -163,6 +166,7 @@ export class UserSession extends DurableObject {
     registerTools(server, client, {
       SNAP_TOOLSETS: "core",
       SNAP_COMPACT: "1",
+      SNAP_REQUEST_BUDGET: String(Math.max(40, this.requestCap() - 40)),
       SNAP_LOG_FILE: `${this.userId}/changes.jsonl`,
       SNAP_AD_ACCOUNT_ID: this.setting("account") ?? "",
       SNAP_ACCOUNT_CURRENCY: this.setting("currency") ?? "",

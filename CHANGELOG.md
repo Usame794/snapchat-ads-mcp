@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Hosted: one switch for the paid Cloudflare plan.** `PAID_PLAN = "1"` in `remote/wrangler.toml` (commented out until you subscribe) raises the per-call request cap from 40 to 900, a person to 300 calls a minute, the sign-in limits to 240 a minute and 60 registrations an hour, and lets `snap_delivery_check` read up to about 860 requests and 80 ad squads at once (`SNAP_REQUEST_BUDGET`).
 - **Fix: "profile id" no longer asked for.** New read tool `snap_list_profiles` lists the public profiles a login can use; creatives, story, collection and ad-code tools now pick the only public profile automatically (or say which ones exist) instead of asking for an id that people cannot find. Core set now 60 tools.
 - **Fix: preview card after a used approval.** When the chat already applied a change and the card's Apply is clicked (or clicked twice), the card now says "Already applied, nothing was repeated" instead of an error with an Apply button still showing.
 - **Lite tool set:** `SNAP_TOOLSETS=lite` gives 24 everyday tools with short descriptions, about 7,800 tokens instead of about 25,500 for the core set. `SNAP_COMPACT=1` shortens descriptions for any tool set; the hosted version uses it.
