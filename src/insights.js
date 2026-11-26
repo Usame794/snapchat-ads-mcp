@@ -2,6 +2,7 @@
 import { buildTargeting } from "./create.js";
 import { collectBreakdown } from "./report.js";
 import { shiftIso } from "./fatigue.js";
+import { currentZone, offsetAtMidnight } from "./zone.js";
 
 const round = (n, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
 
@@ -64,7 +65,7 @@ export function localClock(now, offset) {
     today: ymd,
     todayStart,
     tomorrowStart: shiftIso(todayStart, 86_400_000),
-    monthStart: `${ymd.slice(0, 8)}01T00:00:00${offset}`,
+    monthStart: `${ymd.slice(0, 8)}01T00:00:00${offsetAtMidnight(currentZone(), y, m, 1) ?? offset}`,
     daysInMonth,
     dayOfMonth,
     dayFraction,
@@ -84,7 +85,7 @@ export function judgePace({ dailyBudget, spentToday, dayFraction }) {
   return { pace: "ON_TRACK", note: "Spending in line with the time of day." };
 }
 
-export async function pacingReport(client, { adAccountId, offset = "+00:00", monthlyBudget, now = new Date() }) {
+export async function pacingReport(client, { adAccountId, offset = "+00:00", monthlyBudget, now = new Date(), showAll = false, maxRows = 20 }) {
   const clock = localClock(now, offset);
   const fields = "spend";
   const today = await collectBreakdown(client, `/adaccounts/${adAccountId}/stats`, { granularity: "TOTAL", breakdown: "adsquad", start_time: clock.todayStart, end_time: clock.tomorrowStart, fields, omit_empty: true }, "adsquad");
@@ -126,12 +127,19 @@ export async function pacingReport(client, { adAccountId, offset = "+00:00", mon
   }
   const counts = {};
   for (const s of squads) counts[s.pace] = (counts[s.pace] ?? 0) + 1;
+  // A long list of ad squads that are all fine is noise. By default only the ones that need a look are listed (problems first, at most
+  // maxRows); the rest are counted in by_pace. show_all gives every squad.
+  const ATTENTION = new Set(["BUDGET_NEARLY_USED", "AHEAD", "NOT_SPENDING", "BEHIND"]);
+  const needing = squads.filter((s) => ATTENTION.has(s.pace));
+  const shown = showAll
+    ? { squads }
+    : { squads_needing_attention: needing.slice(0, maxRows), ...(needing.length > maxRows ? { more_needing_attention: needing.length - maxRows } : {}), note: `${squads.length - needing.length} ad squad(s) are on track or too early to judge and are only counted in today.by_pace. Ask for show_all to list every squad.` };
   return {
     local_time: { date: clock.today, day_elapsed_pct: round(clock.dayFraction * 100, 1), utc_offset: offset },
     today: { spend_so_far: round(Object.values(spendToday).reduce((a, b) => a + b, 0)), active_daily_budgets_total: round(activeDaily), active_squads: squads.length, by_pace: counts },
     month: monthOut,
     ...(today.incomplete || month.incomplete ? { warning: "Snap returned more pages than were read; spend figures are a lower bound." } : {}),
-    squads,
+    ...shown,
     basis: "Spend as reported by Snap now; today's figure can lag by a few hours.",
   };
 }

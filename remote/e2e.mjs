@@ -119,6 +119,9 @@ try {
     const r = await (await rpc(a.token, "tools/call", { name, arguments: name === "snap_find" ? { query: "camp" } : {} })).json();
     check(`${name} does not crash inside the Worker`, !/Cannot read propert|is not a function|\(reading '|TypeError|ReferenceError|\bundefined\b/.test(text(r)) && (r.result || r.error), text(r).slice(0, 300));
   }
+  await (await rpc(a.token, "tools/call", { name: "snap_connect", arguments: { profile_id: "prof123" } })).json();
+  const again = await (await rpc(a.token, "tools/call", { name: "snap_connect", arguments: {} })).json();
+  check("a chosen public profile is remembered for the next request", /"default_profile":\s*"prof123"/.test(text(again)), text(again).slice(0, 300));
   const write = await (await rpc(a.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ TEST", objective: "TRAFFIC" } })).json();
   check("a write is not allowed without the changes box", /read-only|cannot be applied/i.test(text(write)), text(write).slice(0, 300));
 

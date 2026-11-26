@@ -1,5 +1,6 @@
 // Account hygiene, all read-only: billing, unused media, audience health, the conversion funnel, and catalog feed status.
 // Nothing here changes the ad account.
+import { accountDetails } from "./details.js";
 import { localClock } from "./insights.js";
 import { accountTotals } from "./report.js";
 import { shiftIso } from "./fatigue.js";
@@ -38,6 +39,30 @@ export function judgeFunding(source, { activeDailyBudgets = 0, now = Date.now() 
   return f;
 }
 
+// Invoices that are past their due date and not yet collected. Snapchat's field names differ between accounts, so each value is read from
+// the few names it is known to go by; an invoice whose status or due date cannot be read is not judged.
+const PAID = new Set(["COLLECTED", "PAID", "VOID", "VOIDED", "CANCELLED", "CANCELED", "WRITTEN_OFF", "CREDITED", "REFUNDED"]);
+const first = (row, keys) => keys.map((k) => row?.[k]).find((v) => v !== undefined && v !== null && v !== "");
+export function judgeInvoices(rows, now = Date.now()) {
+  const unpaid = [];
+  const findings = [];
+  for (const r of rows ?? []) {
+    const status = String(first(r, ["status", "invoice_status", "payment_status"]) ?? "").toUpperCase();
+    if (!status || PAID.has(status)) continue;
+    const dueRaw = first(r, ["due_date", "payment_due_date", "due_at", "due", "due_time"]);
+    const due = dueRaw ? Date.parse(String(dueRaw)) : NaN;
+    const amount = Number(first(r, ["total", "total_amount", "amount_due", "amount", "balance"]));
+    const row = { number: first(r, ["invoice_number", "number", "id"]) ?? null, status, due: Number.isNaN(due) ? null : new Date(due).toISOString().slice(0, 10), amount: Number.isFinite(amount) ? amount : null, currency: first(r, ["currency"]) ?? null };
+    unpaid.push(row);
+    if (!Number.isNaN(due) && due < now) {
+      const days = Math.floor((now - due) / 86_400_000);
+      findings.push({ severity: "WARN", code: "INVOICE_OVERDUE", detail: `Invoice ${row.number ?? "(no number)"}${row.amount != null ? ` of ${row.amount}${row.currency ? ` ${row.currency}` : ""}` : ""} was due on ${row.due} (${days} day${days === 1 ? "" : "s"} ago) and is still ${status}. It may just be waiting for payment under your credit terms; check Ads Manager, Billing.` });
+    }
+  }
+  const total = unpaid.reduce((n, u) => n + (u.amount ?? 0), 0);
+  return { unpaid, findings, unpaid_total: Math.round(total * 100) / 100 };
+}
+
 export async function billingCheck(client, { adAccountId, now = Date.now() }) {
   const acct = (await client.request("GET", `/adaccounts/${adAccountId}`)).adaccounts?.[0]?.adaccount ?? {};
   const findings = [];
@@ -68,11 +93,24 @@ export async function billingCheck(client, { adAccountId, now = Date.now() }) {
   }));
   for (const r of rows) findings.push(...r.findings.map((x) => ({ ...x, funding_source: r.name ?? r.id })));
   if (!rows.length && !sourcesError) findings.push({ severity: "WARN", code: "NO_FUNDING_SOURCE_READ", detail: "No funding source was found for this ad account (or this login may not be allowed to see them)." });
+  // Invoices belong to the billing center, so they can cover other ad accounts too. Not being able to read them is not a problem here.
+  let invoices = null;
+  try {
+    const got = await accountDetails(client, { adAccountId, what: "invoices", limit: 100 });
+    if (got.items) {
+      const j = judgeInvoices(got.items, now);
+      findings.push(...j.findings);
+      invoices = { read: got.items.length, not_yet_collected: j.unpaid.length, not_yet_collected_total: j.unpaid_total, unpaid: j.unpaid.slice(0, 10), note: "Invoices belong to the billing center and can cover several ad accounts, not only this one." };
+    }
+  } catch {
+    invoices = null;
+  }
   const cap = acct.lifetime_spend_cap_micro ? acct.lifetime_spend_cap_micro / 1e6 : null;
   return {
     ad_account: { name: acct.name, status: acct.status, currency: acct.currency, billing_type: acct.billing_type, ...(cap ? { lifetime_spend_cap: cap } : {}) },
     active_daily_budgets_total: round(activeDailyBudgets),
     funding_sources: rows.map(({ findings: _f, ...r }) => r),
+    ...(invoices ? { invoices } : {}),
     findings,
     verdict: findings.some((x) => x.severity === "CRITICAL") ? "CRITICAL" : findings.some((x) => x.severity === "WARN") ? "ATTENTION" : "OK",
     ...(sourcesError ? { funding_sources_unavailable: sourcesError } : {}),

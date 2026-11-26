@@ -82,7 +82,10 @@ test("pacing report: today per active squad, month to date, projection and the m
   assert.equal(queries[0].start_time, "2026-11-11T00:00:00+03:00");
   assert.equal(queries[0].end_time, "2026-11-12T00:00:00+03:00");
   assert.equal(queries[1].start_time, "2026-11-01T00:00:00+03:00");
-  assert.deepEqual(r.squads.map((s) => [s.adsquad, s.pace]), [["Fast", "AHEAD"], ["Stuck", "NOT_SPENDING"]], "paused squads and campaigns are left out; problems first");
+  assert.deepEqual(r.squads_needing_attention.map((s) => [s.adsquad, s.pace]), [["Fast", "AHEAD"], ["Stuck", "NOT_SPENDING"]], "paused squads and campaigns are left out; problems first");
+  assert.equal(r.squads, undefined, "by default only the squads needing attention are listed");
+  const all = await pacingReport(client, { adAccountId: "acc1", offset: "+03:00", monthlyBudget: 9000, now: new Date("2026-11-11T09:00:00Z"), showAll: true });
+  assert.equal(all.squads.length, 2, "show_all lists every squad");
   assert.equal(r.today.spend_so_far, 80);
   assert.equal(r.today.active_daily_budgets_total, 300);
   assert.equal(r.month.month_to_date_spend, 3500);
