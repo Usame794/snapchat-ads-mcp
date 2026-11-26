@@ -1,31 +1,29 @@
 # Changelog
 
-## Unreleased
-- **Overdue invoice warning:** `snap_billing_check` now reads the invoices and warns about any that are past their due date and not collected, with the amount and how many days late. It says plainly that invoices belong to the billing center and can cover several ad accounts.
-- **Daylight saving:** daily reports, the dashboard, pacing, anomaly and budget checks now start every day at that day's own local midnight, so a window that crosses a clock change (a US account in early November, a European one in late October) no longer gets rejected by Snapchat. Accounts without clock changes are unaffected.
-- **Remember the public profile** on the hosted version: `snap_connect` takes `profile_id` and keeps it, so new creatives stop asking for it. `snap_list_profiles` says how.
-- **Shorter spend-pacing answers:** `snap_spend_pacing` lists only the ad squads that need attention (at most 20) and counts the rest; `show_all` lists everything.
-- **Fix: public profiles on accounts where Snapchat offers no profile list.** `snap_list_profiles` now also tries the `public_profiles` paths, and if none answers it reads the profile ids already used by the ad account's own creatives, so creating a creative or ad no longer needs an id typed in by hand.
-- **More read-only lists in one tool, `snap_account_details`** (core set): invoices, transactions, lead forms, a lead count (no lead details), mobile apps, event details, interaction zones, offer disclaimers, phone numbers (masked), sponsored content, organizations, organization pixels, media stats and catalog products. Contact details are masked; if Snapchat does not answer on any of the likely paths the answer lists them instead of failing.
-- **More targeting lookups** in `snap_targeting_options`: genders, advanced demographics, carriers, connection types, iOS and Android versions, device models and postal codes.
-- **Upload from a link, `snap_upload_media_from_url`** (core set, write): for the hosted version, which cannot read files from your computer. https only, public domain names only (no IP addresses, no internal names, redirects checked one by one), JPEG, PNG, MP4 or MOV, at most 32 MB, and the bytes must match the type. It previews first like every write. Core set is now 62 tools, 87 in all.
-- **Tests:** a sweep now runs every tool through the real client on empty and filled lists and fails on any crash inside our own code; a second check makes sure every list type the code asks for is registered. The hosted end-to-end check runs the recently added read tools in the real Worker runtime. Both fail on the bug fixed above.
-- **Fix:** `snap_account_admin` and `snap_list_profiles` crashed inside the client ("reading plural") because their list types were not registered. Found by running them on a real account; a test now runs them through the real pager.
-- **Hosted: one switch for the paid Cloudflare plan.** `PAID_PLAN = "1"` in `remote/wrangler.toml` (commented out until you subscribe) raises the per-call request cap from 40 to 900, a person to 300 calls a minute, the sign-in limits to 240 a minute and 60 registrations an hour, and lets `snap_delivery_check` read up to about 860 requests and 80 ad squads at once (`SNAP_REQUEST_BUDGET`).
-- **Fix: "profile id" no longer asked for.** New read tool `snap_list_profiles` lists the public profiles a login can use; creatives, story, collection and ad-code tools now pick the only public profile automatically (or say which ones exist) instead of asking for an id that people cannot find. Core set now 60 tools.
-- **Fix: preview card after a used approval.** When the chat already applied a change and the card's Apply is clicked (or clicked twice), the card now says "Already applied, nothing was repeated" instead of an error with an Apply button still showing.
-- **Lite tool set:** `SNAP_TOOLSETS=lite` gives 24 everyday tools with short descriptions, about 7,800 tokens instead of about 25,500 for the core set. `SNAP_COMPACT=1` shortens descriptions for any tool set; the hosted version uses it.
-- **New tool `snap_account_admin`** (read-only, core set, now 59 tools): the ad account's settings, the organization's billing centers and who has access with which role. Emails are masked and addresses left out; a part the login may not read says why. `snap_billing_check` joined the core set too.
-- **Fix: spend pacing on huge accounts** reads campaigns 1000 at a time, so it fits the hosted plan's request limit.
-- **Fix: dashboard and reports on the hosted version.** Daily reports must start at midnight in the ad account's own time zone (Snapchat refuses anything else with a 400). When `SNAP_REPORT_UTC_OFFSET` is not set, the offset is now taken from the ad account's time zone automatically, so `snap_dashboard`, the board, pacing, anomaly, hourly and funnel reports work for accounts outside UTC.
-- **Hosted:** a tool that would go over Cloudflare's 50-requests-per-call limit now stops at 40 with a plain message (ask about one campaign or ad squad) instead of a cryptic error.
-- **Fix: delivery check on big accounts.** `snap_delivery_check` made too many requests for one call (Cloudflare allows 50 on the free plan) and failed on accounts with thousands of campaigns. It now reads only what it needs (one ad squad, one campaign, or a sample of active ad squads under active campaigns), counts its own requests and stays under 45.
-- **Start card:** `snap_start_here` now shows a card in apps that draw cards: connection and ad account, a progress bar, and one-tap "first win" tiles (performance, why it is not delivering, find by name, tracking check, budget advice). Everything else still works as text.
-- **Short answers:** the server now sends the AI short answer-style instructions when it connects (finding first, a few bullets, one next step).
-- **Sign-in page** explains what to do when the page expired or cookies are missing.
-- **New tool `snap_start_here`** (read-only, core set, now 57 tools): a first-run guide for someone who just connected. Who is connected (masked), whether changes are allowed, the limits, the active ad account or the list to choose from, a snapshot of campaigns and ad squads, a warning about active ad squads under paused campaigns, and a short list of things to say next.
-- **New tool `snap_find`** (read-only, core set, now 56 tools): find campaigns, ad squads or ads by name and get their ids, with the parent campaign and ad squad budgets. Every word must match, in any order; accents and Arabic letter variants (أ/ا, ة/ه, ى/ي) are ignored.
-- **Choose an ad account by name:** `snap_connect` (local and hosted) accepts `ad_account_name` as well as the id. One match is chosen, several are listed for you to pick.
+## 0.11.0 (2026-11-26)
+The hosted version grew up and the local one gets everything it learned: shorter answers, a first-run guide, more tools, and fixes found by real accounts.
+
+**New**
+- **`snap_start_here`**: a first-run guide (who is connected, read-only or not, limits, ad account or a list to pick from, a snapshot, warnings, eight things to say next). In apps that draw cards it shows a start card with a progress bar and one-tap first wins.
+- **`snap_find`**: find campaigns, ad squads or ads by name (Arabic spellings are treated alike). `snap_connect` takes an ad account name as well as an id.
+- **`snap_account_details`**: one tool for many read-only lists: invoices, transactions, lead forms, a lead count (no lead details), mobile apps, event details, interaction zones, offer disclaimers, phone numbers (masked), sponsored content, organizations, organization pixels, media stats, catalog products.
+- **`snap_account_admin`** (settings, billing centers, who has access with which role, emails masked) and **`snap_list_profiles`** (public profiles; if Snapchat offers no list, read from the account's own creatives). Creatives now pick the only public profile automatically.
+- **`snap_upload_media_from_url`**: upload a JPEG, PNG, MP4 or MOV (up to 32 MB) from a public https link, for the hosted version. https only, public domain names, redirects checked.
+- **More targeting lookups**: genders, advanced demographics, carriers, connection types, iOS and Android versions, device models, postal codes.
+- **Lite tool set** (`SNAP_TOOLSETS=lite`: 24 tools, about 7,800 tokens instead of about 25,500) and `SNAP_COMPACT=1` for short descriptions in any set.
+- **Overdue invoice warning** in `snap_billing_check`.
+- **Short answers**: the server tells the AI to answer with the finding first, a few bullets and one next step. `snap_spend_pacing` lists only the ad squads that need attention (`show_all` for everything).
+- **Cards**: a start card; the preview card shows "Already applied" instead of an error plus Apply when an approval was already used.
+- **Hosted**: one switch (`PAID_PLAN = "1"`) raises the request and rate limits after subscribing to Cloudflare's paid plan; sign-in errors explain what to do.
+
+**Fixed**
+- Daily reports start at midnight in the ad account's own time zone, including across clock changes (daylight saving). Without this the hosted dashboard failed for any account outside UTC.
+- `snap_delivery_check`, `snap_spend_pacing` and the dashboard no longer fail on accounts with thousands of campaigns (fewer requests per call, scoped reads).
+- `snap_account_admin` and `snap_list_profiles` crashed on unregistered list types; found on a real account and now guarded by tests.
+
+**Tests**: a sweep runs every tool through the real client on empty and filled lists and fails on any crash inside our own code; another check makes sure every list type the code asks for is registered; the hosted end-to-end check runs the recent read tools in the real Worker runtime.
+
+**Counts**: 87 tools in all, 62 in the default core set.
 
 ## 0.10.0 (2026-11-25)
 The biggest release so far. It also contains 0.9.10, which was never published on its own.
