@@ -39,5 +39,5 @@ export async function budgetWarning(client, adAccountId, { added, policy }) {
   } catch {
     squadBudgets = [];
   }
-  return judgeBudget({ added, squadBudgets, maxDailyBudget: policy.maxDailyBudget, warnAbove: policy.warnDailyBudget, currency: policy.currency ?? "" });
+  return judgeBudget({ added, squadBudgets, maxDailyBudget: policy.limitsOff ? null : policy.maxDailyBudget, warnAbove: policy.warnDailyBudget, currency: policy.currency ?? "" });
 }

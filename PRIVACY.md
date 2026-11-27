@@ -34,7 +34,7 @@ This is separate from the local tool. It runs on the maintainer's Cloudflare acc
 - Your Snapchat **refresh token, encrypted**, so the service can act on your ad account for you.
 - A one-way code made from your Snapchat member id (your member id itself is not stored with your data), the names and ids of the ad accounts you can reach (to offer the choice), your chosen ad account and its currency, and your settings.
 - Separately, the operator may keep a **list of approved or blocked Snapchat member ids** as a service setting, to decide who may sign in.
-- A **change log**: what was changed through the service and when, with before and after values and item names and ids, plus short-lived approval codes. It is used for spending limits and undo.
+- A **change log**: what was changed through the service and when, with before and after values and item names and ids, plus short-lived approval codes. It is used for undo.
 
 **Customer lists:** if you upload a customer list through the chat (hosted version), the emails or phone numbers you give pass through the service's memory for that moment so they can be hashed. They are not stored or logged; only SHA-256 hashes are sent to Snapchat. Your AI app sees them as part of your conversation, under its own terms.
 

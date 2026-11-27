@@ -103,6 +103,7 @@ export async function setupCheck(client, { cfg, policy, logFile }) {
     checks,
     limits: {
       currency: cur || null,
+      no_caps: policy.limitsOff === true,
       max_daily_budget: policy.maxDailyBudget,
       max_added_per_24h: policy.maxAddedDailyBudget24h,
       max_started_per_call: policy.maxActivationDailyBudget,
