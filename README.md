@@ -46,7 +46,9 @@ Choose **1. Shared login**, log in with Snapchat, pick the ad account, and press
 | Where your login token lives | encrypted on the maintainer's Cloudflare account | only on your computer |
 | Interactive cards in Claude | yes | not in the Claude Desktop extension |
 | Works with ChatGPT and other remote-only apps | designed for it, [setup steps](#using-the-hosted-connector-in-chatgpt-not-tested-yet), not tested yet | no |
-| Folder uploads and customer-list files | no | yes |
+| All tools (87), every audience type | yes (compact descriptions, about 28,000 tokens of tool list) | yes |
+| Pictures, videos and customer lists | from a public link, or (customer lists) pasted values; hashed in memory, never stored | from files in `~/SnapAds` |
+| Large report downloads | rows come back in the answer, cut to a size limit | saved as a CSV file in `exports/` |
 
 ## How this relates to Snap's own Ads MCP server
 Snap runs its own hosted **Ads MCP server** (see Snap's developer documentation). According to Snap's documentation it is **read-only**: an agent can read Snapchat Ads data but cannot create, update or delete anything, and it works with several AI apps without installing anything.
@@ -122,6 +124,7 @@ What it does:
 - You add the connector, sign in with Snapchat, and choose which ad account to use (`snap_connect`).
 - **Read-only unless you tick "allow changes" on the consent page.** With changes allowed you get the same safety rules as the local version: everything created is paused, every change is previewed first with an approval code that works once for exactly that request, spending limits apply, and the change log lives in your own private database.
 - **Who approves a change:** every change waits for **you to press Approve on a page of this service**. When your AI asks to apply a preview, it gets a link instead; you open it in the browser you signed in with, read the change and press Approve (or Reject). The AI cannot do this for you: the page needs a cookie that only your browser has, and the AI never receives it. The approval code alone proves only that the change was previewed. If you signed in before this was added, remove the connector and add it again once. The operator can switch the page off with `HOSTED_INCHAT_APPROVAL=1` (not safer).
+- **Everything the local version does, with the file-based tools swapped for hosted ones:** all 87 tools, including pixel audiences, lookalikes and customer lists. `snap_upload_media` (a file on your computer) is replaced by `snap_upload_media_from_url`; `snap_upload_customer_list` takes pasted `values` or a public `csv_url` and hashes them in memory (the service sees the raw emails or phone numbers for that moment, never stores or logs them, and sends only SHA-256 hashes to Snapchat); `snap_report_async_download` returns the rows instead of saving a file.
 - Each person gets a separate private database. `snap_disconnect` deletes everything stored about you; also revoke the app in Snapchat Business Manager.
 - Interactive cards (below) are shown in Claude with this version.
 - **Works with apps that support remote MCP servers with sign-in** (OAuth with dynamic registration, which is what this server offers). It has been **tested with Claude only**. ChatGPT's custom connectors use the same standard, but it has **not been tested there**, and what ChatGPT allows depends on your plan.

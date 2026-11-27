@@ -34,6 +34,7 @@ const SUPPORT = `<h1>Support</h1>
 const PRIVACY = `<h1>What is stored</h1><ul>
 <li>Your Snapchat sign-in token (a refresh token), <strong>encrypted</strong>, so the app can reach your ad account for you. <strong>The operator of this service holds the keys and could decrypt it.</strong> Only sign in if you trust the operator.</li>
 <li>A log of changes made through this service (what changed, when), used for spending limits and undo, and the changes waiting for your approval (deleted after an hour).</li>
+<li>If you upload a customer list through the chat, the emails or phone numbers pass through this service's memory for that moment so they can be hashed. They are <strong>not stored or logged</strong>; only the SHA-256 hashes go to Snapchat.</li>
 <li>A cookie in your browser that says who signed in, used only by the approval page. It is signed, holds no Snapchat token, and expires after 30 days.</li>
 <li>Your Snapchat member id is not stored; a one-way code made from it is, so your data stays yours.</li>
 </ul><p>You can disconnect at any time with the <code>snap_disconnect</code> tool, which deletes all of this. Also revoke the app in Snapchat Business Manager.</p>`;

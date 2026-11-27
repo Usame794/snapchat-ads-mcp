@@ -69,7 +69,7 @@ async function readLimited(res, max) {
   return text + decoder.decode();
 }
 
-export async function downloadAsyncReport(client, { entity, id, report_run_id, fileName, fetchImpl = fetch, dir = join(DATA_DIR, "exports"), maxBytes = MAX_DOWNLOAD_BYTES }) {
+export async function downloadAsyncReport(client, { entity, id, report_run_id, fileName, fetchImpl = fetch, dir = join(DATA_DIR, "exports"), maxBytes = MAX_DOWNLOAD_BYTES, inline = false, inlineMaxChars = 30_000 }) {
   const st = await asyncReportStatus(client, { entity, id, report_run_id });
   if (st.status !== "COMPLETED" || !st.download_url) return { downloaded: false, status: st.status, note: "Not ready yet. Check again in a minute." };
   checkDownloadUrl(st.download_url);
@@ -78,6 +78,20 @@ export async function downloadAsyncReport(client, { entity, id, report_run_id, f
   if (res.status >= 300 && res.status < 400) throw new Error(`The download address redirected (${res.status}); redirects are not followed.`);
   if (!res.ok) throw new Error(`Download failed (${res.status})`);
   const text = await readLimited(res, maxBytes);
+  // The hosted version has no folder to write to: the rows come back in the answer, as many as fit, and the count says how many exist.
+  if (inline) {
+    const all = text.split(/\r?\n/).filter(Boolean);
+    const header = all[0] ?? "";
+    const kept = [];
+    let used = header.length;
+    for (const line of all.slice(1)) {
+      if (used + line.length + 1 > inlineMaxChars) break;
+      kept.push(line);
+      used += line.length + 1;
+    }
+    const total = Math.max(all.length - 1, 0);
+    return { downloaded: true, rows: total, header, csv_rows: kept, shown: kept.length, ...(kept.length < total ? { note: `Showing the first ${kept.length} of ${total} rows (the answer has a size limit). Ask for a shorter period or fewer breakdowns to see the rest.` } : {}) };
+  }
   mkdirSync(dir, { recursive: true });
   const safe = String(fileName ?? `report-${Date.now()}.csv`).replace(/[^A-Za-z0-9._-]/g, "_");
   const path = join(dir, safe.endsWith(".csv") ? safe : safe + ".csv");

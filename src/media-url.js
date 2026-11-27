@@ -127,3 +127,45 @@ export async function uploadMediaFromUrl({ client, adAccountId, url, name, logFi
   logChange({ entity: "media_upload", id: media.id, change: `uploaded ${fileName} (${got.spec.kind}, ${got.size} bytes) from ${got.finalHost}` }, logFile);
   return { media_id: media.id, type: got.spec.kind, bytes: got.size, from: got.finalHost };
 }
+
+// A customer list from a public link, for the hosted version. Same address rules as pictures and videos (https, public names only,
+// redirects checked one by one, a size limit), text only. The text is read into memory, hashed by the caller and never stored.
+export const CSV_MAX_BYTES = 20 * 1024 * 1024;
+const CSV_TYPES = new Set(["text/csv", "text/plain", "application/csv", "application/vnd.ms-excel", "application/octet-stream", "text/tab-separated-values"]);
+export async function downloadCsvText(url, { fetchImpl = fetch, lookup = defaultLookup } = {}) {
+  let current = checkMediaUrl(url);
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    await assertPublicHost(current.hostname, lookup);
+    const res = await fetchImpl(current.href, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { Accept: "text/csv,text/plain" } });
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      const next = res.headers.get("location");
+      if (!next) throw new Error("The link redirects but does not say where.");
+      current = checkMediaUrl(new URL(next, current).href);
+      continue;
+    }
+    if (!res.ok) throw new Error(`The link answered ${res.status}. Check that it is public and still exists.`);
+    const type = String(res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    if (type && !CSV_TYPES.has(type)) throw new Error(`The link is "${type}", not a CSV file.`);
+    const declared = Number(res.headers.get("content-length"));
+    if (declared > CSV_MAX_BYTES) throw new Error("The file is over 20 MB. Split the list into several files.");
+    const reader = res.body.getReader();
+    const chunks = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > CSV_MAX_BYTES) {
+        await reader.cancel();
+        throw new Error("The file is over 20 MB. Split the list into several files.");
+      }
+      chunks.push(value);
+    }
+    if (!size) throw new Error("The link returned an empty file.");
+    const bytes = new Uint8Array(size);
+    let at = 0;
+    for (const c of chunks) { bytes.set(c, at); at += c.length; }
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+  throw new Error(`The link redirects more than ${MAX_REDIRECTS} times.`);
+}

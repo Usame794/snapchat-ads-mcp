@@ -83,10 +83,10 @@ const dummy = (schema = {}, key = "") => {
 };
 const BAD = /Cannot read propert|is not a function|is not iterable|is not defined|\(reading '|TypeError|ReferenceError|Cannot destructure|\[object Object\]|\bNaN\b|\bundefined\b/;
 
-async function sweep(withRows) {
+async function sweep(withRows, hosted = false) {
   const env = { SNAP_CLIENT_ID: "x", SNAP_CLIENT_SECRET: "y", SNAP_REFRESH_TOKEN: "z", SNAP_AD_ACCOUNT_ID: "acc1", SNAP_MEDIA_DIR: "", SNAP_LOG_FILE: `/tmp/no-crash-sweep-${process.pid}.jsonl`, SNAP_BRAND_PROFILE_ID: "" };
   const server = new McpServer({ name: "t", version: "1" });
-  registerTools(server, new SnapClient({ env, fetchImpl: fakeFetch(withRows) }), env);
+  registerTools(server, new SnapClient({ env, fetchImpl: fakeFetch(withRows) }), hosted ? { ...env, SNAP_TOOLSETS: "all", SNAP_COMPACT: "1" } : env, { hosted });
   const client = new Client({ name: "c", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
@@ -95,7 +95,7 @@ async function sweep(withRows) {
   let normal = 0;
   for (const t of tools) {
     const props = t.inputSchema.properties ?? {};
-    const args = ARGS[t.name] ?? Object.fromEntries((t.inputSchema.required ?? []).map((k) => [k, dummy(props[k], k)]));
+    const args = (hosted && t.name === "snap_upload_customer_list" ? { values: ["a@b.com", "c@d.com"], kind: "email", name: "Customer list test" } : null) ?? ARGS[t.name] ?? Object.fromEntries((t.inputSchema.required ?? []).map((k) => [k, dummy(props[k], k)]));
     let text;
     let isError = false;
     try {
@@ -112,9 +112,9 @@ async function sweep(withRows) {
   return { count: tools.length, normal, bad };
 }
 
-for (const [label, rows] of [["empty lists", false], ["lists with rows", true]]) {
+for (const [label, rows, hosted] of [["empty lists", false, false], ["lists with rows", true, false], ["hosted, empty lists", false, true], ["hosted, lists with rows", true, true]]) {
   test(`no tool crashes inside our own code (${label})`, async () => {
-    const r = await sweep(rows);
+    const r = await sweep(rows, hosted);
     assert.deepEqual(r.bad, [], `${r.bad.length} tool(s) crashed:\n${r.bad.join("\n")}`);
     assert.ok(r.normal >= (rows ? 60 : 40), `only ${r.normal} of ${r.count} tools gave a normal answer, so the sweep is not looking at enough`);
   });
