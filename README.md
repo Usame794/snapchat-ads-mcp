@@ -46,7 +46,7 @@ Choose **1. Shared login**, log in with Snapchat, pick the ad account, and press
 | Where your login token lives | encrypted on the maintainer's Cloudflare account | only on your computer |
 | Interactive cards in Claude | yes | not in the Claude Desktop extension |
 | Works with ChatGPT and other remote-only apps | designed for it, [setup steps](#using-the-hosted-connector-in-chatgpt-not-tested-yet), not tested yet | no |
-| All tools (90), every audience type | yes (compact descriptions, about 28,000 tokens of tool list) | yes |
+| All tools (90), every audience type | yes (compact descriptions, about 29,000 tokens of tool list) | yes |
 | Pictures, videos and customer lists | from a public link, or (customer lists) pasted values; hashed in memory, never stored | from files in `~/SnapAds` |
 | Large report downloads | rows come back in the answer, cut to a size limit | saved as a CSV file in `exports/` |
 
