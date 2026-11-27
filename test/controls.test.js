@@ -52,7 +52,7 @@ test("ad squad goals: pixel goals need a pixel; traffic, awareness and video goa
   assert.throws(() => buildAdSquad({ ...base, optimizationGoal: "PIXEL_ADD_TO_CART" }), /pixel_id is required for the goal PIXEL_ADD_TO_CART/);
   const sales = buildAdSquad({ ...base, pixelId: "px" });
   assert.deepEqual([sales.optimization_goal, sales.conversion_window], ["PIXEL_PURCHASE", "SWIPE_7DAY"], "the default is unchanged");
-  assert.throws(() => buildAdSquad({ ...base, optimizationGoal: "APP_INSTALLS" }), /goal must be one of/);
+  assert.throws(() => buildAdSquad({ ...base, optimizationGoal: "NOT_A_GOAL" }), /goal must be one of/);
   assert.throws(() => buildAdSquad({ ...base, optimizationGoal: "SWIPES", productSetId: "ps", dpaMode: "prospecting" }), /pixel goal/);
   assert.throws(() => buildAdSquad({ ...base, optimizationGoal: "SWIPES", dailyBudget: 500 }), /absolute limit/, "money limits apply to every goal");
 });

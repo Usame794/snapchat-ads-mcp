@@ -79,6 +79,7 @@ export const ENTITIES = {
   member: { plural: "members", singular: "member", getPath: (id) => `/members/${id}` },
   role: { plural: "roles", singular: "role", getPath: (id) => `/roles/${id}` },
   profile: { plural: "profiles", singular: "profile", getPath: (id) => `/profiles/${id}` },
+  lead_generation_form: { plural: "lead_generation_forms", singular: "lead_generation_form", getPath: (id) => `/lead_generation_forms/${id}`, createPath: (obj) => `/adaccounts/${obj.ad_account_id}/lead_generation_forms`, updatePath: (obj) => `/adaccounts/${obj.ad_account_id}/lead_generation_forms` },
   public_profile: { plural: "public_profiles", singular: "public_profile", getPath: (id) => `/public_profiles/${id}` },
   catalog: {
     plural: "catalogs",
