@@ -8,7 +8,7 @@ import { executeChange, LOG_FILE, BID_STRATEGIES, planBid, planBidStrategy, plan
 import { executeBulkEdit, plans, prepareBulkEdit } from "./bulk-edit.js";
 import { runBatch, checkBatch } from "./influencer-batch.js";
 import { createWithAutoStrip, planCloneCreative } from "./creative-tools.js";
-import { buildCustomerSegment, readIdentifiers, uploadCustomerList } from "./customer-list.js";
+import { buildCustomerSegment, identifiersFromCsvText, identifiersFromValues, readIdentifiers, uploadCustomerList } from "./customer-list.js";
 import { asyncReportStatus, downloadAsyncReport, startAsyncReport } from "./async-report.js";
 import { executeDelete, planDelete } from "./delete.js";
 import { breakdownReport, dailyReport, dimensionReport, DIMENSIONS, SWIPE_WINDOWS, VIEW_WINDOWS } from "./report.js";
@@ -45,7 +45,7 @@ import { publicMe } from "./identity.js";
 import { accountAdmin } from "./admin.js";
 import { listProfiles, resolveProfile } from "./profiles.js";
 import { accountDetails, WHAT } from "./details.js";
-import { describeMediaUrl, uploadMediaFromUrl } from "./media-url.js";
+import { describeMediaUrl, downloadCsvText, uploadMediaFromUrl } from "./media-url.js";
 import { offsetFor } from "./tz.js";
 import { runWithZone, useZone, currentZone, offsetAtMidnight } from "./zone.js";
 import { ApprovalStore, digest, fingerprintOf, stabilizeState } from "./approval.js";
@@ -114,7 +114,7 @@ const brief = (o) => ({
 const id = () => z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "must be an id (letters, digits, '-' or '_')");
 const TWO_STEP = " Two steps: confirm=false returns a preview and an approval_token; to apply, repeat the same arguments with confirm=true and that approval_token.";
 
-export function registerTools(server, client, env = process.env, { approvals: injectedApprovals, externalApproval = null } = {}) {
+export function registerTools(server, client, env = process.env, { approvals: injectedApprovals, externalApproval = null, hosted = false } = {}) {
   // Safety settings are parsed once, here. Invalid settings throw, so the server does not start with a limit switched off.
   const policy = loadPolicy(env);
   // SNAP_TOOLSETS hides whole groups of tools (see toolsets.js). Prompts and settings are not affected.
@@ -1241,11 +1241,11 @@ export function registerTools(server, client, env = process.env, { approvals: in
   read(
     "snap_report_async_download",
     {
-      description: "Download a COMPLETED async report as a CSV into this project's exports/ folder and return its path and row count. Reads from Snap only; writes one local file.",
+      description: hosted ? "Download a COMPLETED async report and return its rows in the answer (as many as fit, with the total count). Reads from Snap only." : "Download a COMPLETED async report as a CSV into this project's exports/ folder and return its path and row count. Reads from Snap only; writes one local file.",
       shape: { entity: asyncEntity, id: id(), report_run_id: z.string(), file_name: z.string().optional() },
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      annotations: { readOnlyHint: hosted, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     },
-    ({ entity, id: entityId, report_run_id, file_name }) => downloadAsyncReport(client, { entity, id: entityId, report_run_id, fileName: file_name }),
+    ({ entity, id: entityId, report_run_id, file_name }) => downloadAsyncReport(client, { entity, id: entityId, report_run_id, fileName: file_name, inline: hosted, maxBytes: hosted ? 20 * 1024 * 1024 : undefined }),
   );
 
   read(
@@ -2023,31 +2023,57 @@ export function registerTools(server, client, env = process.env, { approvals: in
     },
   );
 
+  const COUNTRY_CODE = z.string().regex(/^[1-9]\d{0,3}$/, "digits only, e.g. 1, 44 or 966").optional().describe("Country code (digits, no +) for local numbers; defaults to SNAP_DEFAULT_PHONE_CODE. Without one, local numbers are counted as invalid.");
   write(
     "snap_upload_customer_list",
-    {
-      description:
-        "Create a customer-list audience from a local CSV of emails or phone numbers. Values are normalised and SHA-256 hashed on this machine; only hashes are uploaded and no raw value is ever shown or logged. Previews (counts only) unless confirm=true. Local phone numbers get default_country_code (or SNAP_DEFAULT_PHONE_CODE); without either they are counted as invalid.",
-      shape: {
-        file_path: z.string().describe("Absolute path to a .csv with a header row"),
-        kind: z.enum(["email", "phone"]),
-        name: z.string().min(3).describe("Audience name"),
-        column: z.string().optional().describe("Header of the column to use; found automatically when omitted"),
-        default_country_code: z.string().regex(/^[1-9]\d{0,3}$/, "digits only, e.g. 1, 44 or 966").optional().describe("Country code (digits, no +) for local numbers; defaults to SNAP_DEFAULT_PHONE_CODE. Without one, local numbers are counted as invalid."),
-      },
-      repeatGuard: true,
-    },
-    async ({ file_path, kind, name, column, default_country_code }) => {
-      assertFileAllowed(file_path, policy.mediaDir);
-      const data = readIdentifiers(file_path, { kind, column, defaultCountryCode: default_country_code ?? policy.defaultPhoneCode ?? undefined });
+    hosted
+      ? {
+          description:
+            "Create a customer-list audience from emails or phone numbers. Give them as `values` (a list; up to 5000) or as `csv_url` (a public https link to a CSV with a header row, up to 20 MB). They are normalised and SHA-256 hashed in memory; only hashes go to Snapchat, and the raw values are never stored, logged or shown. Previews (counts only) unless confirm=true. Local phone numbers need default_country_code, otherwise they are counted as invalid.",
+          shape: {
+            values: z.array(z.string().max(200)).max(5000).optional().describe("Emails or phone numbers, one per item (up to 5000). For more, use csv_url."),
+            csv_url: z.string().max(2000).optional().describe("Public https link to a .csv with a header row"),
+            kind: z.enum(["email", "phone"]),
+            name: z.string().min(3).describe("Audience name"),
+            column: z.string().optional().describe("With csv_url: header of the column to use; found automatically when omitted"),
+            default_country_code: COUNTRY_CODE,
+          },
+          repeatGuard: true,
+        }
+      : {
+          description:
+            "Create a customer-list audience from a local CSV of emails or phone numbers. Values are normalised and SHA-256 hashed on this machine; only hashes are uploaded and no raw value is ever shown or logged. Previews (counts only) unless confirm=true. Local phone numbers get default_country_code (or SNAP_DEFAULT_PHONE_CODE); without either they are counted as invalid.",
+          shape: {
+            file_path: z.string().describe("Absolute path to a .csv with a header row"),
+            kind: z.enum(["email", "phone"]),
+            name: z.string().min(3).describe("Audience name"),
+            column: z.string().optional().describe("Header of the column to use; found automatically when omitted"),
+            default_country_code: COUNTRY_CODE,
+          },
+          repeatGuard: true,
+        },
+    async ({ file_path, values, csv_url, kind, name, column, default_country_code }) => {
+      const cc = default_country_code ?? policy.defaultPhoneCode ?? undefined;
+      let data;
+      let source;
+      if (hosted) {
+        if ((values?.length ? 1 : 0) + (csv_url ? 1 : 0) !== 1) throw new Error("Give either values (a list) or csv_url (a link to a CSV), not both and not neither.");
+        data = csv_url ? identifiersFromCsvText(await downloadCsvText(csv_url), { kind, column, defaultCountryCode: cc }) : identifiersFromValues(values, { kind, defaultCountryCode: cc });
+        // What the approval is bound to: the hashed content, so a list that changes between preview and confirm is refused.
+        source = { content: digest([...data.hashes].sort()) };
+      } else {
+        assertFileAllowed(file_path, policy.mediaDir);
+        data = readIdentifiers(file_path, { kind, column, defaultCountryCode: cc });
+        source = { file: fileState(file_path) };
+      }
       const summary = { column_used: data.column, rows: data.rows, valid_unique: data.valid, invalid_skipped: data.invalid, duplicates_removed: data.duplicates };
       if (!data.valid) throw new Error(`No valid ${kind} values found. ${JSON.stringify(summary)}`);
       const adAccountId = account();
       return {
-        state: { file: fileState(file_path), summary },
+        state: { ...source, summary },
         preview: { applied: false, dry_run: true, would_upload: summary, audience_name: name, note: "Only SHA-256 hashes would be sent. Nothing was created. Re-run with confirm=true." },
         execute: async () => {
-          const segment = await client.createEntity("segment", buildCustomerSegment({ adAccountId, name }));
+          const segment = await client.createEntity("segment", buildCustomerSegment({ adAccountId, name, description: hosted ? "Customer list uploaded through the hosted connector (hashed)" : undefined }));
           const sent = await uploadCustomerList({ client, segmentId: segment.id, hashes: data.hashes, kind, logFile });
           return { applied: true, segment_id: segment.id, uploaded: sent, ...summary, note: "Snap needs a while to match the list before it shows a size." };
         },

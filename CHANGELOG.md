@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **The hosted connector now does everything the local one does.** It serves all 87 tools (about 28,000 tokens of tool list instead of 20,000), including pixel audiences, lookalikes and customer lists. The three tools that need a file on a computer have hosted versions: `snap_upload_customer_list` takes pasted `values` (up to 5,000) or a public `csv_url` (up to 20 MB) and hashes them in memory (raw emails and phone numbers are never stored, logged or shown, and only hashes go to Snapchat); `snap_report_async_download` returns the rows (cut to a size limit) instead of saving a file; `snap_upload_media` is replaced by `snap_upload_media_from_url`. Every change still goes through the approval page.
+- The audit log never records the raw values of a customer-list upload.
+
 Last fixes from the release audit.
 
 - **Upload from a link (local version):** a public-looking name that points at a private address (for example one that resolves to `127.0.0.1` or a home-network address) is now refused, at every redirect.

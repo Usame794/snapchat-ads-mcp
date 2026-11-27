@@ -3,7 +3,8 @@
 import { storage } from "./storage.js";
 import { randomUUID } from "node:crypto";
 
-const SECRET_KEY = /secret|token|password|authorization|cookie|credential|e-?mail|phone/i;
+// "values" is the hosted customer-list upload: the raw emails or phone numbers a person gave. They are never written to the log.
+const SECRET_KEY = /secret|token|password|authorization|cookie|credential|e-?mail|phone|^values$/i;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 const AD_CODE = /adcode_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-([0-9a-f]{8})([0-9a-f]{4})/gi;
 const BEARER = /Bearer\s+[A-Za-z0-9._~+\/=-]{8,}/g;

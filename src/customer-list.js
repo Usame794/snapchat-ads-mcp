@@ -59,7 +59,13 @@ export function readIdentifiers(filePath, { kind, column, defaultCountryCode }) 
   let size;
   try { size = statSync(filePath).size; } catch { throw new Error(`File not found: ${filePath}`); }
   if (size > 100 * 1024 * 1024) throw new Error("File is over 100 MB");
-  const lines = readFileSync(filePath, "utf8").replace(/^﻿/, "").split(/\r?\n/).filter((l) => l.trim());
+  return identifiersFromCsvText(readFileSync(filePath, "utf8"), { kind, column, defaultCountryCode });
+}
+
+// A CSV that is already in memory (a file that was read, or one downloaded from a link): a header row, then one customer per row.
+export function identifiersFromCsvText(text, { kind, column, defaultCountryCode }) {
+  if (!SCHEMAS[kind]) throw new Error("kind must be email or phone");
+  const lines = String(text).replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
   if (lines.length < 2) throw new Error("The file needs a header row and at least one data row");
   const header = parseCsvLine(lines[0]).map((h) => h.trim().toLowerCase());
   let idx = column ? header.indexOf(String(column).trim().toLowerCase()) : header.findIndex((h) => (kind === "email" ? /e-?mail/.test(h) : /phone|mobile|mob|tel|cell|جوال|هاتف/.test(h)));
@@ -68,18 +74,29 @@ export function readIdentifiers(filePath, { kind, column, defaultCountryCode }) 
     throw new Error(`Could not find a ${kind} column among the file's ${header.length} columns. Pass \`column\` with the exact header name from your file (the first row).`);
   }
   if (lines.length - 1 > MAX_ROWS) throw new Error(`Too many rows (${lines.length - 1}, limit ${MAX_ROWS})`);
+  return hashValues(lines.slice(1).map((line) => parseCsvLine(line)[idx]), { kind, defaultCountryCode, column: header[idx] });
+}
+
+// A plain list of emails or phone numbers (no header), for the hosted version where there is no file on a computer to read.
+export function identifiersFromValues(values, { kind, defaultCountryCode }) {
+  if (!SCHEMAS[kind]) throw new Error("kind must be email or phone");
+  if (!Array.isArray(values) || !values.length) throw new Error("values must be a list with at least one email or phone number");
+  if (values.length > MAX_ROWS) throw new Error(`Too many values (${values.length}, limit ${MAX_ROWS})`);
+  return hashValues(values, { kind, defaultCountryCode, column: "values" });
+}
+
+function hashValues(values, { kind, defaultCountryCode, column }) {
   const seen = new Set();
   let invalid = 0;
   let duplicates = 0;
-  for (const line of lines.slice(1)) {
-    const raw = parseCsvLine(line)[idx];
+  for (const raw of values) {
     const norm = kind === "email" ? normalizeEmail(raw) : normalizePhone(raw, defaultCountryCode);
     if (!norm) { invalid++; continue; }
     const h = sha256(norm);
     if (seen.has(h)) duplicates++;
     else seen.add(h);
   }
-  return { column: header[idx], rows: lines.length - 1, valid: seen.size, invalid, duplicates, hashes: [...seen] };
+  return { column, rows: values.length, valid: seen.size, invalid, duplicates, hashes: [...seen] };
 }
 
 export function buildCustomerSegment({ adAccountId, name, description }) {

@@ -36,6 +36,8 @@ This is separate from the local tool. It runs on the maintainer's Cloudflare acc
 - Separately, the operator may keep a **list of approved or blocked Snapchat member ids** as a service setting, to decide who may sign in.
 - A **change log**: what was changed through the service and when, with before and after values and item names and ids, plus short-lived approval codes. It is used for spending limits and undo.
 
+**Customer lists:** if you upload a customer list through the chat (hosted version), the emails or phone numbers you give pass through the service's memory for that moment so they can be hashed. They are not stored or logged; only SHA-256 hashes are sent to Snapchat. Your AI app sees them as part of your conversation, under its own terms.
+
 **What is not stored:** your campaign data, reports and performance numbers are fetched from Snapchat when you ask and are not kept. The service writes no log of your requests; Cloudflare may keep standard request metadata under its own terms.
 
 **Who can read it:** the operator of the service holds the keys that protect the stored token and **could decrypt it**. Sign in only if you trust the operator. Your AI app sees what the tools return, under that app's own terms.

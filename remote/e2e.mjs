@@ -105,6 +105,10 @@ try {
   check("read-only unless the box was ticked", a.scope === "mcp:read", a.scope);
   const list = await (await rpc(a.token, "tools/list", {})).json();
   check("tools are served after sign-in", list.result?.tools?.length >= 40, JSON.stringify(list).slice(0, 200));
+  const names = (list.result?.tools ?? []).map((t) => t.name);
+  check("the hosted connector offers everything: all creation tools, and file-based tools replaced by hosted ones", names.length >= 85 && ["snap_create_pixel_audience", "snap_create_lookalike", "snap_upload_customer_list", "snap_upload_media_from_url"].every((n) => names.includes(n)) && !names.includes("snap_upload_media"), `${names.length} tools`);
+  const cl = (list.result?.tools ?? []).find((t) => t.name === "snap_upload_customer_list");
+  check("the hosted customer-list tool takes values or a link, not a file path", !!cl?.inputSchema?.properties?.values && !!cl?.inputSchema?.properties?.csv_url && !cl?.inputSchema?.properties?.file_path, JSON.stringify(Object.keys(cl?.inputSchema?.properties ?? {})));
   const dom = await rpc(a.token, "resources/read", { uri: APP_URIS.dashboard }, 7);
   const domBody = await dom.json();
   const expected = createHash("sha256").update(`${W}/mcp`).digest("hex").slice(0, 32) + ".claudemcpcontent.com";
@@ -170,6 +174,8 @@ try {
   const prev = await (await rpc(t3.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ APPLY", objective: "TRAFFIC" } })).json();
   const tok = /"approval_token":\s*"([^"]+)"/.exec(text(prev))?.[1];
   check("preview gives an approval code and sends nothing to Snapchat", !!tok && applied.length === 0, text(prev).slice(0, 300));
+  const clPrev = await (await rpc(t3.token, "tools/call", { name: "snap_upload_customer_list", arguments: { values: ["Ann@example.com", "bob@example.com", "bad"], kind: "email", name: "E2E customers" } })).json();
+  check("a customer list from pasted values previews with counts only, and sends nothing", /"valid_unique":\s*2/.test(text(clPrev)) && !/example\.com/.test(text(clPrev)) && applied.length === 0, text(clPrev).slice(0, 300));
   const callApply = () => rpc(t3.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ APPLY", objective: "TRAFFIC", confirm: true, approval_token: tok } }).then((r) => r.json());
   const waiting = await callApply();
   const link = /"approval_link":\s*"([^"]+)"/.exec(text(waiting))?.[1];

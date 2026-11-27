@@ -141,7 +141,8 @@ export class UserSession extends DurableObject {
     // The shared tools register their own snap_connect, which saves settings in files on a computer. Here there is no computer, so
     // that one is skipped (the filter is in place before registerTools binds the register function) and the hosted one below is used.
     const realRegister = server.registerTool.bind(server);
-    server.registerTool = (name, ...rest) => (name === "snap_connect" ? undefined : realRegister(name, ...rest));
+    // snap_upload_media reads a file from a computer; here pictures and videos come from a link (snap_upload_media_from_url).
+    server.registerTool = (name, ...rest) => (name === "snap_connect" || name === "snap_upload_media" ? undefined : realRegister(name, ...rest));
     const text = (obj, isError = false) => ({ content: [{ type: "text", text: typeof obj === "string" ? obj : JSON.stringify(obj, null, 2) }], ...(isError ? { isError: true } : {}) });
     realRegister("snap_connect", {
       description: "Choose which Snapchat ad account this connection uses. Call with no arguments to list the ad accounts you can reach and the one in use; then call again with ad_account_id to pick one. The choice is remembered. (Signing in is done when you add the connector.)",
@@ -183,7 +184,7 @@ export class UserSession extends DurableObject {
       return { content: [{ type: "text", text: "Deleted. Now revoke the app in Snapchat Business Manager (Business Details > Apps)." }] };
     });
     registerTools(server, client, {
-      SNAP_TOOLSETS: "core",
+      SNAP_TOOLSETS: "all",
       SNAP_COMPACT: "1",
       SNAP_REQUEST_BUDGET: String(Math.max(40, this.requestCap() - 40)),
       SNAP_LOG_FILE: `${this.userId}/changes.jsonl`,
@@ -191,7 +192,7 @@ export class UserSession extends DurableObject {
       SNAP_BRAND_PROFILE_ID: this.setting("profile") ?? "",
       SNAP_ACCOUNT_CURRENCY: this.setting("currency") ?? "",
       ...(writes ? {} : { SNAP_READ_ONLY: "1" }),
-    }, { approvals: new PersistentApprovalStore(this.ctx.storage.sql), externalApproval: writes && outsideApprovalOn(this.env) ? this.outside() : null });
+    }, { approvals: new PersistentApprovalStore(this.ctx.storage.sql), externalApproval: writes && outsideApprovalOn(this.env) ? this.outside() : null, hosted: true });
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     await server.connect(transport);
     return transport.handleRequest(req);
