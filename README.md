@@ -46,7 +46,7 @@ Choose **1. Shared login**, log in with Snapchat, pick the ad account, and press
 | Where your login token lives | encrypted on the maintainer's Cloudflare account | only on your computer |
 | Interactive cards in Claude | yes | not in the Claude Desktop extension |
 | Works with ChatGPT and other remote-only apps | designed for it, [setup steps](#using-the-hosted-connector-in-chatgpt-not-tested-yet), not tested yet | no |
-| All tools (87), every audience type | yes (compact descriptions, about 28,000 tokens of tool list) | yes |
+| All tools (90), every audience type | yes (compact descriptions, about 28,000 tokens of tool list) | yes |
 | Pictures, videos and customer lists | from a public link, or (customer lists) pasted values; hashed in memory, never stored | from files in `~/SnapAds` |
 | Large report downloads | rows come back in the answer, cut to a size limit | saved as a CSV file in `exports/` |
 
@@ -72,14 +72,16 @@ This project is unofficial and is not made, endorsed or supported by Snap. It ru
 - Data that comes back from the API (names, review reasons) is shown to your AI assistant. Treat it as untrusted input, and keep your client's approval prompt on for write tools.
 
 ## Ad formats
-- **Goals for link ads**: `snap_create_adsquad` takes `goal`: purchase, add to cart, page view or sign-up (need a pixel), or traffic (SWIPES), awareness (IMPRESSIONS) and video views (no pixel needed). App installs and lead generation are not built.
+- **Goals**: `snap_create_adsquad` takes `goal`: purchase, add to cart, page view or sign-up (need a pixel), traffic (SWIPES), awareness (IMPRESSIONS), video views, landing page views, story opens, app installs (`APP_INSTALLS`) and lead form submissions (`LEAD_FORM_SUBMISSIONS`). It also takes `ad_type` (REMOTE_WEBPAGE, SNAP_AD, STORY, COLLECTION, APP_INSTALL, DEEP_LINK or LEAD_GENERATION): a Story, Collection, App Install, Deep Link or Lead ad only fits a squad made for its type, and Snap's goal and ad type table is checked before anything is sent. `circles` targets people around places (latitude, longitude, radius).
 - **Single Snap with a link** (WEB_VIEW): `snap_create_creative`, then `snap_create_ad`.
 - **Single Snap, no link** (image or video): `snap_create_creative` with `creative_type: "SNAP_AD"`.
 - **Story Ad**: create the Snaps first (any of the two above), then `snap_create_story_creative` with their ids in order. Add `preview` (a 3:5 PNG tile, at least 360x600 px, and a headline of up to 55 characters) to also show it in the Stories tab.
+- **Lead generation ad**: `snap_create_lead_form` (questions, privacy link, consent boxes), `snap_create_lead_creative` (an image or video that opens the form), `snap_create_adsquad` with goal `LEAD_FORM_SUBMISSIONS`, then `snap_create_ad`.
+- **App Install and Deep Link ads**: upload the picture or video and a square PNG app icon, then `snap_create_app_creative` (`creative_type` APP_INSTALL or DEEP_LINK, with the App Store id and/or Google Play id), `snap_create_adsquad` with goal `APP_INSTALLS` (or another goal and `ad_type` DEEP_LINK), then `snap_create_ad`.
 - **Catalog ad (Dynamic Product Ads)**: `snap_create_campaign` with `catalog_id` (SALES objective), then `snap_create_product_set` (and `snap_create_dynamic_template` if you have none), then `snap_create_adsquad` with `product_set_id` and `dpa_mode` (retargeting: viewed or added to cart but did not buy; prospecting: has not interacted), then `snap_create_creative` with `creative_type: "DYNAMIC_PRODUCT"`, then `snap_create_ad`. The ad squad and the creative must use the same product set, which the tools check. The catalog and its product feed are set up in Ads Manager or Business Manager.
 - **Collection Ad**: upload a main image or video and one **square** image per product (1:1, at least 120x120 px; checked in the preview), then `snap_create_collection_creative` with 4-20 products, each with its own https page.
 
-In every case `snap_create_ad` picks the matching ad type (REMOTE_WEBPAGE, SNAP_AD, STORY or COLLECTION) and the ad starts PAUSED. Creatives never deliver on their own. Find media already in the account with `snap_list_media`, or upload with `snap_upload_media` and wait until `snap_get_media` says READY.
+In every case `snap_create_ad` picks the matching ad type (REMOTE_WEBPAGE, SNAP_AD, STORY, COLLECTION, APP_INSTALL, DEEP_LINK or LEAD_GENERATION) and the ad starts PAUSED. Creatives never deliver on their own. Find media already in the account with `snap_list_media`, or upload with `snap_upload_media` and wait until `snap_get_media` says READY.
 
 ## Check that everything works on your account
 `npx -y ads-mcp-for-snapchat verify` (or `node src/cli.js verify` in a git checkout; add `--details` to also list the specific problems it found: broken links, pixel issues, feed errors, audience problems, rejected ads) runs every read-only tool on your real account, one by one, and prints a short list: what worked, what failed and why, what was skipped (and which setting it needs). It changes nothing: it only calls tools that declare themselves read-only and forces read-only mode. The output contains no tokens and only shortened ids, so it is safe to paste into an issue.
@@ -124,7 +126,7 @@ What it does:
 - You add the connector, sign in with Snapchat, and choose which ad account to use (`snap_connect`).
 - **Read-only unless you tick "allow changes" on the consent page.** With changes allowed you get the same safety rules as the local version: everything created is paused, every change is previewed first with an approval code that works once for exactly that request, and the change log lives in your own private database. **There are no spending caps on the hosted version** (the local version keeps its limits): each person decides the amounts and approves every change on the approval page, which shows the spending effect. The operator can put the caps back with `HOSTED_LIMITS=on`.
 - **How you approve a change:** your AI always shows a preview first, and your AI app's own permission prompt is your approval. By default there are **no approval links**. If you want extra safety, you can ask for an approval page of this service on the sign-in page (when you tick "allow changes"): for changes that spend money or delete things, or for every change. The AI cannot press that page for you: it needs a cookie that only your browser has. The approval code alone proves only that a change was previewed, so with the default, **keep your AI app asking before it runs tools that change things**. To change your choice, remove the connector and add it again. The operator can switch the page off for everyone with `HOSTED_INCHAT_APPROVAL=1`.
-- **Everything the local version does, with the file-based tools swapped for hosted ones:** all 87 tools, including pixel audiences, lookalikes and customer lists. `snap_upload_media` (a file on your computer) is replaced by `snap_upload_media_from_url`; `snap_upload_customer_list` takes pasted `values` or a public `csv_url` and hashes them in memory (the service sees the raw emails or phone numbers for that moment, never stores or logs them, and sends only SHA-256 hashes to Snapchat); `snap_report_async_download` returns the rows instead of saving a file.
+- **Everything the local version does, with the file-based tools swapped for hosted ones:** all 90 tools, including pixel audiences, lookalikes and customer lists. `snap_upload_media` (a file on your computer) is replaced by `snap_upload_media_from_url`; `snap_upload_customer_list` takes pasted `values` or a public `csv_url` and hashes them in memory (the service sees the raw emails or phone numbers for that moment, never stores or logs them, and sends only SHA-256 hashes to Snapchat); `snap_report_async_download` returns the rows instead of saving a file.
 - Each person gets a separate private database. `snap_disconnect` deletes everything stored about you; also revoke the app in Snapchat Business Manager.
 - Interactive cards (below) are shown in Claude with this version.
 - **Works with apps that support remote MCP servers with sign-in** (OAuth with dynamic registration, which is what this server offers). It has been **tested with Claude only**. ChatGPT's custom connectors use the same standard, but it has **not been tested there**, and what ChatGPT allows depends on your plan.
@@ -269,6 +271,9 @@ Ready-made instructions in Claude's prompt menu (the "+" or "/" menu). They only
 | `snap_create_creative`, `snap_create_ad` | creative from an image or video: WEB_VIEW (swipe-up link) or SNAP_AD (the Snap only); ad from a creative, its type taken from the creative (paused) |
 | `snap_list_media` | images and videos in the account (READY by default), newest first, filter by type and name |
 | `snap_create_story_creative` | Story Ad: 1-20 existing Snaps in a fixed order, with an optional tile for the Stories tab |
+| `snap_create_lead_form` | Lead generation form: standard fields, custom questions, privacy link, legal text and consent boxes, optional banner and end page |
+| `snap_create_lead_creative` | Lead ad creative: an image or video that opens a lead form |
+| `snap_create_app_creative` | App Install or Deep Link creative: swipe-up to the app store, or into a screen of the installed app |
 | `snap_create_collection_creative` | Collection Ad: a main image or video with 4-20 product tiles, each opening its own page |
 | `snap_influencer_ad` | the whole influencer flow in one step: claim, wait for media, creative, paused ad |
 
@@ -395,7 +400,7 @@ Verified on the maintainer's own ad account. Anything not listed here is covered
 
 ## Not built
 - An independent security review of the hosted version, and Snap's confirmation that one shared app may serve other advertisers (see "Hosted version"). The optional shared login service (`broker/`) only passes Snapchat logins along; the local tool always runs on your own computer.
-- Lens, App Install, Deep Link and lead-form creatives; ad squad goals for app installs and lead generation; custom location and radius targeting; reach-and-frequency budgets; position-level reports; custom placement on ad squads that use content inclusion or exclusion lists; switching an ad squad to auto-bid (it would remove the bid cap).
+- Lens creatives; reach-and-frequency budgets; position-level reports; custom placement on ad squads that use content inclusion or exclusion lists. (Lead forms and creatives, App Install and Deep Link creatives, app-install and lead goals, point-radius targeting and auto-bid squads are built from Snap's reference and mocked tests; they have not been run on a live account yet.)
 - Anything that spends money without a separate, explicit enable step.
 
 ## Development

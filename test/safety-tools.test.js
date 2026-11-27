@@ -321,6 +321,9 @@ const WRITE_CALLS = (csv, img) => ({
   snap_create_product_set: { catalog_id: "cat1", name: "Red shoes", filter: { COLOR: { IS_ANY: ["red"] } } },
   snap_create_dynamic_template: { name: "Compact" },
   snap_create_creative: { media_id: "m1", name: "Brand new creative", headline: "Hello", url: "https://example.com/" },
+  snap_create_lead_form: { name: "Brand new form", title: "Sign up", description: "Tell us about you", fields: ["FIRST_NAME", "LAST_NAME", "EMAIL"] },
+  snap_create_lead_creative: { media_id: "m1", name: "Brand new lead creative", headline: "Hello", brand_name: "Brand", lead_form_id: "lf1" },
+  snap_create_app_creative: { creative_type: "APP_INSTALL", media_id: "m1", icon_media_id: "sq1", name: "Brand new app creative", headline: "Hello", brand_name: "Brand", app_name: "My App", ios_app_id: "447188370" },
   snap_create_story_creative: { name: "Brand new story", headline: "Hello", creative_ids: ["cr1"], preview: { preview_media_id: "m1", preview_headline: "Tile" } },
   snap_create_collection_creative: { name: "Brand new collection", top_snap_media_id: "m1", headline: "Hello", fallback_url: "https://example.com/", products: [1, 2, 3, 4].map((i) => ({ name: `P${i}`, image_media_id: "sq1", url: `https://example.com/p${i}` })) },
   snap_create_lookalike: { seed_segment_id: "111", name: "Lookalike buyers" },
@@ -354,7 +357,7 @@ test("every mutating tool previews with an approval token, refuses confirm=true 
   const { tools } = await listing.client.listTools();
   const writeTools = tools.filter((x) => x.annotations?.readOnlyHint === false && x.inputSchema.properties.confirm).map((x) => x.name).sort();
   assert.deepEqual(writeTools, [...new Set(Object.keys(calls).map((k) => MERGED_TOOL[k] ?? k))].sort(), "the table above covers every mutating tool");
-  assert.equal(tools.length, 87);
+  assert.equal(tools.length, 90);
   for (const tool of tools) {
     assert.equal(tool.inputSchema.additionalProperties, false, `${tool.name} rejects unknown arguments`);
     assert.equal(typeof tool.annotations?.readOnlyHint, "boolean", `${tool.name} is annotated`);

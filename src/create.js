@@ -108,7 +108,7 @@ export async function uploadMedia({ client, adAccountId, filePath, name, logFile
 }
 
 // The targeting part of an ad squad. Shared by buildAdSquad and the audience-size check, so both apply the same rules.
-export function buildTargeting({ countries, minAge, maxAge, gender, interests, osType, excludeSegmentIds, includeSegmentIds, productSetId, dpaMode, audienceDays }) {
+export function buildTargeting({ countries, minAge, maxAge, gender, interests, osType, excludeSegmentIds, includeSegmentIds, productSetId, dpaMode, audienceDays, circles }) {
   if (!Array.isArray(countries) || !countries.length) throw new Error("countries is required: give 2-letter codes such as [\"us\"], or set SNAP_DEFAULT_COUNTRY");
   const geos = countries.map((c) => String(c).trim().toLowerCase());
   if (!geos.length || geos.some((c) => !/^[a-z]{2}$/.test(c))) throw new Error("countries must be 2-letter codes");
@@ -134,6 +134,21 @@ export function buildTargeting({ countries, minAge, maxAge, gender, interests, o
   } else if (dpaMode) {
     throw new Error("dpa_mode needs a product_set_id");
   }
+  // Point-radius targeting (Snap: up to 500 circles, radius 96 m to 100,000 m): reach people around given places inside the countries.
+  if (circles?.length) {
+    if (circles.length > 500) throw new Error("At most 500 circles");
+    const list = circles.map((c, i) => {
+      const lat = Number(c.latitude);
+      const lon = Number(c.longitude);
+      const unit = c.unit ?? "METERS";
+      if (!(lat >= -90 && lat <= 90) || !(lon >= -180 && lon <= 180)) throw new Error(`circle ${i + 1}: latitude must be between -90 and 90 and longitude between -180 and 180`);
+      if (!["METERS", "KILOMETERS", "FEET", "MILES"].includes(unit)) throw new Error(`circle ${i + 1}: unit must be METERS, KILOMETERS, FEET or MILES`);
+      const meters = Number(c.radius) * { METERS: 1, KILOMETERS: 1000, FEET: 0.3048, MILES: 1609.344 }[unit];
+      if (!(meters >= 96 && meters <= 100000)) throw new Error(`circle ${i + 1}: the radius must be between 96 and 100,000 meters (about 0.06 to 62 miles)`);
+      return { latitude: lat, longitude: lon, radius: Number(c.radius), ...(c.unit ? { unit } : {}) };
+    });
+    targeting.locations = [{ circles: list, operation: "INCLUDE" }];
+  }
   const segments = [];
   if (includeSegmentIds?.length) segments.push({ segment_id: includeSegmentIds, operation: "INCLUDE" });
   if (excludeSegmentIds?.length) segments.push({ segment_id: excludeSegmentIds, operation: "EXCLUDE" });
@@ -142,10 +157,31 @@ export function buildTargeting({ countries, minAge, maxAge, gender, interests, o
 }
 
 // Goals this builder supports, all for web (link) ads: sales-type goals need a pixel; reach, traffic and video-view goals do not.
-export const AD_SQUAD_GOALS = ["PIXEL_PURCHASE", "PIXEL_ADD_TO_CART", "PIXEL_PAGE_VIEW", "PIXEL_SIGNUP", "SWIPES", "IMPRESSIONS", "VIDEO_VIEWS", "VIDEO_VIEWS_15_SEC"];
+export const AD_SQUAD_GOALS = ["PIXEL_PURCHASE", "PIXEL_ADD_TO_CART", "PIXEL_PAGE_VIEW", "PIXEL_SIGNUP", "SWIPES", "IMPRESSIONS", "VIDEO_VIEWS", "VIDEO_VIEWS_15_SEC", "LANDING_PAGE_VIEW", "STORY_OPENS", "LEAD_FORM_SUBMISSIONS", "APP_INSTALLS"];
+
+// The ad types an ad squad can hold (Snap's child_ad_type) and, for each goal, the ones Snap allows (Snap's "Squad Optimization Goal Per Ad
+// Type" table). A Story, Collection, App Install, Deep Link or Lead Generation ad can only go into a squad made for that type.
+export const SQUAD_AD_TYPES = ["REMOTE_WEBPAGE", "SNAP_AD", "STORY", "COLLECTION", "APP_INSTALL", "DEEP_LINK", "LEAD_GENERATION"];
+export const GOAL_AD_TYPES = {
+  IMPRESSIONS: ["SNAP_AD", "APP_INSTALL", "COLLECTION", "DEEP_LINK", "LEAD_GENERATION", "REMOTE_WEBPAGE", "STORY"],
+  SWIPES: ["APP_INSTALL", "COLLECTION", "DEEP_LINK", "LEAD_GENERATION", "REMOTE_WEBPAGE", "STORY"],
+  APP_INSTALLS: ["APP_INSTALL", "COLLECTION", "DEEP_LINK", "STORY"],
+  VIDEO_VIEWS: ["SNAP_AD", "APP_INSTALL", "COLLECTION", "DEEP_LINK", "STORY", "LEAD_GENERATION", "REMOTE_WEBPAGE"],
+  VIDEO_VIEWS_15_SEC: ["SNAP_AD", "APP_INSTALL", "COLLECTION", "DEEP_LINK", "STORY", "LEAD_GENERATION", "REMOTE_WEBPAGE"],
+  STORY_OPENS: ["STORY", "SNAP_AD", "REMOTE_WEBPAGE", "APP_INSTALL"],
+  PIXEL_PAGE_VIEW: ["COLLECTION", "DEEP_LINK", "REMOTE_WEBPAGE", "STORY"],
+  PIXEL_ADD_TO_CART: ["COLLECTION", "DEEP_LINK", "REMOTE_WEBPAGE", "STORY"],
+  PIXEL_PURCHASE: ["COLLECTION", "DEEP_LINK", "REMOTE_WEBPAGE", "STORY"],
+  PIXEL_SIGNUP: ["COLLECTION", "DEEP_LINK", "REMOTE_WEBPAGE", "STORY"],
+  LANDING_PAGE_VIEW: ["COLLECTION", "DEEP_LINK", "REMOTE_WEBPAGE", "STORY"],
+  LEAD_FORM_SUBMISSIONS: ["LEAD_GENERATION"],
+};
+// The ad type a squad gets when none is asked for: the one its goal implies, else a web link ad (what this builder always made before).
+const DEFAULT_AD_TYPE = { LEAD_FORM_SUBMISSIONS: "LEAD_GENERATION", APP_INSTALLS: "APP_INSTALL", STORY_OPENS: "STORY" };
+export const defaultAdType = (goal) => DEFAULT_AD_TYPE[goal] ?? "REMOTE_WEBPAGE";
 
 // A new ad squad from a few choices. Always PAUSED. Defaults suit web purchase squads.
-export function buildAdSquad({ campaignId, name, dailyBudget, bid, bidStrategy = "LOWEST_COST_WITH_MAX_BID", pixelId, countries, minAge, maxAge, gender, interests, osType, excludeSegmentIds, includeSegmentIds, conversionWindow = "SWIPE_7DAY", optimizationGoal = "PIXEL_PURCHASE", childAdType = "REMOTE_WEBPAGE", productSetId, dpaMode, audienceDays, now = startIn(10), env = process.env }) {
+export function buildAdSquad({ campaignId, name, dailyBudget, bid, bidStrategy = "LOWEST_COST_WITH_MAX_BID", pixelId, countries, minAge, maxAge, gender, interests, osType, excludeSegmentIds, includeSegmentIds, conversionWindow = "SWIPE_7DAY", optimizationGoal = "PIXEL_PURCHASE", childAdType, circles, productSetId, dpaMode, audienceDays, now = startIn(10), env = process.env }) {
   const policy = loadPolicy(env);
   const n = String(name ?? "").trim();
   if (n.length < 3) throw new Error("name must be at least 3 characters");
@@ -156,17 +192,20 @@ export function buildAdSquad({ campaignId, name, dailyBudget, bid, bidStrategy =
   if (bidStrategy === "LOWEST_COST_WITH_MAX_BID") checkBid(policy, { value: bid, what: "bid" });
   if (bidStrategy === "AUTO_BID" && bid != null) throw new Error("bid is not used with AUTO_BID; leave it out");
   if (!AD_SQUAD_GOALS.includes(optimizationGoal)) throw new Error(`goal must be one of ${AD_SQUAD_GOALS.join(", ")}`);
+  const adType = childAdType ?? defaultAdType(optimizationGoal);
+  if (!SQUAD_AD_TYPES.includes(adType)) throw new Error(`ad_type must be one of ${SQUAD_AD_TYPES.join(", ")}`);
+  if (!GOAL_AD_TYPES[optimizationGoal]?.includes(adType)) throw new Error(`The goal ${optimizationGoal} cannot be used with ${adType} ads. Snap allows it for: ${GOAL_AD_TYPES[optimizationGoal].join(", ")}.`);
   const needsPixel = optimizationGoal.startsWith("PIXEL_");
   if (needsPixel && !pixelId) throw new Error(`pixel_id is required for the goal ${optimizationGoal} (or set SNAP_PIXEL_ID)`);
   if (productSetId && !needsPixel) throw new Error("A catalog ad squad needs a pixel goal such as PIXEL_PURCHASE");
   if (!["SWIPE_7DAY", "SWIPE_28DAY_VIEW_1DAY"].includes(conversionWindow)) throw new Error("conversion_window must be SWIPE_7DAY or SWIPE_28DAY_VIEW_1DAY");
-  const targeting = buildTargeting({ countries, minAge, maxAge, gender, interests, osType, excludeSegmentIds, includeSegmentIds, productSetId, dpaMode, audienceDays });
+  const targeting = buildTargeting({ countries, minAge, maxAge, gender, interests, osType, excludeSegmentIds, includeSegmentIds, productSetId, dpaMode, audienceDays, circles });
   const squad = {
     campaign_id: campaignId,
     name: n,
     status: "PAUSED",
     type: "SNAP_ADS",
-    child_ad_type: childAdType,
+    child_ad_type: adType,
     targeting,
     placement_v2: { config: "AUTOMATIC" },
     billing_event: "IMPRESSION",

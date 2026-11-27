@@ -11,12 +11,12 @@ import { SnapClient } from "../../src/snap.js";
 import { registerTools } from "../../src/tools.js";
 
 export const ACC = "acc-1";
-const KIND = { pixels: "pixel", campaigns: "campaign", adsquads: "adsquad", ads: "ad", creatives: "creative", segments: "segment", media: "media", creative_elements: "creative_element", interaction_zones: "interaction_zone", catalogs: "catalog", product_sets: "product_set", dynamic_templates: "dynamic_template" };
+const KIND = { pixels: "pixel", campaigns: "campaign", adsquads: "adsquad", ads: "ad", creatives: "creative", lead_generation_forms: "lead_generation_form", segments: "segment", media: "media", creative_elements: "creative_element", interaction_zones: "interaction_zone", catalogs: "catalog", product_sets: "product_set", dynamic_templates: "dynamic_template" };
 const PARENT_KEY = { adsquads: "campaign_id", ads: "ad_squad_id", product_sets: "catalog_id" };
 
 // world = { campaigns: {id: obj}, adsquads: {...}, ads: {...}, creatives: {...}, segments: {...}, media: {...}, currency }
 export function fakeSnap(world = {}) {
-  const db = { pixels: {}, campaigns: {}, adsquads: {}, ads: {}, creatives: {}, segments: {}, media: {}, creative_elements: {}, interaction_zones: {}, catalogs: {}, product_sets: {}, dynamic_templates: {}, currency: "USD", ...world };
+  const db = { pixels: {}, campaigns: {}, adsquads: {}, ads: {}, creatives: {}, lead_generation_forms: {}, segments: {}, media: {}, creative_elements: {}, interaction_zones: {}, catalogs: {}, product_sets: {}, dynamic_templates: {}, currency: "USD", ...world };
   const calls = [];
   let seq = 0;
   const hooks = { failGetAfterPut: false, failNextWrite: null };
@@ -108,6 +108,7 @@ export function sampleWorld(extra = {}) {
     catalogs: { cat1: { id: "cat1", name: "Main catalog", organization_id: "org-1", vertical: "COMMERCE" }, catx: { id: "catx", name: "Foreign catalog", organization_id: "org-OTHER", vertical: "COMMERCE" } },
     product_sets: { ps1: { id: "ps1", catalog_id: "cat1", name: "All products", filter: { AVAILABILITY: { EQ: "IN_STOCK" } } }, psx: { id: "psx", catalog_id: "catx", name: "Foreign set", filter: { AVAILABILITY: { EQ: "IN_STOCK" } } } },
     dynamic_templates: { dt1: { id: "dt1", name: "Default grid", ad_account_id: ACC, layout: "AUTOMATIC", text_fields: ["title", "price"] }, dtx: { id: "dtx", name: "Foreign template", ad_account_id: "acc-OTHER", layout: "AUTOMATIC", text_fields: [] } },
+    lead_generation_forms: { lf1: { id: "lf1", name: "Existing form", ad_account_id: ACC } },
     media: { m1: { id: "m1", ad_account_id: ACC, media_status: "READY", type: "VIDEO" }, sq1: { id: "sq1", ad_account_id: ACC, media_status: "READY", type: "IMAGE", image_metadata: { width: 600, height: 600 } } },
     ...extra,
   };

@@ -35,7 +35,8 @@ import { CAP_UNITS, PLACEMENT_POSITIONS, planAdSchedule, planFrequencyCap, planP
 import { adPreview, audienceSizeForSquad, audienceSizeForTargeting, pacingReport } from "./insights.js";
 import { registerPrompts } from "./prompts.js";
 import { buildLookalike, buildPixelAudience, PIXEL_EVENTS, listCatalogs, listPixels, listProductSets, listSegments, rawGet, targetingOptions, TARGETING_KINDS } from "./readers.js";
-import { AD_SQUAD_GOALS, buildAdSquad, buildCampaign, createAdSquad, createCampaign, inspectMediaFile, uploadMedia } from "./create.js";
+import { AD_SQUAD_GOALS, SQUAD_AD_TYPES, buildAdSquad, buildCampaign, createAdSquad, createCampaign, inspectMediaFile, uploadMedia } from "./create.js";
+import { APP_INSTALL_CTAS, CUSTOM_QUESTION_TYPES, DEEP_LINK_CTAS, LEAD_CTAS, LEAD_END_PAGE_CTAS, LEAD_FIELD_TYPES, buildAppCreative, buildLeadCreative, buildLeadForm } from "./lead-app-formats.js";
 import { executeCopy, executeCopySquad, loadSource, planCopy, planCopySquad } from "./copy.js";
 import { executeCloneAd, loadTargets, planCloneAd } from "./clone-ad.js";
 import { executeBulkStatus, loadBulkItems, planBulkStatus } from "./bulk.js";
@@ -1480,7 +1481,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
       return {
         targets: [{ entity: "adsquad", obj: squad }, { entity: "creative", obj: creative }],
         state: { squad, creative },
-        preview: { applied: false, dry_run: true, would_create: { name: obj.name, in_adsquad: squad.name, squad_status: squad.status, creative: creative.name, creative_type: creative.type, type: obj.type, ...(obj.render_type ? { render_type: obj.render_type, product_set_id: squadProductSet(squad) } : {}), status: "PAUSED" }, note: "Nothing created. Re-run with confirm=true." },
+        preview: { applied: false, dry_run: true, ...(squad.child_ad_type && squad.child_ad_type !== obj.type ? { type_warning: `This ad squad is made for ${squad.child_ad_type} ads and this is a ${obj.type} ad. Snap may refuse it. For a ${obj.type} ad, create the ad squad with snap_create_adsquad and ad_type ${obj.type}.` } : {}), would_create: { name: obj.name, in_adsquad: squad.name, squad_status: squad.status, creative: creative.name, creative_type: creative.type, type: obj.type, ...(obj.render_type ? { render_type: obj.render_type, product_set_id: squadProductSet(squad) } : {}), status: "PAUSED" }, note: "Nothing created. Re-run with confirm=true." },
         execute: async () => ({ applied: true, ad_id: (await client.createEntity("ad", obj)).id, status: "PAUSED" }),
       };
     },
@@ -1797,7 +1798,9 @@ export function registerTools(server, client, env = process.env, { approvals: in
         max_age: z.number().int().min(13).max(50).optional(),
         gender: z.enum(["MALE", "FEMALE", "OTHER"]).optional(),
         conversion_window: z.enum(["SWIPE_7DAY", "SWIPE_28DAY_VIEW_1DAY"]).default("SWIPE_7DAY"),
-        goal: z.enum(AD_SQUAD_GOALS).default("PIXEL_PURCHASE").describe("What to optimize for. PIXEL_* goals (purchase, add to cart, page view, sign-up) need a pixel; SWIPES (traffic), IMPRESSIONS (awareness) and VIDEO_VIEWS goals do not. Web (link) ads only."),
+        goal: z.enum(AD_SQUAD_GOALS).default("PIXEL_PURCHASE").describe("What to optimize for. PIXEL_* goals (purchase, add to cart, page view, sign-up) need a pixel; SWIPES (traffic), IMPRESSIONS (awareness), VIDEO_VIEWS, STORY_OPENS and LANDING_PAGE_VIEW do not. LEAD_FORM_SUBMISSIONS is for lead generation ads and APP_INSTALLS for app install ads."),
+        ad_type: z.enum(SQUAD_AD_TYPES).optional().describe("The kind of ads this squad will hold: REMOTE_WEBPAGE (link ads), SNAP_AD, STORY, COLLECTION, APP_INSTALL, DEEP_LINK or LEAD_GENERATION. Defaults to the one the goal implies (LEAD_GENERATION, APP_INSTALL, STORY for STORY_OPENS) and otherwise REMOTE_WEBPAGE. A Story, Collection, App Install, Deep Link or Lead ad only fits a squad made for its type."),
+        circles: z.array(z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180), radius: z.number().positive().describe("96 to 100,000 meters"), unit: z.enum(["METERS", "KILOMETERS", "FEET", "MILES"]).optional() }).strict()).max(500).optional().describe("Target people around places: circles of latitude, longitude and radius, inside the countries."),
         product_set_id: id().optional().describe("Catalog ads: the product set this ad squad shows. The campaign must be a catalog campaign (snap_create_campaign with catalog_id) whose catalog holds this set."),
         dpa_mode: z.enum(["retargeting", "prospecting"]).optional().describe("Catalog ads: retargeting = people who viewed or added to cart but did not buy; prospecting = people who have not interacted with these products. Needs product_set_id."),
         audience_days: z.number().int().min(1).max(30).default(14).describe("Catalog ads: how many days of product activity count"),
@@ -1815,7 +1818,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
         if (!(await listProductSets(client, catalogId)).some((s) => s.id === a.product_set_id)) throw new Error(`Product set ${a.product_set_id} is not in this campaign's catalog.`);
         if (a.dpa_mode === "retargeting" && !(a.pixel_id ?? cfg.pixel)) throw new Error("Retargeting needs a pixel: give pixel_id or set SNAP_PIXEL_ID.");
       }
-      const build = () => buildAdSquad({ campaignId: a.campaign_id, name: a.name, dailyBudget: a.daily_budget, bid: a.bid, bidStrategy: a.bid_strategy, pixelId: a.pixel_id ?? cfg.pixel, countries: a.countries ?? defaultCountries(), minAge: a.min_age, maxAge: a.max_age, gender: a.gender, interests: a.interests, osType: a.os_type, excludeSegmentIds: a.exclude_segment_ids, includeSegmentIds: a.include_segment_ids, conversionWindow: a.conversion_window, optimizationGoal: a.goal, productSetId: a.product_set_id, dpaMode: a.dpa_mode, audienceDays: a.audience_days, env: policy });
+      const build = () => buildAdSquad({ campaignId: a.campaign_id, name: a.name, dailyBudget: a.daily_budget, bid: a.bid, bidStrategy: a.bid_strategy, pixelId: a.pixel_id ?? cfg.pixel, countries: a.countries ?? defaultCountries(), minAge: a.min_age, maxAge: a.max_age, gender: a.gender, interests: a.interests, osType: a.os_type, excludeSegmentIds: a.exclude_segment_ids, includeSegmentIds: a.include_segment_ids, conversionWindow: a.conversion_window, optimizationGoal: a.goal, childAdType: a.ad_type, circles: a.circles, productSetId: a.product_set_id, dpaMode: a.dpa_mode, audienceDays: a.audience_days, env: policy });
       const adsquad = build();
       const summary = { name: adsquad.name, in_campaign: campaign.name, daily_budget: a.daily_budget, bid_strategy: a.bid_strategy, max_bid: a.bid, countries: a.countries ?? defaultCountries(), excluded_segments: a.exclude_segment_ids?.length ?? 0, interests: a.interests?.length ?? 0, os_type: a.os_type, goal: adsquad.optimization_goal, conversion_window: adsquad.conversion_window, ...(a.product_set_id ? { catalog_ads: { product_set_id: a.product_set_id, mode: a.dpa_mode, product_activity_days: a.audience_days } } : {}), status: "PAUSED" };
       return {
@@ -2078,6 +2081,118 @@ export function registerTools(server, client, env = process.env, { approvals: in
           const segment = await client.createEntity("segment", buildCustomerSegment({ adAccountId, name, description: hosted ? "Customer list uploaded through the hosted connector (hashed)" : undefined }));
           const sent = await uploadCustomerList({ client, segmentId: segment.id, hashes: data.hashes, kind, logFile });
           return { applied: true, segment_id: segment.id, uploaded: sent, ...summary, note: "Snap needs a while to match the list before it shows a size." };
+        },
+      };
+    },
+  );
+
+  // ---- Lead generation, App Install and Deep Link ads. Built from Snap's reference; creatives never spend, ads are created PAUSED.
+  const ownMedia = async (mediaId, label) => {
+    const media = await getMedia(client, mediaId);
+    if (media.media_status !== "READY") throw new Error(`${label} media is ${media.media_status}, not READY yet`);
+    return media;
+  };
+
+  write(
+    "snap_create_lead_form",
+    {
+      description:
+        "Create a lead generation form (the questions people answer in a lead ad): standard fields by type, custom questions, a privacy policy link, legal text and consent boxes, an optional banner image and end page. Snap requires FIRST_NAME and LAST_NAME and EMAIL or PHONE_NUMBER. Nothing spends. Then use snap_create_lead_creative.",
+      shape: {
+        name: z.string().describe("Form name"),
+        title: z.string().describe("Shown above the questions, max 25 characters"),
+        description: z.string().describe("Shown before the questions, max 180 characters"),
+        fields: z.array(z.enum(LEAD_FIELD_TYPES)).min(1).describe("Standard questions, e.g. FIRST_NAME, LAST_NAME, EMAIL"),
+        questions: z.array(z.object({ type: z.enum(CUSTOM_QUESTION_TYPES), text: z.string(), options: z.array(z.string()).optional().describe("For multiple choice") }).strict()).max(10).optional().describe("Custom questions"),
+        privacy_policy_url: z.string().optional().describe("https:// link to your privacy policy"),
+        legal: z.object({ title: z.string().describe("Max 35 characters"), description: z.string().describe("Max 80 characters"), consents: z.array(z.object({ text: z.string(), required: z.boolean().default(true) }).strict()).max(2).optional() }).strict().optional().describe("Legal text shown with the form, with up to 2 consent boxes"),
+        banner_media_id: id().optional().describe("A READY banner image, 75:23 (750x230 to 1875x575 px, up to 5 MB)"),
+        end_page: z.object({ call_to_action: z.enum(LEAD_END_PAGE_CTAS), url: z.string() }).strict().optional().describe("What people see after sending the form"),
+      },
+      repeatGuard: true,
+    },
+    async (a) => {
+      const obj = buildLeadForm({ adAccountId: account(), name: a.name, title: a.title, description: a.description, fields: a.fields, questions: a.questions, privacyPolicyUrl: a.privacy_policy_url, legal: a.legal, bannerMediaId: a.banner_media_id, endPage: a.end_page });
+      const banner = a.banner_media_id ? await ownMedia(a.banner_media_id, "Banner") : null;
+      return {
+        ...(banner ? { targets: [{ entity: "media", obj: banner }] } : {}),
+        state: { banner: banner?.id ?? null },
+        preview: { applied: false, dry_run: true, would_create: { name: obj.name, title: obj.title, standard_fields: a.fields, custom_questions: (a.questions ?? []).map((q) => q.text), privacy_policy: obj.privacy_policy_url ?? null, consent_boxes: obj.legal_disclosures?.consent_form_fields?.length ?? 0, banner: banner?.id ?? null }, note: "Nothing created. Re-run with confirm=true." },
+        execute: async () => {
+          const created = await client.createEntity("lead_generation_form", obj);
+          return { applied: true, lead_form_id: created.id, name: created.name };
+        },
+      };
+    },
+  );
+
+  write(
+    "snap_create_lead_creative",
+    {
+      description:
+        "Create a lead generation creative: a READY image or video that opens a lead form (from snap_create_lead_form). Then snap_create_ad in an ad squad made for LEAD_GENERATION ads (snap_create_adsquad with goal LEAD_FORM_SUBMISSIONS). Nothing spends.",
+      shape: {
+        media_id: id().describe("The READY image or video"),
+        name: z.string(),
+        headline: z.string().describe("Max 34 characters"),
+        brand_name: z.string().describe("Max 32 characters"),
+        lead_form_id: id().describe("A form from snap_create_lead_form"),
+        call_to_action: z.enum(LEAD_CTAS).default("SIGN_UP"),
+        profile_id: id().optional(),
+      },
+      repeatGuard: true,
+    },
+    async (a) => {
+      const obj = buildLeadCreative({ adAccountId: account(), profileId: await brandProfile(a.profile_id), mediaId: a.media_id, name: a.name, headline: a.headline, brandName: a.brand_name, callToAction: a.call_to_action, formId: a.lead_form_id });
+      const media = await ownMedia(a.media_id, "The");
+      const forms = (await client.listPaged(`/adaccounts/${account()}/lead_generation_forms`, "lead_generation_form")).items;
+      if (!forms.some((f) => f.id === a.lead_form_id)) throw new Error("That lead form is not in this ad account (or does not exist). Create one with snap_create_lead_form.");
+      return {
+        targets: [{ entity: "media", obj: media }],
+        state: { media: media.id, form: a.lead_form_id },
+        preview: { applied: false, dry_run: true, would_create: { type: obj.type, name: obj.name, headline: obj.headline, brand_name: obj.brand_name, cta: obj.call_to_action, lead_form_id: a.lead_form_id, media: media.id, media_type: media.type }, note: "Nothing created. Re-run with confirm=true." },
+        execute: async () => {
+          const created = await client.createEntity("creative", obj);
+          return { applied: true, creative_id: created.id, name: created.name };
+        },
+      };
+    },
+  );
+
+  write(
+    "snap_create_app_creative",
+    {
+      description:
+        "Create an App Install creative (swipe-up goes to the app store) or a Deep Link creative (swipe-up opens a screen of the installed app) from a READY image or video and a square PNG app icon. Give ios_app_id and/or android_app_url. Then snap_create_ad in an ad squad made for that ad type (snap_create_adsquad with ad_type APP_INSTALL or DEEP_LINK). Nothing spends.",
+      shape: {
+        creative_type: z.enum(["APP_INSTALL", "DEEP_LINK"]),
+        media_id: id().describe("The READY image or video"),
+        icon_media_id: id().describe("READY square PNG of the app icon, 200 to 2000 px"),
+        name: z.string(),
+        headline: z.string().describe("Max 34 characters"),
+        brand_name: z.string().describe("Max 32 characters"),
+        app_name: z.string().describe("Max 30 characters"),
+        ios_app_id: z.string().optional().describe("Numeric App Store id, e.g. 447188370"),
+        android_app_url: z.string().optional().describe("Google Play id, e.g. com.example.app"),
+        call_to_action: z.enum([...new Set([...APP_INSTALL_CTAS, ...DEEP_LINK_CTAS])]).optional().describe("Defaults to INSTALL_NOW (App Install) or OPEN_APP (Deep Link)"),
+        deep_link_uri: z.string().optional().describe("Deep Link only: the address that opens the screen in the app"),
+        fallback_type: z.enum(["APP_INSTALL", "WEB_SITE"]).optional().describe("Deep Link only: what people without the app get"),
+        fallback_url: z.string().optional().describe("Deep Link with fallback_type WEB_SITE: https:// page"),
+        profile_id: id().optional(),
+      },
+      repeatGuard: true,
+    },
+    async (a) => {
+      const obj = buildAppCreative({ adAccountId: account(), profileId: await brandProfile(a.profile_id), type: a.creative_type, mediaId: a.media_id, name: a.name, headline: a.headline, brandName: a.brand_name, callToAction: a.call_to_action, appName: a.app_name, iosAppId: a.ios_app_id, androidAppUrl: a.android_app_url, iconMediaId: a.icon_media_id, deepLinkUri: a.deep_link_uri, fallbackType: a.fallback_type, fallbackUrl: a.fallback_url });
+      const media = await ownMedia(a.media_id, "The");
+      const icon = await ownMedia(a.icon_media_id, "The icon");
+      return {
+        targets: [{ entity: "media", obj: media }, { entity: "media", obj: icon }],
+        state: { media: media.id, icon: icon.id },
+        preview: { applied: false, dry_run: true, would_create: { type: obj.type, name: obj.name, headline: obj.headline, brand_name: obj.brand_name, app_name: a.app_name, ios_app_id: a.ios_app_id ?? null, android_app_url: a.android_app_url ?? null, cta: obj.call_to_action, ...(obj.deep_link_properties ? { deep_link_uri: obj.deep_link_properties.deep_link_uri } : {}), media: media.id }, note: "Nothing created. Re-run with confirm=true." },
+        execute: async () => {
+          const created = await client.createEntity("creative", obj);
+          return { applied: true, creative_id: created.id, name: created.name };
         },
       };
     },
