@@ -46,7 +46,11 @@ function consentPage(details, handle, writes = true) {
 ${details.redirectIsLoopback ? "<p class='warn'><strong>This sends access to an app on your computer.</strong> Continue only if you just started this from it.</p>" : ""}
 <p>Next you sign in with Snapchat. By default the app can <strong>read</strong> your ad account only.</p>
 <form method="post"><input type="hidden" name="handle" value="${esc(handle)}">
-${writes ? `<p><label><input type="checkbox" name="write" value="1"> Also allow <strong>changes</strong>: create and edit things (always created paused), after a preview and your approval. There is no spending cap on this service: you decide the amounts.</label><br><span class="foot">Each change waits until you press Approve on a page of this service, in this browser. Your AI app cannot press it for you.</span></p>` : "<p class='warn'>Changes are switched off on this service for now. You can only read.</p>"}
+${writes ? `<p><label><input type="checkbox" name="write" value="1"> Also allow <strong>changes</strong>: create and edit things (always created paused), after a preview and your approval. There is no spending cap on this service: you decide the amounts.</label><br><span class="foot">Your AI app always shows you a preview first.</span></p>
+<fieldset style="border:1px solid #8884;border-radius:.4rem;margin:.5rem 0"><legend>When should you approve on a page of this service?</legend>
+<label><input type="radio" name="approval" value="spend" checked> Only for changes that <strong>spend money or delete</strong> things (recommended). Pausing, renaming and creating paused items go straight through.</label><br>
+<label><input type="radio" name="approval" value="all"> For <strong>every</strong> change</label><br>
+<label><input type="radio" name="approval" value="none"> <strong>Never</strong>: my AI app's own prompt is enough for me</label></fieldset>` : "<p class='warn'>Changes are switched off on this service for now. You can only read.</p>"}
 <p class="foot">Unofficial service, not affiliated with Snap Inc. By continuing you accept the <a href="/terms">terms</a> and <a href="/privacy">what is stored</a>.</p>
 <p><button name="decision" value="approve">Continue to Snapchat</button><button name="decision" value="deny">Deny</button></p></form>`;
 }
@@ -111,6 +115,11 @@ export async function handle(req, env) {
         return new Response(null, { status: 302, headers: denied.headers });
       }
       const scope = form.get("write") === "1" && !writesDisabled(env) ? ["mcp:read", "mcp:write"] : ["mcp:read"];
+      if (scope.includes("mcp:write")) {
+        const choice = form.get("approval");
+        if (choice === "all") scope.push("mcp:page-all");
+        else if (choice === "none") scope.push("mcp:page-none");
+      }
       const approved = await oauth.approveConsent(req, h, { scope });
       const { state, headers } = await oauth.beginUpstream(approved.request, { data: {}, headers: approved.headers });
       headers.set("Location", snapAuthorizeUrl(env, { client_id: env.SNAP_CLIENT_ID, redirect_uri: `${url.origin}/callback`, state }));

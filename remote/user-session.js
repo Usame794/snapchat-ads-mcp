@@ -137,6 +137,8 @@ export class UserSession extends DurableObject {
     const client = base ? this.limited(base) : null;
     if (!client) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Not connected to Snapchat. Disconnect and sign in again." } }, 401);
     const writes = req.headers.get("x-writes") === "1";
+    // How often this person wants the approval page: every change ("all"), changes that spend money or delete ("spend", the default), or never ("none").
+    const approvalMode = req.headers.get("x-approval") === "all" ? "all" : req.headers.get("x-approval") === "none" ? "none" : "spend";
     const server = new McpServer({ name: "ads-mcp-for-snapchat", version: "0.11.3-hosted", ...BRAND }, { instructions: INSTRUCTIONS });
     // The shared tools register their own snap_connect, which saves settings in files on a computer. Here there is no computer, so
     // that one is skipped (the filter is in place before registerTools binds the register function) and the hosted one below is used.
@@ -194,7 +196,7 @@ export class UserSession extends DurableObject {
       SNAP_BRAND_PROFILE_ID: this.setting("profile") ?? "",
       SNAP_ACCOUNT_CURRENCY: this.setting("currency") ?? "",
       ...(writes ? {} : { SNAP_READ_ONLY: "1" }),
-    }, { approvals: new PersistentApprovalStore(this.ctx.storage.sql), externalApproval: writes && outsideApprovalOn(this.env) ? this.outside() : null, hosted: true });
+    }, { approvals: new PersistentApprovalStore(this.ctx.storage.sql), externalApproval: writes && outsideApprovalOn(this.env) && approvalMode !== "none" ? Object.assign(this.outside(), { mode: approvalMode }) : null, hosted: true });
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     await server.connect(transport);
     return transport.handleRequest(req);

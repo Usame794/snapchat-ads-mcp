@@ -449,7 +449,9 @@ export function registerTools(server, client, env = process.env, { approvals: in
           if (p.blocked) throw new Error(p.blocked);
           // The hosted connector: the change waits until the person clicks Approve on a page of the service. The approval code is not
           // used up while waiting, so the same request can be sent again once they have clicked.
-          if (externalApproval) {
+          // On the hosted connector the person chooses how often the approval page is needed: for every change, only for changes that
+          // spend money or delete things (the default), or never (their AI app's own prompt is enough).
+          if (externalApproval && (externalApproval.mode === "all" || added > 0 || name === "snap_delete" || name === "snap_undo")) {
             const live = approvals.precheck(name, approval_token);
             if (live.binding === binding) {
               const st = externalApproval.status({ token: approval_token, tool: name, summary: { tool: name, ad_account: cfg.account ?? null, impact: added > 0 ? `Adds ${added} per day of spending.` : "Does not add daily spending.", targets: targetIds.slice(0, 10), preview: redact(p.preview) } });
