@@ -12,7 +12,7 @@ const apiHandler = {
     const userId = ctx.props?.userId;
     if (typeof userId !== "string") return new Response("Unauthorized", { status: 401 });
     // Rebuild the request: only our own user id and write flag go in, whatever the caller sent.
-    const headers = new Headers({ "content-type": req.headers.get("content-type") ?? "application/json", accept: req.headers.get("accept") ?? "application/json, text/event-stream", "x-user-id": userId, "x-writes": !writesDisabled(env) && ctx.props.writes === true && ctx.auth?.scope?.includes("mcp:write") ? "1" : "0", "x-approval": ctx.auth?.scope?.includes("mcp:page-all") ? "all" : ctx.auth?.scope?.includes("mcp:page-none") ? "none" : "spend" });
+    const headers = new Headers({ "content-type": req.headers.get("content-type") ?? "application/json", accept: req.headers.get("accept") ?? "application/json, text/event-stream", "x-user-id": userId, "x-writes": !writesDisabled(env) && ctx.props.writes === true && ctx.auth?.scope?.includes("mcp:write") ? "1" : "0", "x-approval": ctx.auth?.scope?.includes("mcp:page-all") ? "all" : ctx.auth?.scope?.includes("mcp:page-spend") ? "spend" : "none" });
     const sid = req.headers.get("mcp-session-id");
     if (sid) headers.set("mcp-session-id", sid);
     const stub = env.USER_SESSION.get(env.USER_SESSION.idFromName(userId));
@@ -45,7 +45,7 @@ export default {
         authorizeEndpoint: "/authorize",
         tokenEndpoint: "/token",
         clientRegistrationEndpoint: "/register",
-        scopesSupported: ["mcp:read", "mcp:write", "mcp:page-all", "mcp:page-none"],
+        scopesSupported: ["mcp:read", "mcp:write", "mcp:page-all", "mcp:page-spend", "mcp:page-none"],
         resourceMetadata: { resource: `${base}/mcp`, authorization_servers: [base] },
         accessTokenTTL: 3600,
       });

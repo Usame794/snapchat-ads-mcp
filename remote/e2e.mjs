@@ -205,12 +205,12 @@ try {
   const wrongArgs = await (await rpc(t3.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ DIFFERENT NAME", objective: "TRAFFIC", confirm: true, approval_token: tokA } })).json();
   check("a code cannot be used for different arguments", applied.length === 1 && /changed|not the same|Nothing was sent/i.test(text(wrongArgs)), text(wrongArgs).slice(0, 300));
 
-  // The default choice (changes that spend money or delete need the page): creating something paused goes straight through.
+  // The default choice (no approval page): creating something paused goes straight through.
   const before = applied.length;
   const dprev = JSON.parse(text(await (await rpc(w.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ DEFAULT MODE", objective: "TRAFFIC" } })).json()));
   const dgo = await (await rpc(w.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ DEFAULT MODE", objective: "TRAFFIC", confirm: true, approval_token: dprev.approval_token } })).json();
-  check("default choice: creating a paused campaign needs no approval page", applied.length === before + 1 && applied[before].status === "PAUSED" && !/approval_link/.test(text(dgo)), `${applied.length - before} :: ${text(dgo).slice(0, 300)}`);
-  check("the sign-in page offers the three choices for approval", /name="approval" value="spend" checked/.test(w.html) && /value="all"/.test(w.html) && /value="none"/.test(w.html));
+  check("default choice: no approval page, the change is applied after the preview", applied.length === before + 1 && applied[before].status === "PAUSED" && !/approval_link/.test(text(dgo)), `${applied.length - before} :: ${text(dgo).slice(0, 300)}`);
+  check("the sign-in page offers the three choices for approval, with no page as the default", /name="approval" value="none" checked/.test(w.html) && /value="all"/.test(w.html) && /value="none"/.test(w.html));
   const dis0 = await (await rpc(w.token, "tools/call", { name: "snap_disconnect", arguments: {} })).json();
   check("disconnect asks for confirm first", /confirm=true/.test(text(dis0)));
   const dis = await (await rpc(w.token, "tools/call", { name: "snap_disconnect", arguments: { confirm: true } })).json();
