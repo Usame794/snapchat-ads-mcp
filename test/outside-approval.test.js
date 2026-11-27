@@ -89,7 +89,7 @@ async function setupTool(external) {
 test("tool: with outside approval the change waits for the page, keeps its code, and runs once after the click", async () => {
   let state = "pending";
   const asked = [];
-  const external = { status: (x) => { asked.push(x); return state === "approved" ? { state } : state === "rejected" ? { state } : { state: "pending", url: "https://x.example/approve/abc", expires_in_seconds: 590 }; } };
+  const external = { mode: "all", status: (x) => { asked.push(x); return state === "approved" ? { state } : state === "rejected" ? { state } : { state: "pending", url: "https://x.example/approve/abc", expires_in_seconds: 590 }; } };
   const t = await setupTool(external);
   const args = { name: "ZZ TEST", objective: "TRAFFIC" };
   const prev = JSON.parse((await t.call(args)).content[0].text);
@@ -111,7 +111,7 @@ test("tool: with outside approval the change waits for the page, keeps its code,
 
 test("tool: a rejected change is never sent, and a changed request still needs a new preview", async () => {
   let state = "rejected";
-  const t = await setupTool({ status: () => ({ state }) });
+  const t = await setupTool({ mode: "all", status: () => ({ state }) });
   const prev = JSON.parse((await t.call({ name: "ZZ TEST A", objective: "TRAFFIC" })).content[0].text);
   const r = await t.call({ name: "ZZ TEST A", objective: "TRAFFIC", confirm: true, approval_token: prev.approval_token });
   assert.ok(r.isError);
@@ -121,4 +121,52 @@ test("tool: a rejected change is never sent, and a changed request still needs a
   assert.ok(other.isError, "approved for one request does not cover another");
   assert.deepEqual(t.sent, []);
   await t.close();
+});
+
+// How often the page is needed is the person's choice: "spend" (default) = only changes that spend money or delete; "all" = every change.
+async function setupModes(mode) {
+  const squad = { id: "s1", name: "Squad", status: "PAUSED", daily_budget_micro: 20e6, campaign_id: "c1", ad_account_id: "acc1", updated_at: "2026-11-01T00:00:00Z" };
+  const sent = [];
+  const fake = {
+    request: async (m, path) => {
+      if (m === "PUT" || m === "POST") sent.push(`${m} ${path}`);
+      if (/^\/adsquads\/s1$/.test(path)) return { request_status: "SUCCESS", adsquads: [{ sub_request_status: "SUCCESS", adsquad: squad }] };
+      if (/^\/adaccounts\/acc1$/.test(path)) return { request_status: "SUCCESS", adaccounts: [{ sub_request_status: "SUCCESS", adaccount: { id: "acc1", currency: "USD", status: "ACTIVE" } }] };
+      return { request_status: "SUCCESS" };
+    },
+    getEntity: async () => squad,
+    updateEntity: async (entity, id, patch) => { sent.push(`update ${entity} ${JSON.stringify(patch)}`); return { ...squad, ...patch }; },
+    listChildren: async () => [],
+    listPaged: async () => ({ items: [], complete: true }),
+  };
+  const external = { mode, status: () => ({ state: "pending", url: "https://x.example/approve/abc", expires_in_seconds: 500 }) };
+  const server = new McpServer({ name: "t", version: "1" });
+  registerTools(server, fake, { SNAP_AD_ACCOUNT_ID: "acc1", SNAP_LIMITS: "off", SNAP_LOG_FILE: join(mkdtempSync(join(tmpdir(), "md-")), "log.jsonl") }, { externalApproval: external });
+  const client = new Client({ name: "c", version: "1" });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(a), client.connect(b)]);
+  const apply = async (name, args) => {
+    const prev = JSON.parse((await client.callTool({ name, arguments: args })).content[0].text);
+    const r = await client.callTool({ name, arguments: { ...args, confirm: true, approval_token: prev.approval_token } });
+    return { r, text: r.content?.[0]?.text ?? "" };
+  };
+  return { sent, apply };
+}
+
+test("approval modes: by default only a change that spends money needs the page; a rename goes straight through", async () => {
+  const t = await setupModes("spend");
+  const rename = await t.apply("snap_rename", { entity: "adsquad", id: "s1", new_name: "Renamed squad" });
+  assert.ok(!/waiting_for_the_persons_approval/.test(rename.text), rename.text.slice(0, 200));
+  assert.ok(t.sent.length >= 1, "the rename was sent");
+  const before = t.sent.length;
+  const raise = await t.apply("snap_set_daily_budget", { entity: "adsquad", id: "s1", daily_budget: 30 });
+  assert.match(raise.text, /waiting_for_the_persons_approval/, "a budget increase waits for the page");
+  assert.equal(t.sent.length, before, "nothing sent while waiting");
+});
+
+test("approval modes: 'all' makes even a rename wait for the page", async () => {
+  const t = await setupModes("all");
+  const rename = await t.apply("snap_rename", { entity: "adsquad", id: "s1", new_name: "Renamed squad" });
+  assert.match(rename.text, /waiting_for_the_persons_approval/);
+  assert.equal(t.sent.length, 0);
 });

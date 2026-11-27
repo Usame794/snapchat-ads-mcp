@@ -63,7 +63,7 @@ const keep = (res) => { for (const c of res.headers.getSetCookie?.() ?? []) { co
 const go = async (url, init = {}) => { const res = await fetch(url, { redirect: "manual", ...init, headers: { ...(init.headers ?? {}), cookie: cookies() } }); keep(res); return res; };
 const b64u = (b) => Buffer.from(b).toString("base64url");
 
-async function signIn({ member, write }) {
+async function signIn({ member, write, approval }) {
   nextMember = member; jar.clear();
   const reg = await (await fetch(W + "/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ redirect_uris: ["http://localhost:9999/cb"], client_name: "Test <b>app</b>", token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"] }) })).json();
   const verifier = b64u(randomBytes(32)), challenge = b64u(createHash("sha256").update(verifier).digest());
@@ -71,7 +71,7 @@ async function signIn({ member, write }) {
   const page = await go(`${W}/authorize?${q}`);
   const html = await page.text();
   const handle = /name="handle" value="([^"]+)"/.exec(html)?.[1];
-  const post = await go(`${W}/authorize`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ handle, decision: "approve", ...(write ? { write: "1" } : {}) }) });
+  const post = await go(`${W}/authorize`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ handle, decision: "approve", ...(write ? { write: "1" } : {}), ...(approval ? { approval } : {}) }) });
   const snap = await go(post.headers.get("location"));
   const cb = await go(snap.headers.get("location"));
   const loc = cb.headers.get("location") ?? "";
@@ -140,7 +140,7 @@ try {
   check("with changes allowed, a write gives a preview with an approval token", /approval_token/.test(text(write2)), text(write2).slice(0, 300));
 
   // Two approved people: each only ever reaches their own account and their own log.
-  const t3 = await signIn({ member: members.third, write: true });
+  const t3 = await signIn({ member: members.third, write: true, approval: "all" });
   const pick0 = await (await rpc(t3.token, "tools/call", { name: "snap_connect", arguments: {} })).json();
   check("two accounts: snap_connect lists both and none is chosen yet", text(pick0).includes(`acct-${members.third}-a`) && text(pick0).includes(`acct-${members.third}-b`) && /"current_ad_account": null/.test(text(pick0)), text(pick0).slice(0, 300));
   const pick1 = await (await rpc(t3.token, "tools/call", { name: "snap_connect", arguments: { ad_account_id: `acct-${members.third}-a` } })).json();
@@ -205,6 +205,12 @@ try {
   const wrongArgs = await (await rpc(t3.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ DIFFERENT NAME", objective: "TRAFFIC", confirm: true, approval_token: tokA } })).json();
   check("a code cannot be used for different arguments", applied.length === 1 && /changed|not the same|Nothing was sent/i.test(text(wrongArgs)), text(wrongArgs).slice(0, 300));
 
+  // The default choice (no approval page): creating something paused goes straight through.
+  const before = applied.length;
+  const dprev = JSON.parse(text(await (await rpc(w.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ DEFAULT MODE", objective: "TRAFFIC" } })).json()));
+  const dgo = await (await rpc(w.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ DEFAULT MODE", objective: "TRAFFIC", confirm: true, approval_token: dprev.approval_token } })).json();
+  check("default choice: no approval page, the change is applied after the preview", applied.length === before + 1 && applied[before].status === "PAUSED" && !/approval_link/.test(text(dgo)), `${applied.length - before} :: ${text(dgo).slice(0, 300)}`);
+  check("the sign-in page offers the three choices for approval, with no page as the default", /name="approval" value="none" checked/.test(w.html) && /value="all"/.test(w.html) && /value="none"/.test(w.html));
   const dis0 = await (await rpc(w.token, "tools/call", { name: "snap_disconnect", arguments: {} })).json();
   check("disconnect asks for confirm first", /confirm=true/.test(text(dis0)));
   const dis = await (await rpc(w.token, "tools/call", { name: "snap_disconnect", arguments: { confirm: true } })).json();
