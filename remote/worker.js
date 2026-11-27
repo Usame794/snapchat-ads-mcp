@@ -1,5 +1,5 @@
-// Hosted version (private test). Sign-in is handled by Cloudflare's OAuth library; /mcp is the protected MCP endpoint.
-// Access is limited to the Snapchat member ids in ALLOWED_MEMBERS ("*" would allow everyone; not for now).
+// Hosted version. Sign-in is handled by Cloudflare's OAuth library; /mcp is the protected MCP endpoint.
+// Access is set by ALLOWED_MEMBERS (a list of Snapchat member ids, or "*" for everyone) and BLOCKED_MEMBERS (always refused).
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { handle } from "./auth.js";
 import { writesDisabled } from "./access.js";

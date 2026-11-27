@@ -90,7 +90,8 @@ test("the server reads its limits from SNAP_ENV_FILE: a bad value there stops it
   assert.equal(run(good).status, 0);
 });
 
-test("credential and log files of any account are git-ignored, the example is not", () => {
+// Needs a git checkout (a copy made from a tarball or `git archive` has no .git).
+test("credential and log files of any account are git-ignored, the example is not", { skip: !existsSync(join(ROOT, ".git")) && "not a git checkout" }, () => {
   const r = spawnSync("git", ["check-ignore", "--no-index", ".env", ".env.account2", ".env.account2.log.jsonl", "changes.log.jsonl"], { cwd: ROOT, encoding: "utf8" });
   assert.deepEqual(r.stdout.trim().split("\n"), [".env", ".env.account2", ".env.account2.log.jsonl", "changes.log.jsonl"]);
   assert.equal(spawnSync("git", ["check-ignore", "--no-index", "-q", ".env.example"], { cwd: ROOT }).status, 1, ".env.example stays tracked");

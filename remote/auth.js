@@ -127,7 +127,7 @@ export async function handle(req, env) {
       const access = memberAccess(env, memberId);
       if (!access.allowed) {
         if (access.reason === "blocked") return page("Not available", "<h1>Not available</h1><p>This sign-in cannot be used with this service. If you think this is a mistake, see the Support link below.</p>", { headers: clear, status: 403 });
-        return page("Not approved", `<h1>Not approved yet</h1><p>This service is a private test. If you should have access, send the owner this code: <strong>${esc(memberId)}</strong></p>`, { headers: clear, status: 403 });
+        return page("Not approved", `<h1>Not approved yet</h1><p>Access is not enabled for this Snapchat sign-in. If you think it should be, send the owner this code: <strong>${esc(memberId)}</strong></p>`, { headers: clear, status: 403 });
       }
       const userId = await userIdFor(env, memberId);
       const writes = original.scope.includes("mcp:write");

@@ -14,7 +14,7 @@ const end = (() => { const ms = (offset[0] === "-" ? -1 : 1) * (Number(offset.sl
 const checks = [
   ["settings in .env", async () => { const miss = ["SNAP_CLIENT_ID", "SNAP_CLIENT_SECRET", "SNAP_REFRESH_TOKEN", "SNAP_AD_ACCOUNT_ID", "SNAP_PIXEL_ID", "SNAP_BRAND_PROFILE_ID"].filter((k) => !process.env[k]); if (miss.length) throw new Error("missing " + miss.join(", ")); return "all set"; }],
   ["token refresh", async () => { await client.accessToken(); return "ok"; }],
-  ["who am I", async () => { const me = (await client.request("GET", "/me")).me; return `${me.display_name} (${me.member_status})`; }],
+  ["who am I", async () => { const me = (await client.request("GET", "/me")).me; return `signed in (${me.member_status}); name not shown`; }],
   ["ad account", async () => { const a = (await client.request("GET", `/adaccounts/${acct}`)).adaccounts[0].adaccount; return `${a.name}, ${a.status}, ${a.currency}`; }],
   ["campaigns", async () => `${(await client.request("GET", `/adaccounts/${acct}/campaigns`, { query: { limit: 5 } })).campaigns.length} read`],
   ["audiences", async () => `${(await listSegments(client, acct)).length} segments`],

@@ -14,3 +14,17 @@ jobs:
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
       - run: npm test
+  # The hosted version in the local Workers runtime, against a fake Snapchat (sign-in, tools, approvals, approval page).
+  hosted-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm ci
+        working-directory: remote
+      - run: node remote/build-assets.mjs
+      - run: node remote/e2e.mjs
