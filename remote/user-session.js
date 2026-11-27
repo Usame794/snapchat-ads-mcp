@@ -185,6 +185,8 @@ export class UserSession extends DurableObject {
     });
     registerTools(server, client, {
       SNAP_TOOLSETS: "all",
+      // No spending caps of ours: each person decides, and approves every change on the approval page. HOSTED_LIMITS=on puts the defaults back.
+      ...(this.env.HOSTED_LIMITS === "on" ? {} : { SNAP_LIMITS: "off" }),
       SNAP_COMPACT: "1",
       SNAP_REQUEST_BUDGET: String(Math.max(40, this.requestCap() - 40)),
       SNAP_LOG_FILE: `${this.userId}/changes.jsonl`,

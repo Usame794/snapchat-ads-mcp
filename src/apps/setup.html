@@ -79,11 +79,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     const tile = (label, value) => el("div", { style: "background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 12px" }, el("div", { class: "sub" }, label), el("div", { style: "font-weight:700" }, value));
     const limits = el("div", { class: "card" }, el("div", { style: "font-weight:650;margin-bottom:8px" }, "Money limits in use"),
       el("div", { style: "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px" },
-        tile("Highest daily budget", money(L.max_daily_budget, cur)),
-        tile("Most added in 24 hours", money(L.max_added_per_24h, cur)),
-        tile("Most started in one change", money(L.max_started_per_call, cur)),
-        tile("Highest bid", money(L.max_bid, cur)),
-        tile("Biggest raise per step", L.max_increase_pct + "%"),
+        tile("Highest daily budget", L.no_caps ? "No cap" : money(L.max_daily_budget, cur)),
+        tile("Most added in 24 hours", L.no_caps ? "No cap" : money(L.max_added_per_24h, cur)),
+        tile("Most started in one change", L.no_caps ? "No cap" : money(L.max_started_per_call, cur)),
+        tile("Highest bid", L.no_caps ? "No cap" : money(L.max_bid, cur)),
+        tile("Biggest raise per step", L.no_caps ? "No cap" : L.max_increase_pct + "%"),
         tile("Mode", L.read_only ? "Read-only" : "Changes allowed after preview")),
       el("div", { class: L.human_approval === "elicit" ? "ok" : "warn", style: "margin-top:10px" }, L.human_approval === "elicit" ? "You are asked before every change." : "You are not asked before changes: the assistant can apply what it previewed. Turn on SNAP_HUMAN_APPROVAL=elicit to be asked."));
     root.append(banner, checks, limits);

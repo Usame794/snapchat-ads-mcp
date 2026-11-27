@@ -44,15 +44,20 @@ function readChoice(env, key, fallback, choices, errors) {
 const POLICIES = new WeakSet();
 const BOOL = { 1: true, true: true, yes: true, on: true, 0: false, false: false, no: false, off: false };
 const HARD_MAX = 1_000_000_000; // sanity bound for any amount, in account currency
+const NO_CAP_PCT = 1_000_000; // a percentage no real change reaches (SNAP_LIMITS=off)
 
 // Parses the safety settings. Throws one error listing every problem.
 export function loadPolicy(env = process.env) {
   if (env && typeof env === "object" && POLICIES.has(env)) return env;
   const errors = [];
+  // SNAP_LIMITS=off (the hosted connector): no spending caps of this server. The person decides, and approves each change on the
+  // approval page. Every other safety rule stays: previews, approval, everything created paused, ownership checks, the audit log.
+  // The lowest daily budget stays (it is Snap's own minimum). Amounts are only bounded by the sanity bound.
+  const noCaps = String(env.SNAP_LIMITS ?? "").trim().toLowerCase() === "off";
   const minDailyBudget = readNumber(env, "SNAP_MIN_DAILY_BUDGET", 5, { min: 0, max: HARD_MAX, exclusiveMin: true }, errors);
-  const maxDailyBudget = readNumber(env, "SNAP_MAX_DAILY_BUDGET", 1000, { min: 0, max: HARD_MAX, exclusiveMin: true }, errors);
-  const maxBid = readNumber(env, "SNAP_MAX_BID", 50, { min: 0, max: HARD_MAX, exclusiveMin: true }, errors);
-  const maxActivationDailyBudget = readNumber(env, "SNAP_MAX_ACTIVATION_DAILY_BUDGET", maxDailyBudget * 5, { min: 0, max: HARD_MAX, exclusiveMin: true }, errors);
+  const maxDailyBudget = noCaps ? HARD_MAX : readNumber(env, "SNAP_MAX_DAILY_BUDGET", 1000, { min: 0, max: HARD_MAX, exclusiveMin: true }, errors);
+  const maxBid = noCaps ? HARD_MAX : readNumber(env, "SNAP_MAX_BID", 50, { min: 0, max: HARD_MAX, exclusiveMin: true }, errors);
+  const maxActivationDailyBudget = noCaps ? HARD_MAX : readNumber(env, "SNAP_MAX_ACTIVATION_DAILY_BUDGET", maxDailyBudget * 5, { min: 0, max: HARD_MAX, exclusiveMin: true }, errors);
   // Market settings. There is deliberately no built-in default country or phone code: a wrong default would target the wrong
   // market or hash the wrong phone numbers without anyone noticing.
   const country = env.SNAP_DEFAULT_COUNTRY === undefined || String(env.SNAP_DEFAULT_COUNTRY).trim() === "" ? null : String(env.SNAP_DEFAULT_COUNTRY).trim().toLowerCase();
@@ -90,12 +95,13 @@ export function loadPolicy(env = process.env) {
     minDailyBudget,
     maxDailyBudget,
     maxBid,
-    maxIncreasePct: readNumber(env, "SNAP_MAX_BUDGET_INCREASE_PCT", 100, { min: 0, max: 1000 }, errors),
-    maxBidIncreasePct: readNumber(env, "SNAP_MAX_BID_INCREASE_PCT", 50, { min: 0, max: 1000 }, errors),
-    maxLifetimeBudget: readNumber(env, "SNAP_MAX_LIFETIME_BUDGET", maxDailyBudget * 30, { min: 0, max: HARD_MAX, exclusiveMin: true }, errors),
+    maxIncreasePct: noCaps ? NO_CAP_PCT : readNumber(env, "SNAP_MAX_BUDGET_INCREASE_PCT", 100, { min: 0, max: 1000 }, errors),
+    maxBidIncreasePct: noCaps ? NO_CAP_PCT : readNumber(env, "SNAP_MAX_BID_INCREASE_PCT", 50, { min: 0, max: 1000 }, errors),
+    maxLifetimeBudget: noCaps ? HARD_MAX : readNumber(env, "SNAP_MAX_LIFETIME_BUDGET", maxDailyBudget * 30, { min: 0, max: HARD_MAX, exclusiveMin: true }, errors),
+    limitsOff: noCaps,
     maxActivationDailyBudget,
     // Everything this server may add to the account's daily spend in any 24 hours: budgets it starts plus budget increases.
-    maxAddedDailyBudget24h: readNumber(env, "SNAP_MAX_ADDED_DAILY_BUDGET_24H", maxActivationDailyBudget * 2, { min: 0, max: HARD_MAX, exclusiveMin: true }, errors),
+    maxAddedDailyBudget24h: noCaps ? HARD_MAX : readNumber(env, "SNAP_MAX_ADDED_DAILY_BUDGET_24H", maxActivationDailyBudget * 2, { min: 0, max: HARD_MAX, exclusiveMin: true }, errors),
     maxResponseChars: readNumber(env, "SNAP_MAX_RESPONSE_CHARS", 100000, { min: 5000, max: 5_000_000, integer: true }, errors),
     approvalTtlSeconds: readNumber(env, "SNAP_APPROVAL_TTL_SECONDS", 600, { min: 30, max: 3600, integer: true }, errors),
     repeatWindowSeconds: readNumber(env, "SNAP_REPEAT_WINDOW_SECONDS", 600, { min: 0, max: 86400, integer: true }, errors),
