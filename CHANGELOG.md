@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.4 (2026-11-27)
 - **Hosted: no approval links by default; the page is something you can ask for.** Your AI shows a preview and your AI app's own permission prompt is your approval. On the sign-in page (when you allow changes) you can add the approval page for changes that spend money or delete things, or for every change. Everyone connected before now gets no links.
 - **More campaign types.** Lead generation (`snap_create_lead_form`, `snap_create_lead_creative`, goal `LEAD_FORM_SUBMISSIONS`), App Install and Deep Link ads (`snap_create_app_creative`, goal `APP_INSTALLS`), new goals `LANDING_PAGE_VIEW` and `STORY_OPENS`, and point-radius targeting (`circles`). Built from Snap's reference with mocked tests; not yet run on a live account.
 - **Story, Collection, App Install, Deep Link and Lead ads now have an ad squad to go in.** `snap_create_adsquad` takes `ad_type` (a Story or Collection ad could not be added to the web-link squads it used to create). Snap's goal and ad type table is checked before anything is sent, and `snap_create_ad` warns when the ad does not match its squad.
