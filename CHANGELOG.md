@@ -2,6 +2,7 @@
 
 ## Unreleased
 - README: install steps for Claude Code and Cursor, a "Who it is for" section and a "What the reports measure" table.
+- README and docs: a "Let your AI set it up" prompt with a setup guide file for AI assistants (`skills/ads-mcp-for-snapchat/SKILL.md`, also an Agent Skill), config for Codex, Gemini CLI, VS Code and Windsurf, and "free and open source" as a headline.
 
 ## 0.11.5 (2026-11-28)
 - README: the full tools table is back on the front page, grouped by purpose with launching campaigns and every ad format first (all 90 tools, kept complete by a test).
