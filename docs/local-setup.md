@@ -68,6 +68,25 @@ This is a local MCP server (stdio). Credentials stay in your `.env`; the AI app 
 ```
 Use the absolute path to `node` as `command` if the app cannot find it. The server reads `.env` from its own folder (an npm install reads `~/.ads-mcp-for-snapchat/.env`), so no secrets go in this file.
 
+**Other apps** (after `npx -y ads-mcp-for-snapchat setup` has connected your ad account, the server reads its settings from `~/.ads-mcp-for-snapchat/`, so no secret goes in these files). These formats come from each app's own documentation; we have tested Claude only, so tell us if one needs a fix.
+
+- **Cursor** `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json`, **Gemini CLI** `~/.gemini/settings.json`, **Windsurf** `~/.codeium/windsurf/mcp_config.json`, and **Claude Desktop** `claude_desktop_config.json` use the same entry:
+  ```json
+  { "mcpServers": { "snapchat-ads": { "command": "npx", "args": ["-y", "ads-mcp-for-snapchat"] } } }
+  ```
+- **VS Code (Copilot)** `.vscode/mcp.json` uses `servers` instead of `mcpServers`:
+  ```json
+  { "servers": { "snapchat-ads": { "type": "stdio", "command": "npx", "args": ["-y", "ads-mcp-for-snapchat"] } } }
+  ```
+- **Codex** `~/.codex/config.toml`:
+  ```toml
+  [mcp_servers.snapchat-ads]
+  command = "npx"
+  args = ["-y", "ads-mcp-for-snapchat"]
+  ```
+
+Restart the app after editing, then run `npx -y ads-mcp-for-snapchat verify` to check everything.
+
 **ChatGPT**: ChatGPT connects to *remote* MCP servers (an https URL) through its connectors / developer mode, not to local stdio programs. Use the [hosted version](hosted.md) for that (untested in ChatGPT so far; if it fails, please open an issue with the exact error). Do not expose the local server publicly: it can change real ad campaigns. Other desktop MCP clients that launch local stdio servers (Cursor, VS Code, Cline) work with the same `command` and `args` as above.
 
 ## Several ad accounts

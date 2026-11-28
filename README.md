@@ -6,7 +6,7 @@
 [![tests](https://github.com/Usame794/snapchat-ads-mcp/actions/workflows/test.yml/badge.svg)](https://github.com/Usame794/snapchat-ads-mcp/actions/workflows/test.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-An open-source [MCP](https://modelcontextprotocol.io) server for the Snapchat Marketing API. Use it **hosted (nothing to install)** or **on your own computer**, with Claude, ChatGPT and other MCP apps.
+A **free, open-source** [MCP](https://modelcontextprotocol.io) server for the Snapchat Marketing API. Use it **hosted (nothing to install)** or **on your own computer**, with Claude, ChatGPT and other MCP apps.
 
 > **Unofficial.** Not affiliated with or endorsed by Snap Inc. This tool can change real ad campaigns that spend real money. You use it at your own risk (see [LICENSE](LICENSE)). Review every preview before approving.
 
@@ -23,6 +23,7 @@ An open-source [MCP](https://modelcontextprotocol.io) server for the Snapchat Ma
 
 ## Why this one
 
+- **Free and open source.** MIT licensed, no subscription, and you can read every line of the code that touches your ad account.
 - **It can launch and change campaigns, not just read them.** Campaigns, ad squads, creatives, ads, budgets, bids, schedules, targeting, audiences and catalogs. 90 tools.
 - **Every change is previewed first.** You see what will change, then confirm. Nothing is sent before that.
 - **Everything new is created paused.** Enabling is a separate step, and the preview shows what would really start spending.
@@ -242,6 +243,16 @@ Prefer to keep everything on your own computer? See [running it locally](docs/lo
 | All 90 tools | yes | yes |
 | Spending caps | none: you decide, your AI app's prompt is the approval | yes, limits you set |
 | Pictures, videos, customer lists | from a public link or pasted values | from files in `~/SnapAds` |
+
+## Let your AI set it up
+
+Paste this into Claude Code, Cursor, Codex or any assistant that can read web pages and edit files:
+
+```text
+Set up Ads MCP for Snapchat for me by following https://raw.githubusercontent.com/Usame794/snapchat-ads-mcp/main/skills/ads-mcp-for-snapchat/SKILL.md
+```
+
+It checks whether you are already connected, asks whether you want the hosted connector or your own computer, adds the server to your app without touching your other servers, and checks that it works. It never asks you to paste a secret into the chat: signing in happens in your browser, and secrets are typed into the setup command in your own terminal. The same file is an [Agent Skill](https://agentskills.io), so your assistant can keep it as a guide to using the tools well.
 
 ## How safe is it?
 
