@@ -32,6 +32,7 @@ window.addEventListener("message", async (e) => {
   if (m.method === "ui/initialize") send({ id: m.id, result: { protocolVersion: "2026-01-26", hostInfo: { name: "fake", version: "1" }, hostCapabilities: {}, hostContext: { theme: window.cfg.theme, toolInfo: { tool: { name: window.cfg.tool } } } } });
   else if (m.method === "ui/notifications/initialized") { send({ method: "ui/notifications/tool-input", params: { arguments: window.cfg.input } }); send({ method: "ui/notifications/tool-result", params: window.cfg.result }); }
   else if (m.method === "tools/call") { try { send({ id: m.id, result: await window.callTool(m.params.name, m.params.arguments) }); } catch (err) { send({ id: m.id, error: { code: -32000, message: String(err.message) } }); } }
+  else if (m.method === "ui/message") { (window.messages = window.messages || []).push(m.params); if (window.cfg.messages === "accept") send({ id: m.id, result: {} }); else if (window.cfg.messages === "reject") send({ id: m.id, error: { code: -32601, message: "not supported" } }); }
   else if (m.method === "ui/notifications/size-changed") frame.style.height = Math.min(m.params.height, 900) + "px";
 });
 window.load = (html, cfg) => { window.cfg = cfg; frame.srcdoc = html; };
@@ -241,15 +242,46 @@ test("delete card: a blocked delete shows why and offers no way to delete", { sk
   await page.close();
 });
 
-test("start card: shows the account and progress, and a first-win tile runs its tool and ticks off", { skip }, async () => {
+const START = { connected: true, mode: "READ-ONLY: x", signed_in: { login: "Ad***" }, ad_account: { id: "a1", name: "Test account", currency: "USD", status: "ACTIVE" }, snapshot: { campaigns: { active: 1, paused: 2, total: 3 }, ad_squads: { active: 1, paused: 1, total: 2 } } };
+const startResult = { content: [{ type: "text", text: JSON.stringify(START) }], structuredContent: START };
+
+test("start card: audits and advice are asked in the chat, so Claude answers in its own reply (not inside the card)", { skip }, async () => {
   const t = await setup();
-  const start = { connected: true, mode: "CHANGES ALLOWED: x", signed_in: { login: "Ad***" }, ad_account: { id: "a1", name: "Test account", currency: "USD", status: "ACTIVE" }, snapshot: { campaigns: { active: 1, paused: 2, total: 3 }, ad_squads: { active: 1, paused: 1, total: 2 } } };
-  const result = { content: [{ type: "text", text: JSON.stringify(start) }], structuredContent: start };
-  const { page, frame } = await open(pageFor("start.html"), { tool: "snap_start_here", input: {}, result }, (n, a) => t.raw(n, a), "start");
+  const { page, frame } = await open(pageFor("start.html"), { tool: "snap_start_here", input: {}, result: startResult, messages: "accept" }, (n, a) => t.raw(n, a), "start-ask");
   await frame.getByText("Test account").first().waitFor({ timeout: 15000 });
   await frame.getByText(/2 of 8 done/).waitFor();
   await frame.getByRole("button", { name: "Run" }).first().click();
+  await frame.getByText(/Asked in the chat/).waitFor({ timeout: 15000 });
+  await frame.getByText(/3 of 8 done/).waitFor();
+  const messages = await page.evaluate(() => window.messages);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].role, "user");
+  assert.match(messages[0].content[0].text, /snap_dashboard/);
+  assert.ok(!(await page.evaluate(() => window.log)).includes("tools/call"), "the card did not run the tool itself");
+  await page.close();
+});
+
+test("start card: when the chat app cannot take a message, the tile runs the tool and shows a short line instead", { skip }, async () => {
+  const t = await setup();
+  const { page, frame } = await open(pageFor("start.html"), { tool: "snap_start_here", input: {}, result: startResult, messages: "reject" }, (n, a) => t.raw(n, a), "start-fallback");
+  await frame.getByText("Test account").first().waitFor({ timeout: 15000 });
+  await frame.getByRole("button", { name: "Run" }).first().click();
   await frame.getByText(/3 of 8 done/).waitFor({ timeout: 15000 });
+  assert.ok((await page.evaluate(() => window.log)).includes("tools/call"), "the tool ran in the card");
+  assert.equal(await frame.locator("pre").count(), 0);
+  assert.ok(!(await frame.locator("body").innerText()).includes('{"'), "no raw JSON in the card");
+  await page.close();
+});
+
+test("start card: finding by name answers in the card", { skip }, async () => {
+  const t = await setup();
+  const { page, frame } = await open(pageFor("start.html"), { tool: "snap_start_here", input: {}, result: startResult, messages: "accept" }, (n, a) => t.raw(n, a), "start-find");
+  await frame.getByText("Test account").first().waitFor({ timeout: 15000 });
+  await frame.getByLabel("Name to find").fill("Campaign");
+  await frame.getByRole("button", { name: "Find" }).click();
+  await frame.getByText(/4 of 8 done|3 of 8 done/).waitFor({ timeout: 15000 });
+  assert.equal(((await page.evaluate(() => window.messages)) ?? []).length, 0, "nothing was sent to the chat");
+  assert.ok((await page.evaluate(() => window.log)).includes("tools/call"), "the lookup ran in the card");
   await page.close();
 });
 

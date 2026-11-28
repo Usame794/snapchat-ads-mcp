@@ -78,7 +78,24 @@ input.q{min-height:36px;border:1px solid var(--border);border-radius:8px;backgro
       if (Array.isArray(data.items)) return data.items.length + " found" + (data.items[0] && data.items[0].name ? ": " + data.items.slice(0, 3).map((x) => x.name).join(", ") : "");
       if (Array.isArray(data.matches)) return data.matches.length + " found" + (data.matches[0] && data.matches[0].name ? ": " + data.matches.slice(0, 3).map((x) => x.name).join(", ") : "");
     }
-    return (text || "Done.").replace(/\s+/g, " ").slice(0, 220);
+    // Never show raw JSON in a tile: if there is no plain sentence, say so.
+    const t = (text || "Done.").replace(/\s+/g, " ").trim();
+    return /^[\[{]/.test(t) ? "Done. Ask in the chat to explain the result." : t.slice(0, 220);
+  }
+
+  // Quick things (connecting, choosing the account, finding by name) answer in the card. Audits and advice (performance, delivery, tracking,
+  // budget) need room, so their answer belongs in Claude's reply: post the question into the chat and let Claude run the tool and answer.
+  // If the chat app cannot take a message from a card, run the tool here instead and show a short line.
+  async function ask(key, prompt, tool, args) {
+    state.busy[key] = true; render();
+    try {
+      await window.snapApp.sendMessage(prompt);
+      state.done[key] = true; state.out[key] = "Asked in the chat. The answer appears there.";
+      state.busy[key] = false; render();
+    } catch (e) {
+      state.busy[key] = false;
+      await runTile(key, tool, args);
+    }
   }
 
   async function runTile(key, tool, args) {
@@ -107,11 +124,11 @@ input.q{min-height:36px;border:1px solid var(--border);border-radius:8px;backgro
       tile("connect", "Connect Snapchat", connected ? "Signed in" + (d.signed_in && d.signed_in.login ? " as " + d.signed_in.login : "") + "." : (d.problem || "Not connected."), null),
       tile("account", "Choose your ad account", acct ? (acct.name || acct.id) + (acct.currency ? " \u00b7 " + acct.currency : "") : "Pick the account to work in.", null,
         null, !acct && d.choose_from ? el("div", { class: "chips" }, ...d.choose_from.slice(0, 6).map((a) => el("button", { type: "button", class: "chip", onclick: () => runTile("account", "snap_connect", { ad_account_name: a.name }).then(() => window.snapApp.run("snap_start_here", {}).then((r) => { if (r.ok) { state.d = r.data; render(); } })) }, a.name))) : null),
-      tile("perf", "See performance", "Spend, results and pacing for this account.", "Run", () => runTile("perf", "snap_dashboard", {})),
-      tile("deliv", "Why isn\u2019t it delivering?", "Checks active ad squads that are not spending.", "Run", () => runTile("deliv", "snap_delivery_check", {})),
+      tile("perf", "See performance", "Spend, results and pacing for this account.", "Run", () => ask("perf", "Use snap_dashboard and tell me how my account is doing: one sentence first, then at most 5 short bullets, then one next step.", "snap_dashboard", {})),
+      tile("deliv", "Why isn\u2019t it delivering?", "Checks active ad squads that are not spending.", "Run", () => ask("deliv", "Use snap_delivery_check and tell me which active ad squads are not spending and why: one sentence first, then at most 5 short bullets, then one next step.", "snap_delivery_check", {})),
       tile("find", "Find by name", "Search campaigns, squads and ads. Arabic works.", "Find", () => { const v = (qInput.value || "").trim(); if (v) runTile("find", "snap_find", { query: v }); }, qInput),
-      tile("track", "Check tracking", "Is your pixel healthy and firing?", "Run", () => runTile("track", "snap_pixel_health", {})),
-      tile("budget", "Where to move budget", "Suggestions you can approve one by one.", "Run", () => runTile("budget", "snap_budget_advice", {})),
+      tile("track", "Check tracking", "Is your pixel healthy and firing?", "Run", () => ask("track", "Use snap_pixel_health and tell me whether my pixel and conversion tracking are healthy: one sentence first, then at most 5 short bullets, then one next step.", "snap_pixel_health", {})),
+      tile("budget", "Where to move budget", "Suggestions you can approve one by one.", "Run", () => ask("budget", "Use snap_budget_advice and tell me where I could move budget: one sentence first, then at most 5 short bullets, then ask which suggestion I want to apply.", "snap_budget_advice", {})),
       tile("create", "Create something", "Everything starts paused, with a preview first.", null, null, el("div", { class: "say" }, "Say: ", el("code", null, "Create a paused test campaign called \u2026"))),
     ];
     const total = tiles.length, n = Object.keys(state.done).filter((k) => state.done[k]).length;
