@@ -50,3 +50,16 @@ test("a budget far above the old caps previews fine with limits off, and is refu
   assert.ok(on.isError);
   assert.match(on.content[0].text, /absolute limit|SNAP_MAX_DAILY_BUDGET/);
 });
+
+test("read-only: a refused change and a preview both say what the person can do, using the hint when there is one", async () => {
+  const hint = "Remove the connector and sign in again with Allow changes ticked.";
+  const t = await setup({ SNAP_READ_ONLY: "1", SNAP_READ_ONLY_HINT: hint });
+  const args = { entity: "adsquad", id: "s1", daily_budget: 30 };
+  const preview = await t.call(args);
+  assert.match(preview.content[0].text, /This connection is in read-only mode: this preview cannot be applied\. Remove the connector/);
+  const confirm = await t.call({ ...args, confirm: true, approval_token: "apr_x" });
+  assert.ok(confirm.isError);
+  assert.match(confirm.content[0].text, /read-only mode, so nothing was sent\. Remove the connector/);
+  const plain = await (await setup({ SNAP_READ_ONLY: "1" })).call(args);
+  assert.match(plain.content[0].text, /Set SNAP_READ_ONLY=0 to allow changes/);
+});

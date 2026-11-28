@@ -10,7 +10,7 @@ You are helping a person connect their own Snapchat ad account to their AI app. 
 ## Ground rules
 
 - **Never ask the person to paste a password, token or client secret into the chat,** and never write one into a file in a project or repository. Sign-in happens in their browser; secrets are typed into the setup command in their own terminal.
-- **Start read-only.** Allow changes only when the person asks to launch or edit things.
+- **Ask whether they want to launch and edit things or only look.** On the hosted sign-in page "Allow changes" is ticked by default: leave it ticked if they want to launch or edit, and tell them to untick it if they only want to look. For a local setup, answer the safety question the same way (read-only if they only want to look).
 - Keep the person's permission prompt **on** for tools that change things.
 - This project is unofficial and not made by Snap Inc.
 
@@ -38,7 +38,7 @@ The address is `https://ads-mcp-remote.ads-mcp.workers.dev/mcp`.
 - **Claude (app or web):** you cannot do this for them. Tell them: Settings, Connectors, **Add custom connector**, name `Ads MCP for Snapchat`, paste the address, press Connect.
 - **ChatGPT:** you cannot do this for them. Point them to https://github.com/Usame794/snapchat-ads-mcp/blob/main/docs/chatgpt.md and say it is untested.
 
-Then the person presses **Connect**, signs in with the Snapchat login they use for Ads Manager, and finishes in one tab within a few minutes. On the sign-in page, "allow changes" is off by default: leave it off unless they want to launch or edit.
+Then the person presses **Connect**, signs in with the Snapchat login they use for Ads Manager, and finishes in one tab within a few minutes. On the sign-in page "Allow changes" is ticked by default: leave it ticked if they want to launch or edit, and untick it if they only want to look. It cannot be changed later without removing the connector and signing in again.
 
 ## 3b. On their own computer
 
@@ -47,7 +47,7 @@ Then the person presses **Connect**, signs in with the Snapchat login they use f
    ```
    npx -y ads-mcp-for-snapchat setup
    ```
-   They choose **1. Shared login** (easiest, no OAuth app) or their own OAuth app, log in with Snapchat in the browser, pick the ad account, and keep the safety question on read-only.
+   They choose **1. Shared login** (easiest, no OAuth app) or their own OAuth app, log in with Snapchat in the browser, pick the ad account, and answer the safety question (read-only if they only want to look, otherwise allow changes).
 3. Add the server to their app. Claude Code is added by `setup`. For others merge this into their config, keeping their other servers:
    - Cursor `~/.cursor/mcp.json`, Gemini CLI `~/.gemini/settings.json`, Windsurf `~/.codeium/windsurf/mcp_config.json`, Claude Desktop `claude_desktop_config.json`:
      ```json

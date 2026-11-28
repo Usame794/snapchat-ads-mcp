@@ -229,7 +229,7 @@ https://ads-mcp-remote.ads-mcp.workers.dev/mcp
 
 - **Any other app that supports remote MCP servers with sign-in** uses the same address. Only Claude has been tested so far.
 
-**2. Sign in with Snapchat.** Press **Connect** and use the Snapchat login you use for Ads Manager. It starts **read-only**. Tick "allow changes" on that page when you want to launch or edit things.
+**2. Sign in with Snapchat.** Press **Connect** and use the Snapchat login you use for Ads Manager. "Allow changes" is **ticked by default**, so you can launch and edit from the start. Untick it if you only want to look: that choice is fixed for the connection, and to change it you remove the connector and sign in again.
 
 **3. Say:** `Use snap_start_here`. Pick your ad account by name, then ask anything from the lists above.
 

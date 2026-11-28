@@ -196,7 +196,7 @@ export class UserSession extends DurableObject {
       SNAP_AD_ACCOUNT_ID: this.setting("account") ?? "",
       SNAP_BRAND_PROFILE_ID: this.setting("profile") ?? "",
       SNAP_ACCOUNT_CURRENCY: this.setting("currency") ?? "",
-      ...(writes ? {} : { SNAP_READ_ONLY: "1" }),
+      ...(writes ? {} : { SNAP_READ_ONLY: "1", SNAP_READ_ONLY_HINT: "This connection is read-only because \"Allow changes\" was off when you signed in. To launch or change things, remove the connector in your AI app, add it again and leave \"Allow changes\" ticked on the sign-in page. A new chat is not enough." }),
     }, { approvals: new PersistentApprovalStore(this.ctx.storage.sql), externalApproval: writes && outsideApprovalOn(this.env) && approvalMode !== "none" ? Object.assign(this.outside(), { mode: approvalMode }) : null, hosted: true });
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     await server.connect(transport);

@@ -58,3 +58,14 @@ test("snap_start_here through the server", async () => {
   assert.ok(r.data.snapshot.campaigns.total >= 2);
   assert.ok(!JSON.stringify(r.data).includes("Tester"), "no raw name");
 });
+
+test("start here: a read-only connection says how to get changes (the hint becomes the card's warning), and the changes-allowed text matches the caps", async () => {
+  const ro = await startHere(fake(), { cfg: { account: "a1" }, policy: { ...policy(), readOnly: true, readOnlyHint: "Remove the connector and sign in again with Allow changes ticked." }, listAdAccounts: accounts });
+  assert.match(ro.mode, /^READ-ONLY/);
+  assert.equal(ro.warning, "Remove the connector and sign in again with Allow changes ticked.");
+  const rw = await startHere(fake(), { cfg: { account: "a1" }, policy: { ...policy(), readOnly: false, limitsOff: true }, listAdAccounts: accounts });
+  assert.match(rw.mode, /^CHANGES ALLOWED.*no spending cap/);
+  assert.doesNotMatch(rw.mode, /spending limits apply/);
+  const rw2 = await startHere(fake(), { cfg: { account: "a1" }, policy: { ...policy(), readOnly: false }, listAdAccounts: accounts });
+  assert.match(rw2.mode, /spending limits apply/);
+});
