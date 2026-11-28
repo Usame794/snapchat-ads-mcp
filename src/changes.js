@@ -5,6 +5,7 @@ import { DATA_DIR } from "./env.js";
 import { checkBid, checkDailyBudget, loadPolicy } from "./policy.js";
 import { readLogStrict, remember } from "./audit-log.js";
 import { stabilizeState } from "./approval.js";
+import { checkStrategyGoal } from "./bid-strategy.js";
 
 export const LOG_FILE = join(DATA_DIR, "changes.log.jsonl");
 
@@ -57,15 +58,26 @@ export function planExcludeSegments(current, segmentIds) {
   return { patch: { targeting }, summary: `exclude segments ${toAdd.join(", ")}` };
 }
 
-// Switch between the two strategies that carry a bid: max bid and target cost. Switching TO one of them from auto-bid is allowed
-// (it adds a cap). Switching to auto-bid is not offered: it would remove the bid cap, which this server never does.
-export const BID_STRATEGIES = ["LOWEST_COST_WITH_MAX_BID", "TARGET_COST"];
+// Switch between all three bid strategies: max bid, target cost, or auto-bid (Snap decides, no bid). Going to auto-bid removes the
+// bid cap, so the preview says so; the daily budget still limits what can be spent.
+export const BID_STRATEGIES = ["LOWEST_COST_WITH_MAX_BID", "TARGET_COST", "AUTO_BID"];
 export function planBidStrategy(current, { strategy, bid }, env = process.env, { history } = {}) {
   const policy = loadPolicy(env);
-  if (!BID_STRATEGIES.includes(strategy)) throw new Error(`strategy must be ${BID_STRATEGIES.join(" or ")}. Switching to auto-bid removes the bid cap, so it is not offered here; do it in Ads Manager.`);
-  if (!(bid > 0)) throw new Error("bid is required (account currency): the max bid, or the target cost");
+  if (!BID_STRATEGIES.includes(strategy)) throw new Error(`strategy must be ${BID_STRATEGIES.join(", ")}`);
   const nowStrategy = current.bid_strategy ?? (current.auto_bid ? "AUTO_BID" : "LOWEST_COST_WITH_MAX_BID");
   const before = current.bid_micro != null ? unmicro(current.bid_micro) : null;
+  checkStrategyGoal(strategy, current.optimization_goal);
+  if (strategy === "TARGET_COST" && current.skadnetwork_properties?.status === "ENROLLED") throw new Error("This ad squad is enrolled in SKAdNetwork tracking, where Snap does not offer a target cost. Use a max bid.");
+  if (strategy === "AUTO_BID") {
+    if (bid != null) throw new Error("bid is not used with AUTO_BID; leave it out");
+    if (nowStrategy === "AUTO_BID") throw new Error("This ad squad is already on auto-bid");
+    // bid_micro is kept in the patch (as null) so the change log remembers the earlier bid and an undo can put it back.
+    const patch = { bid_strategy: "AUTO_BID", bid_micro: null };
+    if ("auto_bid" in current) patch.auto_bid = true;
+    if ("target_bid" in current) patch.target_bid = false;
+    return { patch, summary: `bid strategy ${nowStrategy}${before != null ? ` (${before})` : ""} -> AUTO_BID (no bid)`, note: "Auto-bid removes the bid cap: Snap picks the bid to spend the daily budget as efficiently as it can, so the cost per result can be higher than your old bid. The daily budget still limits the spend. You can switch back to a max bid or a target cost, or undo this." };
+  }
+  if (!(bid > 0)) throw new Error("bid is required (account currency): the max bid, or the target cost");
   if (nowStrategy === strategy && before === bid) throw new Error("The bid strategy and bid are already those values");
   checkBid(policy, { before, value: bid, windowStart: before == null ? null : windowStart(history, current, "bid_micro"), what: strategy === "TARGET_COST" ? "Target cost" : "Max bid" });
   const patch = { bid_strategy: strategy, bid_micro: micro(bid) };
@@ -222,7 +234,8 @@ export function readLog(limit = 20, file = LOG_FILE) {
 // True when everything in `patch` is present in `actual`. Objects: patch keys must match recursively; arrays: every patch
 // element must match some element of the actual array. Extra fields or reordering in `actual` are fine.
 export function containsDeep(actual, patch) {
-  if (patch === null || typeof patch !== "object") return JSON.stringify(actual) === JSON.stringify(patch);
+  if (patch === null) return actual == null; // a field that was cleared reads back as null or missing
+  if (typeof patch !== "object") return JSON.stringify(actual) === JSON.stringify(patch);
   if (Array.isArray(patch)) return Array.isArray(actual) && patch.every((p) => actual.some((a) => containsDeep(a, p)));
   if (actual === null || typeof actual !== "object") return false;
   return Object.entries(patch).every(([k, v]) => containsDeep(actual[k], v));
@@ -233,11 +246,11 @@ const canonical = (x) => JSON.stringify(x, (_k, v) => (v && typeof v === "object
 // Step 1: read the item and plan the change (throws when the change is not allowed). Nothing is sent.
 export async function prepareChange({ client, entity, id, plan }) {
   const current = await client.getEntity(entity, id);
-  const { patch, summary } = plan(current);
-  return { entity, id, current, patch, summary, label: `${entity} ${id} (${current.name ?? "unnamed"})` };
+  const { patch, summary, note } = plan(current);
+  return { entity, id, current, patch, summary, note, label: `${entity} ${id} (${current.name ?? "unnamed"})` };
 }
 
-export const previewOf = (p) => ({ applied: false, dry_run: true, target: p.label, change: p.summary, note: "Nothing was sent. Re-run with confirm=true to apply." });
+export const previewOf = (p) => ({ applied: false, dry_run: true, target: p.label, change: p.summary, ...(p.note ? { heads_up: p.note } : {}), note: "Nothing was sent. Re-run with confirm=true to apply." });
 
 // Step 2: send exactly the prepared change, read it back, and record it. Once the update is accepted this never throws:
 // a failed read-back or a failed log write is reported in the result, so an applied change is never mistaken for a failure.
@@ -258,7 +271,8 @@ export async function executeChange({ client, prepared, logFile, logExtra }) {
     verifyError = e.message;
   }
   const keys = Object.keys(patch);
-  const verified = after ? keys.every((k) => containsDeep(after[k], patch[k])) : false;
+  // With auto-bid there is no bid: a leftover bid_micro that Snap still shows is not a failed change.
+  const verified = after ? keys.filter((k) => !(k === "bid_micro" && patch.bid_strategy === "AUTO_BID")).every((k) => containsDeep(after[k], patch[k])) : false;
   const before = Object.fromEntries(keys.map((k) => [k, current[k] === undefined ? null : current[k]]));
   const afterState = after ? Object.fromEntries(keys.map((k) => [k, after[k] === undefined ? null : after[k]])) : null;
   let logError;
@@ -298,9 +312,9 @@ export function planUndo(entry, current, { force = false, env = process.env, his
   if (!keys.length || !entry.before || typeof entry.before !== "object") throw new Error("That log entry has nothing that can be undone");
   const foreign = keys.filter((k) => !UNDOABLE_FIELDS.includes(k));
   if (foreign.length) throw new Error(`That log entry touches ${foreign.join(", ")}, which this server never edits; refusing to restore it.`);
-  // An undo never restores auto-bid (that would remove the bid cap), whatever a log entry claims.
-  if (keys.includes("bid_strategy") && !BID_STRATEGIES.includes(entry.before.bid_strategy)) throw new Error("That log entry would restore a bid strategy other than max bid or target cost (which would remove the bid cap); refusing.");
-  if (keys.includes("bid_strategy") && !(typeof entry.before.bid_micro === "number" && entry.before.bid_micro > 0)) throw new Error("That log entry has no valid earlier bid for the bid strategy; refusing.");
+  // An undo only restores a bid strategy this server can set, and (unless it was auto-bid) the bid that went with it.
+  if (keys.includes("bid_strategy") && !BID_STRATEGIES.includes(entry.before.bid_strategy)) throw new Error("That log entry would restore a bid strategy this server does not set (max bid, target cost or auto-bid); refusing.");
+  if (keys.includes("bid_strategy") && entry.before.bid_strategy !== "AUTO_BID" && !(typeof entry.before.bid_micro === "number" && entry.before.bid_micro > 0)) throw new Error("That log entry has no valid earlier bid for the bid strategy; refusing.");
   for (const k of ["cap_and_exclusion_config", "ad_scheduling_config", "placement_v2"]) {
     if (keys.includes(k) && entry.before[k] != null && (typeof entry.before[k] !== "object" || Array.isArray(entry.before[k]))) throw new Error(`That log entry has no valid earlier ${k}; refusing.`);
   }
@@ -322,7 +336,8 @@ export function planUndo(entry, current, { force = false, env = process.env, his
     });
     if (moved.length) throw new Error(`${moved.join(", ")} was changed again after this edit (or cannot be checked), so undoing it could overwrite newer work. Use force=true only if that is what you want.`);
   }
-  const missing = keys.filter((k) => entry.before[k] === null || entry.before[k] === undefined);
+  // An auto-bid squad has no bid, so a "no earlier bid" is exactly what restoring auto-bid means.
+  const missing = keys.filter((k) => (entry.before[k] === null || entry.before[k] === undefined) && !(k === "bid_micro" && entry.before.bid_strategy === "AUTO_BID"));
   if (missing.length) throw new Error(`${missing.join(", ")} did not exist before this edit, so it cannot be undone automatically`);
   const patch = Object.fromEntries(keys.map((k) => [k, entry.before[k]]));
   // An undo is a change like any other: putting money back up goes through the same limits. (Re-enabling is checked by the

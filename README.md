@@ -64,7 +64,7 @@ Build a campaign from scratch, always created paused. Squads target by country, 
 | Tool | What it does |
 |---|---|
 | `snap_create_campaign` | create a new empty campaign, paused |
-| `snap_create_adsquad` | create a new purchase-optimized web ad squad (max bid or auto-bid, interests, device OS, buyer exclusions), paused |
+| `snap_create_adsquad` | create a new purchase-optimized web ad squad (max bid, target cost or auto-bid, interests, device OS, buyer exclusions), paused |
 | `snap_create_creative`, `snap_create_ad` | creative from an image or video: WEB_VIEW (swipe-up link) or SNAP_AD (the Snap only); ad from a creative, its type taken from the creative (paused) |
 
 ### Every ad format
@@ -111,7 +111,7 @@ Pause, enable, change budgets, bids, targeting, schedules and placements. Undo a
 |---|---|
 | `snap_set_frequency_cap` | write (preview + approval): at most N impressions per person per N hours/days, or clear it |
 | `snap_set_ad_schedule` | write (preview + approval): which hours of which days ads run; Snap allows it only on lifetime-budget ad squads |
-| `snap_set_bid_strategy` | write (preview + approval): switch an ad squad between max bid and target cost with a new bid, inside the bid limits. Switching TO auto-bid is not offered (it removes the bid cap). |
+| `snap_set_bid_strategy` | write (preview + approval): switch an ad squad between max bid, target cost and auto-bid (no bid; the preview says it removes the bid cap), with a new bid for the first two, inside the bid limits. Snap's goal rules for each strategy are checked. |
 | `snap_set_placement` | write (preview + approval): automatic, or custom positions (Discover feed, Camera, Spotlight, Stories...). Undo works when a placement was set before. |
 | `snap_set_status` | pause / enable one item (`id`) or up to 20 (`ids`; skips items already in that state, warns when a parent is paused) |
 | `snap_set_daily_budget`, `snap_set_bid`, `snap_rename` | edit. `snap_set_daily_budget` also takes `adsquad_ids` with `mode` set or scale for up to 20 ad squads; `snap_rename` takes `ids` with `find` and `replace` for up to 20 items |

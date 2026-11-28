@@ -46,7 +46,12 @@ test("ad squad builder: exclusions, interests, device, auto-bid", () => {
   assert.equal(auto.bid_strategy, "AUTO_BID");
   assert.equal("bid_micro" in auto, false);
   assert.throws(() => buildAdSquad({ ...ok, bid: undefined }), /bid must be/);
-  assert.throws(() => buildAdSquad({ ...ok, bidStrategy: "TARGET_COST" }), /bid_strategy/);
+  const target = buildAdSquad({ ...ok, bidStrategy: "TARGET_COST" });
+  assert.deepEqual([target.bid_strategy, target.bid_micro], ["TARGET_COST", 2_000_000], "a target-cost squad carries its target as the bid");
+  assert.throws(() => buildAdSquad({ ...ok, bid: undefined, bidStrategy: "TARGET_COST" }), /a target-cost squad/);
+  assert.throws(() => buildAdSquad({ ...ok, bidStrategy: "TARGET_COST", optimizationGoal: "IMPRESSIONS" }), /TARGET_COST does not work with the goal IMPRESSIONS/);
+  assert.throws(() => buildAdSquad({ ...ok, bid: undefined, bidStrategy: "AUTO_BID", optimizationGoal: "LEAD_FORM_SUBMISSIONS", pixelId: undefined }), /AUTO_BID does not work with the goal LEAD_FORM_SUBMISSIONS/);
+  assert.throws(() => buildAdSquad({ ...ok, bidStrategy: "SOMETHING" }), /bid_strategy must be/);
   assert.throws(() => buildAdSquad({ ...ok, osType: "WINDOWS" }), /os_type/);
   assert.throws(() => buildAdSquad({ ...ok, interests: ["nope"] }), /SLC_11/);
 });

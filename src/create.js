@@ -1,5 +1,6 @@
 // Creating a campaign from scratch and uploading media files. Everything is created PAUSED / unattached.
 import { openSync, closeSync, readSync, readFileSync, statSync } from "node:fs";
+import { checkStrategyGoal } from "./bid-strategy.js";
 import { basename, extname } from "node:path";
 import { logChange } from "./changes.js";
 import { checkBid, checkDailyBudget, loadPolicy } from "./policy.js";
@@ -187,10 +188,12 @@ export function buildAdSquad({ campaignId, name, dailyBudget, bid, bidStrategy =
   if (n.length < 3) throw new Error("name must be at least 3 characters");
   if (!(dailyBudget >= policy.minDailyBudget)) throw new Error(`daily_budget must be at least ${policy.minDailyBudget} (account currency)`);
   checkDailyBudget(policy, { value: dailyBudget, what: "daily_budget" });
-  if (!["LOWEST_COST_WITH_MAX_BID", "AUTO_BID"].includes(bidStrategy)) throw new Error("bid_strategy must be LOWEST_COST_WITH_MAX_BID or AUTO_BID");
-  if (bidStrategy === "LOWEST_COST_WITH_MAX_BID" && !(bid > 0)) throw new Error("bid must be greater than 0 for a max-bid squad");
-  if (bidStrategy === "LOWEST_COST_WITH_MAX_BID") checkBid(policy, { value: bid, what: "bid" });
+  if (!["LOWEST_COST_WITH_MAX_BID", "AUTO_BID", "TARGET_COST"].includes(bidStrategy)) throw new Error("bid_strategy must be LOWEST_COST_WITH_MAX_BID (a max bid), TARGET_COST (a target cost per result) or AUTO_BID (no bid)");
+  const carriesBid = bidStrategy !== "AUTO_BID";
+  if (carriesBid && !(bid > 0)) throw new Error(`bid must be greater than 0 for ${bidStrategy === "TARGET_COST" ? "a target-cost" : "a max-bid"} squad`);
+  if (carriesBid) checkBid(policy, { value: bid, what: bidStrategy === "TARGET_COST" ? "target cost" : "bid" });
   if (bidStrategy === "AUTO_BID" && bid != null) throw new Error("bid is not used with AUTO_BID; leave it out");
+  checkStrategyGoal(bidStrategy, optimizationGoal);
   if (!AD_SQUAD_GOALS.includes(optimizationGoal)) throw new Error(`goal must be one of ${AD_SQUAD_GOALS.join(", ")}`);
   const adType = childAdType ?? defaultAdType(optimizationGoal);
   if (!SQUAD_AD_TYPES.includes(adType)) throw new Error(`ad_type must be one of ${SQUAD_AD_TYPES.join(", ")}`);
@@ -218,7 +221,7 @@ export function buildAdSquad({ campaignId, name, dailyBudget, bid, bidStrategy =
     daily_budget_micro: Math.round(dailyBudget * 1_000_000),
     start_time: now,
   };
-  if (bidStrategy === "LOWEST_COST_WITH_MAX_BID") squad.bid_micro = Math.round(bid * 1_000_000);
+  if (carriesBid) squad.bid_micro = Math.round(bid * 1_000_000);
   return squad;
 }
 
