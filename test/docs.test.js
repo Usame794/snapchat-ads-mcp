@@ -37,3 +37,12 @@ test("SECURITY.md lists the outside addresses the server contacts", () => {
   const allowed = ["adsapi.snapchat.com", "accounts.snapchat.com", "tr.snapchat.com", "businessapi.snapchat.com", "ad-preview.snapchat.com", "ads-interfaces.sc-cdn.net", "snap.com", "developers.snap.com"];
   assert.deepEqual([...hosts].filter((h) => !allowed.includes(h) && !h.endsWith("example.com") && !h.endsWith("example")), [], "a new outside address must be reviewed and added to SECURITY.md");
 });
+
+test("the README's tools-at-a-glance section lists every tool the server offers", async () => {
+  const t = await setup();
+  const names = (await t.client.listTools()).tools.map((x) => x.name);
+  await t.close();
+  const readme = read("README.md");
+  const section = readme.slice(readme.indexOf("## What it can do"), readme.indexOf("## Get started"));
+  assert.deepEqual(names.filter((n) => !section.includes(`\`${n}\``)), [], "add the tool to a row of the README's tools at a glance");
+});
