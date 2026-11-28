@@ -31,6 +31,28 @@ An open-source [MCP](https://modelcontextprotocol.io) server for the Snapchat Ma
 - **Each account's own time zone,** including clock changes, so "yesterday" means yesterday where the account is.
 - **Open source (MIT) and tested:** over 570 automated tests that never touch a real account.
 
+## Who it is for
+
+- **Brands and in-house marketers** who want answers in plain words instead of clicking through Ads Manager: "Why did spend drop on Tuesday?", "Is anything rejected?".
+- **Agencies and freelancers** running several ad accounts: pick the account by name, check pacing and billing across them, and launch or copy what works.
+- **App marketers and lead generation teams:** App Install, Deep Link and lead form ads, with customer-list and lookalike audiences.
+- **Developers** who want a tested, readable MCP server for the Snapchat Marketing API to build on, or to run on their own machine.
+
+## What the reports measure
+
+All money is in the ad account's own currency, with no conversion. Purchases are Snap-attributed conversions, not store orders, and every report says which attribution window it used.
+
+| Measure | Where you find it |
+|---|---|
+| Spend, impressions, **swipes** (swipe-ups) and the **swipe rate** | `snap_dashboard`, `snap_report` |
+| **Purchases**, purchase value, **ROAS** and **cost per purchase** | `snap_dashboard`, `snap_report`; `snap_blended_roas` compares Snap's revenue with your store's |
+| **Frequency** | `snap_report`; `snap_creative_fatigue` uses it to find tired ads |
+| Video views and any other metric Snap offers | `snap_get_stats` takes the metric names you ask for (raw numbers, spend in micro-currency) |
+| **Pacing**: today's spend vs budget, month to date, projected month | `snap_spend_pacing`, `snap_dashboard` |
+| By **day**, **hour of the day**, two **time windows side by side**, or by **country, gender, age, region** | `snap_report` (`daily`, `hourly`, `compare`, `audience`) |
+| The funnel: impressions, swipes, views, add to cart, checkout, purchases, with the weakest step | `snap_funnel` |
+| Very large reports | `snap_report_async_start`, `snap_report_async_status`, `snap_report_async_download` |
+
 ## What it can do: all 90 tools
 
 Everything here works on both the hosted connector and your own computer. Anything that changes something is **previewed first and created paused**, and needs your confirmation. The first rows are the ones people ask about most: launching campaigns and every ad format.
@@ -185,6 +207,25 @@ https://ads-mcp-remote.ads-mcp.workers.dev/mcp
 
 - **Claude:** Settings, Connectors, **Add custom connector**. Name it `Ads MCP for Snapchat` and paste the address.
 - **ChatGPT:** Settings, Apps, Advanced settings, **Developer mode**, then create a connector with that address and OAuth. [Full steps](docs/chatgpt.md) (not tested yet, so tell us how it goes).
+- **Claude Code:** run this, then type `/mcp` inside Claude Code and choose **Authenticate** to sign in with Snapchat:
+
+  ```bash
+  claude mcp add --transport http snapchat-ads https://ads-mcp-remote.ads-mcp.workers.dev/mcp
+  ```
+
+- **Cursor:** add this to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one project). When Cursor shows **Needs authentication**, click **Connect** and sign in with Snapchat:
+
+  ```json
+  {
+    "mcpServers": {
+      "snapchat-ads": {
+        "url": "https://ads-mcp-remote.ads-mcp.workers.dev/mcp"
+      }
+    }
+  }
+  ```
+
+- **Any other app that supports remote MCP servers with sign-in** uses the same address. Only Claude has been tested so far.
 
 **2. Sign in with Snapchat.** Press **Connect** and use the Snapchat login you use for Ads Manager. It starts **read-only**. Tick "allow changes" on that page when you want to launch or edit things.
 
