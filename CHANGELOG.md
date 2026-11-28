@@ -2,6 +2,7 @@
 
 ## Unreleased
 - **Start card: audits and advice answer in Claude's reply.** The "See performance", "Why isn't it delivering?", "Check tracking" and "Where to move budget" buttons now post the question into the chat, so Claude runs the tool and answers with all the detail, instead of dumping raw data inside the card. Quick things (connecting, choosing the account, finding by name) still answer in the card. If the chat app cannot take a message from a card, the button falls back to the old behaviour with a short line, never raw JSON.
+- **New tool `snap_bid_estimate`** (91 tools): Snap's bid range for a goal before you spend, for an existing ad squad or planned targeting, compared with the bid in use (below, in range or above). Built from Snap's Bid Estimate reference with mocked tests; not yet run on a live account.
 - README: install steps for Claude Code and Cursor, a "Who it is for" section and a "What the reports measure" table.
 - README and docs: a "Let your AI set it up" prompt with a setup guide file for AI assistants (`skills/ads-mcp-for-snapchat/SKILL.md`, also an Agent Skill), config for Codex, Gemini CLI, VS Code and Windsurf, and "free and open source" as a headline.
 

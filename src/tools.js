@@ -32,7 +32,7 @@ import { parsePortfolioFiles, portfolioSummary } from "./portfolio.js";
 import { audienceHealth, billingCheck, feedStatus, funnelReport, unusedMedia } from "./hygiene.js";
 import { budgetAdvice, creativeCompare, hourlyReport } from "./advice.js";
 import { CAP_UNITS, PLACEMENT_POSITIONS, planAdSchedule, planFrequencyCap, planPlacement } from "./controls.js";
-import { adPreview, audienceSizeForSquad, audienceSizeForTargeting, pacingReport } from "./insights.js";
+import { adPreview, audienceSizeForSquad, audienceSizeForTargeting, BID_GOALS, bidEstimateForSquad, bidEstimateForTargeting, pacingReport } from "./insights.js";
 import { registerPrompts } from "./prompts.js";
 import { buildLookalike, buildPixelAudience, PIXEL_EVENTS, listCatalogs, listPixels, listProductSets, listSegments, rawGet, targetingOptions, TARGETING_KINDS } from "./readers.js";
 import { AD_SQUAD_GOALS, SQUAD_AD_TYPES, buildAdSquad, buildCampaign, createAdSquad, createCampaign, inspectMediaFile, uploadMedia } from "./create.js";
@@ -931,6 +931,30 @@ export function registerTools(server, client, env = process.env, { approvals: in
         includeSegmentIds: a.include_segment_ids,
         excludeSegmentIds: a.exclude_segment_ids,
       });
+    },
+  );
+
+  read(
+    "snap_bid_estimate",
+    {
+      description:
+        "Snap's estimate of the bid range for a goal, BEFORE spending (read-only, nothing is created), compared with the bid in use. Give adsquad_id for an existing ad squad, or a goal and the targeting (countries, ages, gender, interests, os, segments) for one you are planning. For IMPRESSIONS the bid is a CPM cap; for the other goals it is a target cost, so a bid outside the range is a hint, not an error. Not for reach: use snap_audience_size.",
+      shape: {
+        adsquad_id: id().optional(),
+        goal: z.enum(BID_GOALS).default("SWIPES").describe("The goal to estimate for (ignored when adsquad_id is given: the squad's own goal is used)"),
+        countries: z.array(z.string().length(2)).max(25).optional().describe("2-letter codes, e.g. [\"sa\", \"ae\"]. Defaults to SNAP_DEFAULT_COUNTRY."),
+        min_age: z.number().int().min(13).max(50).optional(),
+        max_age: z.number().int().min(13).max(50).optional(),
+        gender: z.enum(["MALE", "FEMALE"]).optional(),
+        interests: z.array(z.string()).max(50).optional().describe("Interest ids such as SLC_11 (see snap_targeting_options)"),
+        os_type: z.enum(["iOS", "ANDROID"]).optional(),
+        include_segment_ids: z.array(id()).max(50).optional(),
+        exclude_segment_ids: z.array(id()).max(50).optional(),
+      },
+    },
+    async (a) => {
+      if (a.adsquad_id) return bidEstimateForSquad(client, a.adsquad_id);
+      return bidEstimateForTargeting(client, account(), { goal: a.goal, countries: a.countries ?? defaultCountries(), minAge: a.min_age, maxAge: a.max_age, gender: a.gender, interests: a.interests, osType: a.os_type, includeSegmentIds: a.include_segment_ids, excludeSegmentIds: a.exclude_segment_ids });
     },
   );
 

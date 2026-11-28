@@ -48,6 +48,42 @@ export async function audienceSizeForTargeting(client, adAccountId, spec) {
   return { source: "targeting", targeting, ...sizeOf(data) };
 }
 
+// ---------- Bid estimate ----------
+
+// What Snap says a bid should be for this goal, in micro-currency, and how the bid in use compares. For goals other than IMPRESSIONS the
+// bid is a target cost, not a maximum, so a bid outside the range is a hint, not an error.
+export const BID_GOALS = ["IMPRESSIONS", "SWIPES", "APP_INSTALLS", "VIDEO_VIEWS", "STORY_OPENS", "PIXEL_ADD_TO_CART", "PIXEL_PAGE_VIEW", "PIXEL_PURCHASE", "PIXEL_SIGNUP", "LANDING_PAGE_VIEW", "LEAD_FORM_SUBMISSIONS"];
+const BID_MEANS = { IMPRESSIONS: "a cost per 1,000 impressions (CPM) that will not be exceeded", SWIPES: "a target cost per swipe", APP_INSTALLS: "a target cost per install", VIDEO_VIEWS: "a target cost per 2-second video view", STORY_OPENS: "a target cost per story open", PIXEL_ADD_TO_CART: "a target cost per add to cart", PIXEL_PAGE_VIEW: "a target cost per page view", PIXEL_PURCHASE: "a target cost per purchase", PIXEL_SIGNUP: "a target cost per sign-up", LANDING_PAGE_VIEW: "a target cost per landing page view", LEAD_FORM_SUBMISSIONS: "a target cost per lead form submission" };
+
+export function judgeBid(bid, min, max, goal) {
+  if (!(max > 0)) return { verdict: "UNKNOWN", note: "Snap returned no estimate for this targeting and goal." };
+  if (!(bid > 0)) return { verdict: "NO_BID", note: "No bid is set (automatic bidding), so Snap picks it. The range above is what Snap expects." };
+  if (bid < min) return { verdict: "BELOW_RANGE", note: goal === "IMPRESSIONS" ? "Your bid is under Snap's range: you may win few or no auctions." : "Your target is under Snap's range: delivery may be slow or stop. Raise it, or widen the targeting." };
+  if (bid > max) return { verdict: "ABOVE_RANGE", note: goal === "IMPRESSIONS" ? "Your bid is above Snap's range: it is a cap, so you may not pay it all, but you may be bidding more than needed." : "Your target is above Snap's range: you may be asking Snap to spend more per result than needed." };
+  return { verdict: "IN_RANGE", note: "Inside Snap's range." };
+}
+
+const bidOf = (data, bidMicro, goal) => {
+  const e = data.bid_estimate ?? {};
+  const min = Number(e.bid_estimate_minimum ?? 0) / 1e6;
+  const max = Number(e.bid_estimate_maximum ?? 0) / 1e6;
+  const bid = bidMicro > 0 ? Number(bidMicro) / 1e6 : null;
+  return { optimization_goal: e.optimization_goal ?? goal, bid_means: BID_MEANS[e.optimization_goal ?? goal] ?? "the bid for this goal", estimate_min: round(min, 4), estimate_max: round(max, 4), ...(bid != null ? { current_bid: round(bid, 4) } : {}), ...judgeBid(bid, min, max, e.optimization_goal ?? goal), money: "account currency" };
+};
+
+export async function bidEstimateForSquad(client, adSquadId) {
+  const [data, squad] = await Promise.all([client.request("GET", `/adsquads/${adSquadId}/bid_estimate`), client.getEntity("adsquad", adSquadId)]);
+  return { source: "ad squad", adsquad_id: adSquadId, name: squad.name, ...bidOf(data, squad.bid_micro, squad.optimization_goal) };
+}
+
+// For targeting and a goal that do not exist yet. Nothing is created: Snap only evaluates the spec.
+export async function bidEstimateForTargeting(client, adAccountId, { goal, ...spec }) {
+  if (!BID_GOALS.includes(goal)) throw new Error(`goal must be one of ${BID_GOALS.join(", ")}`);
+  const targeting = buildTargeting(spec);
+  const data = await client.request("POST", `/adaccounts/${adAccountId}/bid_estimate`, { body: { optimization_goal: goal, targeting } });
+  return { source: "targeting", targeting, ...bidOf(data, null, goal) };
+}
+
 // ---------- Spend pacing ----------
 
 const offsetMs = (offset) => (offset[0] === "-" ? -1 : 1) * (Number(offset.slice(1, 3)) * 60 + Number(offset.slice(4))) * 60_000;

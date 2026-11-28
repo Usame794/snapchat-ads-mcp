@@ -24,7 +24,7 @@ A **free, open-source** [MCP](https://modelcontextprotocol.io) server for the Sn
 ## Why this one
 
 - **Free and open source.** MIT licensed, no subscription, and you can read every line of the code that touches your ad account.
-- **It can launch and change campaigns, not just read them.** Campaigns, ad squads, creatives, ads, budgets, bids, schedules, targeting, audiences and catalogs. 90 tools.
+- **It can launch and change campaigns, not just read them.** Campaigns, ad squads, creatives, ads, budgets, bids, schedules, targeting, audiences and catalogs. 91 tools.
 - **Every change is previewed first.** You see what will change, then confirm. Nothing is sent before that.
 - **Everything new is created paused.** Enabling is a separate step, and the preview shows what would really start spending.
 - **Undo and an audit log.** Every change is recorded with before and after values.
@@ -54,7 +54,7 @@ All money is in the ad account's own currency, with no conversion. Purchases are
 | The funnel: impressions, swipes, views, add to cart, checkout, purchases, with the weakest step | `snap_funnel` |
 | Very large reports | `snap_report_async_start`, `snap_report_async_status`, `snap_report_async_download` |
 
-## What it can do: all 90 tools
+## What it can do: all 91 tools
 
 Everything here works on both the hosted connector and your own computer. Anything that changes something is **previewed first and created paused**, and needs your confirmation. The first rows are the ones people ask about most: launching campaigns and every ad format.
 
@@ -85,6 +85,7 @@ Estimate reach, then build pixel, lookalike and customer-list audiences and keep
 | Tool | What it does |
 |---|---|
 | `snap_audience_size` | read: Snap's reach estimate for an ad squad or for targeting you are planning, with a verdict (very small / small / OK / very broad) |
+| `snap_bid_estimate` | read: Snap's bid range for a goal before you spend, for an ad squad or planned targeting, compared with the bid in use (below, in range or above) |
 | `snap_audience_insights` | read: who is in an audience (age, gender, languages, interests, devices) compared with everyone in the same countries, with an index |
 | `snap_exclude_segments` | add buyer-exclusion audiences to an ad squad (`adsquad_id`), or to up to 20 (`adsquad_ids`) |
 | `snap_create_lookalike` | create a lookalike audience from a customer-list seed |
@@ -240,7 +241,7 @@ Prefer to keep everything on your own computer? See [running it locally](docs/lo
 | Where your login token lives | encrypted on the maintainer's Cloudflare account | only on your computer |
 | Works with ChatGPT and other remote-only apps | yes in design, [not tested yet](docs/chatgpt.md) | no |
 | Interactive cards in Claude | yes | not in the Claude Desktop extension |
-| All 90 tools | yes | yes |
+| All 91 tools | yes | yes |
 | Spending caps | none: you decide, your AI app's prompt is the approval | yes, limits you set |
 | Pictures, videos, customer lists | from a public link or pasted values | from files in `~/SnapAds` |
 
