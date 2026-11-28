@@ -8,13 +8,21 @@ import { setup } from "./helpers/harness.js";
 
 const env = { SNAP_MAX_BID: "10", SNAP_MAX_BID_INCREASE_PCT: "50", SNAP_MAX_DAILY_BUDGET: "100" };
 
-test("bid strategy: max bid <-> target cost with limits; auto-bid is never the target; auto-bid can be given a cap", () => {
+test("bid strategy: max bid, target cost and auto-bid, with limits and Snap's goal rules; auto-bid can be given a cap", () => {
   const maxBid = { id: "s", bid_strategy: "LOWEST_COST_WITH_MAX_BID", bid_micro: 2e6, auto_bid: false, target_bid: false };
   const p = planBidStrategy(maxBid, { strategy: "TARGET_COST", bid: 2.5 }, env);
   assert.deepEqual(p.patch, { bid_strategy: "TARGET_COST", bid_micro: 2.5e6, auto_bid: false, target_bid: true });
   assert.match(p.summary, /LOWEST_COST_WITH_MAX_BID \(2\) -> TARGET_COST \(2\.5\)/);
   assert.match(p.note, /daily budget limit still applies/);
-  assert.throws(() => planBidStrategy(maxBid, { strategy: "AUTO_BID", bid: 2 }, env), /removes the bid cap/);
+  const toAuto = planBidStrategy(maxBid, { strategy: "AUTO_BID" }, env);
+  assert.deepEqual(toAuto.patch, { bid_strategy: "AUTO_BID", bid_micro: null, auto_bid: true, target_bid: false });
+  assert.match(toAuto.summary, /LOWEST_COST_WITH_MAX_BID \(2\) -> AUTO_BID \(no bid\)/);
+  assert.match(toAuto.note, /removes the bid cap/);
+  assert.throws(() => planBidStrategy(maxBid, { strategy: "AUTO_BID", bid: 2 }, env), /not used with AUTO_BID/);
+  assert.throws(() => planBidStrategy({ ...maxBid, bid_strategy: "AUTO_BID" }, { strategy: "AUTO_BID" }, env), /already on auto-bid/);
+  assert.throws(() => planBidStrategy({ ...maxBid, optimization_goal: "LEAD_FORM_SUBMISSIONS" }, { strategy: "AUTO_BID" }, env), /AUTO_BID does not work with the goal LEAD_FORM_SUBMISSIONS/);
+  assert.throws(() => planBidStrategy({ ...maxBid, optimization_goal: "IMPRESSIONS" }, { strategy: "TARGET_COST", bid: 2.5 }, env), /TARGET_COST does not work with the goal IMPRESSIONS/);
+  assert.throws(() => planBidStrategy({ ...maxBid, skadnetwork_properties: { status: "ENROLLED" } }, { strategy: "TARGET_COST", bid: 2.5 }, env), /SKAdNetwork/);
   assert.throws(() => planBidStrategy(maxBid, { strategy: "TARGET_COST", bid: 4 }, env), /Refusing a 100% increase/, "the +50% per step rule applies");
   assert.throws(() => planBidStrategy({ ...maxBid, bid_micro: 8e6 }, { strategy: "TARGET_COST", bid: 11 }, env), /absolute limit of 10/);
   assert.throws(() => planBidStrategy(maxBid, { strategy: "LOWEST_COST_WITH_MAX_BID", bid: 2 }, env), /already those values/);
@@ -42,7 +50,7 @@ test("placement: automatic or custom positions, Snap's CHAT_FEED rule, lists kep
   assert.throws(() => planPlacement({ placement_v2: { config: "CUSTOM", snapchat_positions: ["INSTREAM"], inclusion: { premium_content_bundle_ids: ["b"] } } }, { mode: "automatic" }), /inclusion or exclusion/);
 });
 
-test("through the tools: switch strategy, set a placement, and undo each; a strategy switch cannot be undone into auto-bid", async () => {
+test("through the tools: switch strategy (including to auto-bid and back), set a placement, and undo each", async () => {
   const t = await setup();
   t.db.adsquads.s1 = { ...t.db.adsquads.s1, bid_strategy: "LOWEST_COST_WITH_MAX_BID", bid_micro: 2e6, placement_v2: { config: "AUTOMATIC" } };
   const sw = await t.twoStep("snap_set_bid_strategy", { adsquad_id: "s1", strategy: "TARGET_COST", bid: 2.5 });
@@ -57,7 +65,15 @@ test("through the tools: switch strategy, set a placement, and undo each; a stra
   const undoStrategy = await t.twoStep("snap_undo", {});
   assert.ok(undoStrategy.applied.data, undoStrategy.applied.error);
   assert.deepEqual([t.db.adsquads.s1.bid_strategy, t.db.adsquads.s1.bid_micro], ["LOWEST_COST_WITH_MAX_BID", 2e6]);
-  assert.match((await t.call("snap_set_bid_strategy", { adsquad_id: "s1", strategy: "AUTO_BID", bid: 2 })).error, /(Invalid option|removes the bid cap|expected one of)/i, "auto-bid is not even an allowed value");
+  const toAuto = await t.twoStep("snap_set_bid_strategy", { adsquad_id: "s1", strategy: "AUTO_BID" });
+  assert.ok(toAuto.applied.data, toAuto.applied.error);
+  assert.match(toAuto.preview.data.heads_up, /removes the bid cap/);
+  assert.equal(toAuto.applied.data.verified, true, "a leftover bid on the fake does not make it a failed change");
+  assert.equal(t.db.adsquads.s1.bid_strategy, "AUTO_BID");
+  assert.ok(!t.writes().at(-1).body.adsquads[0].bid_micro, "no bid is sent with auto-bid");
+  const backFromAuto = await t.twoStep("snap_undo", {});
+  assert.ok(backFromAuto.applied.data, backFromAuto.applied.error);
+  assert.deepEqual([t.db.adsquads.s1.bid_strategy, t.db.adsquads.s1.bid_micro], ["LOWEST_COST_WITH_MAX_BID", 2e6], "undo puts the old max bid back");
   await t.close();
 });
 

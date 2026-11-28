@@ -1705,8 +1705,8 @@ export function registerTools(server, client, env = process.env, { approvals: in
   write(
     "snap_set_bid_strategy",
     {
-      description: "Switch an ad squad between max bid (LOWEST_COST_WITH_MAX_BID) and target cost (TARGET_COST), with the bid for the new strategy. An ad squad on auto-bid may be switched to one of these (it adds a bid cap). Switching TO auto-bid is not offered because it would remove the bid cap. The bid follows the same limits as snap_set_bid (absolute SNAP_MAX_BID, +50% per step and per 24 hours). Previews unless confirm=true.",
-      shape: { adsquad_id: id(), strategy: z.enum(BID_STRATEGIES), bid: z.number().positive().describe("Account currency: the max bid, or the target cost") },
+      description: "Switch an ad squad between all three bid strategies: max bid (LOWEST_COST_WITH_MAX_BID: Snap bids at or below your bid), target cost (TARGET_COST: Snap aims for your average cost per result) and auto-bid (AUTO_BID: no bid, Snap decides; this removes the bid cap, which the preview says). Max bid and target cost need a bid in account currency, which follows the same limits as snap_set_bid; auto-bid takes none. Snap allows each strategy only for some goals, and the tool says which. Previews unless confirm=true.",
+      shape: { adsquad_id: id(), strategy: z.enum(BID_STRATEGIES), bid: z.number().positive().optional().describe("Account currency: the max bid, or the target cost. Leave out for AUTO_BID.") },
       destructive: true,
     },
     ({ adsquad_id, strategy, bid }) => change("adsquad", adsquad_id, (cur) => planBidStrategy(cur, { strategy, bid }, policy, { history })),
@@ -1810,8 +1810,8 @@ export function registerTools(server, client, env = process.env, { approvals: in
         campaign_id: id(),
         name: z.string().min(3),
         daily_budget: z.number().positive().describe("In account currency, e.g. 25"),
-        bid: z.number().positive().optional().describe("Max bid in account currency (required unless bid_strategy is AUTO_BID)"),
-        bid_strategy: z.enum(["LOWEST_COST_WITH_MAX_BID", "AUTO_BID"]).default("LOWEST_COST_WITH_MAX_BID"),
+        bid: z.number().positive().optional().describe("Max bid, or the target cost, in account currency (required unless bid_strategy is AUTO_BID)"),
+        bid_strategy: z.enum(["LOWEST_COST_WITH_MAX_BID", "TARGET_COST", "AUTO_BID"]).default("LOWEST_COST_WITH_MAX_BID").describe("LOWEST_COST_WITH_MAX_BID: Snap bids at or below your bid. TARGET_COST: Snap aims for your average cost per result (the bid is the target). AUTO_BID: no bid, Snap decides. Snap allows target cost and auto-bid only for some goals."),
         pixel_id: id().optional(),
         interests: z.array(z.string()).optional().describe("Interest ids like SLC_11 (see snap_targeting_options)"),
         os_type: z.enum(["iOS", "ANDROID"]).optional(),

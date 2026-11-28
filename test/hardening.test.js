@@ -134,7 +134,8 @@ test("undo cannot be steered by a doctored log entry", async () => {
   const cur = { id: "s1", status: "PAUSED", daily_budget_micro: 10e6, name: "Squad s1" };
   const e = (patch, before) => ({ entity: "adsquad", id: "s1", change: "x", patch, before, after: patch });
   assert.throws(() => planUndo(e({ lifetime_budget_micro: 1 }, { lifetime_budget_micro: 9e12 }), cur, { force: true }), /never edits/);
-  assert.throws(() => planUndo(e({ bid_strategy: "x", bid_micro: 1 }, { bid_strategy: "AUTO_BID", bid_micro: 5e6 }), cur, { force: true }), /remove the bid cap/, "auto-bid is never restored");
+  assert.throws(() => planUndo(e({ bid_strategy: "x", bid_micro: 1 }, { bid_strategy: "WEIRD", bid_micro: 5e6 }), cur, { force: true }), /does not set/, "a strategy this server does not set is never restored");
+  assert.ok(planUndo(e({ bid_strategy: "AUTO_BID", bid_micro: null }, { bid_strategy: "AUTO_BID", bid_micro: null }), cur, { force: true }), "restoring auto-bid needs no bid");
   assert.throws(() => planUndo(e({ bid_strategy: "TARGET_COST" }, { bid_strategy: "LOWEST_COST_WITH_MAX_BID" }), cur, { force: true }), /no valid earlier bid/);
   assert.throws(() => planUndo(e({ placement_v2: { config: "AUTOMATIC" } }, { placement_v2: { config: "EVERYWHERE" } }), cur, { force: true }), /unknown placement/);
   assert.throws(() => planUndo(e({ ad_scheduling_config: {} }, { ad_scheduling_config: "all day" }), cur, { force: true }), /no valid earlier ad_scheduling_config/);

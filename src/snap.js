@@ -136,6 +136,8 @@ export function sanitizeForCreate(obj) {
 export function sanitizeForUpdate(obj) {
   const copy = JSON.parse(JSON.stringify(obj));
   for (const f of READ_ONLY) delete copy[f];
+  // An auto-bid ad squad has no bid: a leftover bid_micro from before a switch to auto-bid is not sent.
+  if (copy.bid_strategy === "AUTO_BID") delete copy.bid_micro;
   return copy;
 }
 
