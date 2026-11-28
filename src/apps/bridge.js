@@ -122,9 +122,20 @@
     return { ok: !(r && r.isError), data: dataOf(r), text: textOf(r) };
   };
 
+  // Posts a message into the chat as if the person had typed it (MCP Apps ui/message), so Claude answers in its own reply. Rejects when
+  // the chat app does not support it or does not answer, so the caller can fall back to showing the result in the card.
+  const sendMessage = (text) =>
+    new Promise((resolve, reject) => {
+      const id = state.nextId++;
+      const timer = setTimeout(() => { pending.delete(id); reject(new Error("The chat app did not answer.")); }, 5000);
+      pending.set(id, { resolve: (r) => { clearTimeout(timer); resolve(r); }, reject: (e) => { clearTimeout(timer); reject(e); } });
+      post({ id, method: "ui/message", params: { role: "user", content: [{ type: "text", text: String(text) }] } });
+    });
+
   window.snapApp = {
     money,
     run,
+    sendMessage,
     connect,
     el,
     num,
