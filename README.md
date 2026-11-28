@@ -31,24 +31,149 @@ An open-source [MCP](https://modelcontextprotocol.io) server for the Snapchat Ma
 - **Each account's own time zone,** including clock changes, so "yesterday" means yesterday where the account is.
 - **Open source (MIT) and tested:** over 570 automated tests that never touch a real account.
 
-## What it can do: 90 tools at a glance
+## What it can do: all 90 tools
 
-Everything below works on both the hosted connector and your own computer. Anything that changes something is previewed first and created paused. The full table, with what each tool returns, is in [docs/tools.md](docs/tools.md).
+Everything here works on both the hosted connector and your own computer. Anything that changes something is **previewed first and created paused**, and needs your confirmation. The first rows are the ones people ask about most: launching campaigns and every ad format.
 
-| Area | Tools | What they do |
-|---|---|---|
-| **Start and setup** | `snap_start_here`, `snap_ping`, `snap_connect`, `snap_setup_check`, `snap_change_log`, `snap_change_history` | A first-run guide, a connection check, choosing the ad account, and the record of every change |
-| **Find and list** | `snap_find`, `snap_campaign_board`, `snap_list_campaigns`, `snap_list_adsquads`, `snap_list_ads`, `snap_list_creatives`, `snap_list_media`, `snap_list_segments`, `snap_list_pixels`, `snap_list_catalogs`, `snap_list_product_sets`, `snap_list_dynamic_templates`, `snap_get_entity`, `snap_get_media`, `snap_targeting_options` | Find anything by name, see the campaign board, list what is in the account |
-| **Reports and numbers** | `snap_dashboard`, `snap_report`, `snap_get_stats`, `snap_spend_pacing`, `snap_funnel`, `snap_blended_roas`, `snap_creative_compare`, `snap_report_async_start`, `snap_report_async_status`, `snap_report_async_download`, `snap_portfolio_summary` | Spend, ROAS, purchases, pacing for the month, comparisons, and big reports |
-| **Checks and audits** | `snap_delivery_check`, `snap_health_check`, `snap_review_issues`, `snap_anomaly_check`, `snap_creative_fatigue`, `snap_pixel_health`, `snap_audience_health`, `snap_check_landing_pages`, `snap_budget_advice`, `snap_capi_status`, `snap_catalog_feed_status`, `snap_unused_media`, `snap_ad_preview`, `snap_competitor_ads` | Why something is not spending, rejected ads, odd spikes, worn-out creatives, broken links and tracking |
-| **Billing and account** | `snap_billing_check`, `snap_account_admin`, `snap_account_details`, `snap_list_profiles` | Funding source, credit left, overdue invoices, who has access, payments, lead forms and more |
-| **Audiences** | `snap_audience_size`, `snap_audience_insights`, `snap_create_pixel_audience`, `snap_create_lookalike`, `snap_upload_customer_list`, `snap_exclude_segments` | Estimate reach, build pixel, lookalike and customer-list audiences, keep buyers out |
-| **Edit what exists** | `snap_set_status`, `snap_set_daily_budget`, `snap_set_bid`, `snap_set_bid_strategy`, `snap_set_targeting`, `snap_set_schedule`, `snap_set_ad_schedule`, `snap_set_frequency_cap`, `snap_set_placement`, `snap_rename`, `snap_undo`, `snap_delete` | Pause, enable, change budgets, bids, targeting, schedules, placements; undo; delete with care |
-| **Launch campaigns** | `snap_create_campaign`, `snap_create_adsquad`, `snap_create_ad`, `snap_create_creative` | Campaigns for sales, traffic, awareness, engagement, leads and app promotion; squads for every ad type, with targeting by country, age, interest, device and places around a point |
-| **Every ad format** | `snap_create_story_creative`, `snap_create_collection_creative`, `snap_create_lead_form`, `snap_create_lead_creative`, `snap_create_app_creative`, `snap_create_dynamic_template`, `snap_create_product_set` | Story, Collection, lead generation, App Install, Deep Link and catalog (dynamic product) ads |
-| **Media** | `snap_upload_media`, `snap_upload_media_from_url` | Upload pictures and videos from your computer or a public link |
-| **Copy and clone** | `snap_copy_campaign`, `snap_copy_adsquad`, `snap_clone_ad`, `snap_clone_creative` | Duplicate what works |
-| **Creators and tracking** | `snap_claim_ad_code`, `snap_influencer_ad`, `snap_influencer_batch`, `snap_capi_test_event`, `snap_api_get` | Turn creators' ad codes into paused ads, test Conversions API events, read any documented endpoint |
+### Launch campaigns
+Build a campaign from scratch, always created paused. Squads target by country, age, gender, interest, device, audiences and places around a point, with goals for sales, traffic, awareness, video views, landing pages, story opens, app installs and lead forms.
+
+| Tool | What it does |
+|---|---|
+| `snap_create_campaign` | create a new empty campaign, paused |
+| `snap_create_adsquad` | create a new purchase-optimized web ad squad (max bid or auto-bid, interests, device OS, buyer exclusions), paused |
+| `snap_create_creative`, `snap_create_ad` | creative from an image or video: WEB_VIEW (swipe-up link) or SNAP_AD (the Snap only); ad from a creative, its type taken from the creative (paused) |
+
+### Every ad format
+Story, Collection, lead generation, App Install, Deep Link and catalog (dynamic product) ads.
+
+| Tool | What it does |
+|---|---|
+| `snap_create_product_set`, `snap_create_dynamic_template` | write (preview + approval): a filtered group of catalog products; a product layout |
+| `snap_create_story_creative` | Story Ad: 1-20 existing Snaps in a fixed order, with an optional tile for the Stories tab |
+| `snap_create_lead_form` | Lead generation form: standard fields, custom questions, privacy link, legal text and consent boxes, optional banner and end page |
+| `snap_create_lead_creative` | Lead ad creative: an image or video that opens a lead form |
+| `snap_create_app_creative` | App Install or Deep Link creative: swipe-up to the app store, or into a screen of the installed app |
+| `snap_create_collection_creative` | Collection Ad: a main image or video with 4-20 product tiles, each opening its own page |
+
+### Audiences
+Estimate reach, then build pixel, lookalike and customer-list audiences and keep buyers out.
+
+| Tool | What it does |
+|---|---|
+| `snap_audience_size` | read: Snap's reach estimate for an ad squad or for targeting you are planning, with a verdict (very small / small / OK / very broad) |
+| `snap_audience_insights` | read: who is in an audience (age, gender, languages, interests, devices) compared with everyone in the same countries, with an index |
+| `snap_exclude_segments` | add buyer-exclusion audiences to an ad squad (`adsquad_id`), or to up to 20 (`adsquad_ids`) |
+| `snap_create_lookalike` | create a lookalike audience from a customer-list seed |
+| `snap_create_pixel_audience` | audience of people who fired pixel events (e.g. ADD_CART) |
+| `snap_upload_customer_list` | customer-list audience from a local CSV; hashed locally, only hashes uploaded |
+
+### Media, copy and clone
+Upload pictures and videos from your computer or a public link, and duplicate what works.
+
+| Tool | What it does |
+|---|---|
+| `snap_upload_media_from_url` | write: upload a JPEG, PNG, MP4 or MOV (up to 32 MB) from a public https link, for the hosted version; previews first, and only public https addresses are fetched |
+| `snap_copy_campaign` | copy a campaign (all or selected ad squads, with or without ads), paused |
+| `snap_copy_adsquad` | copy one ad squad into a campaign, paused |
+| `snap_clone_ad` | clone an ad into other ad squads, paused (skips duplicates and different product sets) |
+| `snap_clone_creative` | duplicate a creative with a new name/headline/link |
+| `snap_upload_media` | upload a local video/image (up to 1 GB, chunked above 32 MB) to the ad account, not attached to any ad |
+
+### Edit what exists
+Pause, enable, change budgets, bids, targeting, schedules and placements. Undo any change. Delete with care.
+
+| Tool | What it does |
+|---|---|
+| `snap_set_frequency_cap` | write (preview + approval): at most N impressions per person per N hours/days, or clear it |
+| `snap_set_ad_schedule` | write (preview + approval): which hours of which days ads run; Snap allows it only on lifetime-budget ad squads |
+| `snap_set_bid_strategy` | write (preview + approval): switch an ad squad between max bid and target cost with a new bid, inside the bid limits. Switching TO auto-bid is not offered (it removes the bid cap). |
+| `snap_set_placement` | write (preview + approval): automatic, or custom positions (Discover feed, Camera, Spotlight, Stories...). Undo works when a placement was set before. |
+| `snap_set_status` | pause / enable one item (`id`) or up to 20 (`ids`; skips items already in that state, warns when a parent is paused) |
+| `snap_set_daily_budget`, `snap_set_bid`, `snap_rename` | edit. `snap_set_daily_budget` also takes `adsquad_ids` with `mode` set or scale for up to 20 ad squads; `snap_rename` takes `ids` with `find` and `replace` for up to 20 items |
+| `snap_set_targeting` | change countries, age, gender, interests, device OS, include segments, stop excluding segments; everything else is kept |
+| `snap_set_schedule` | set start/end time on a campaign or ad squad (`id`), or on up to 20 (`ids`) |
+| `snap_undo` | revert a change from the log (refuses if the field changed again since) |
+| `snap_delete` | guarded delete: paused, no spend in 30 days, no active children, exact name typed |
+
+### Reports and numbers
+Spend, ROAS, purchases, pacing for the month, comparisons, and big reports.
+
+| Tool | What it does |
+|---|---|
+| `snap_spend_pacing` | read: today's spend per active ad squad vs its budget for this time of day, month-to-date spend, projected month and, with a monthly budget, over / under |
+| `snap_blended_roas` | read: Snap's reported revenue vs the revenue your store confirms (you give the store figure): overstates, understates or consistent |
+| `snap_creative_compare` | read: the ads of a campaign or ad squad ranked against the median ROAS (WINNER / LAGGING), grouped by call to action |
+| `snap_funnel` | read: impressions → swipes → views → add to cart → checkout → purchases with the rate at each step and the weakest step |
+| `snap_portfolio_summary` | read: all your ad accounts side by side (yesterday and last 7 days, what needs attention, totals per currency). Reads the settings files you list in `SNAP_PORTFOLIO_FILES`; the AI app cannot choose files. |
+| `snap_dashboard`, `snap_campaign_board` | read: interactive cards (see [docs/tools.md](docs/tools.md)): an account dashboard (spend, ROAS, purchases, pacing, alerts, 7/14/30 days) and a campaign or ad squad board with Pause, Resume and budget buttons. Without card support the same numbers come back as data |
+| `snap_report` | read: performance reports. `view` = `table` (ROAS, CPA, swipe rate, frequency by ad squad or ad; the default), `daily` (day by day, up to 31 days), `hourly` (by local hour of the day, last 1-7 days, best and worst hours), `compare` (two time windows side by side) or `audience` (by country, gender, age, region, dma or make) |
+| `snap_report_async_start`, `snap_report_async_status`, `snap_report_async_download` | read: very large CSV reports saved to `exports/` |
+
+### Checks and audits
+Why something is not spending, rejected ads, odd spikes, worn-out creatives, broken links and tracking.
+
+| Tool | What it does |
+|---|---|
+| `snap_ad_preview` | read: a no-login preview link (90 days) and a Snapcode to scan on a phone (7 days) |
+| `snap_check_landing_pages` | read: opens each active ad's link once (https only, never private addresses) and flags broken, slow, server-error and non-https links, links that end on another site, and links missing parameters you name |
+| `snap_anomaly_check` | read: yesterday vs the usual day: spend spike or drop, zero or falling purchases (possible broken pixel), ROAS drop, cost-per-purchase spike |
+| `snap_competitor_ads` | read: a company's ads from Snap's public Ads Gallery (no login, nothing about your account sent; Europe only) |
+| `snap_capi_status`, `snap_capi_test_event` | Conversions API TEST events only: read the last test events and their errors; send one test event (previewed, email hashed). No tool sends real conversion events. |
+| `snap_budget_advice` | read: suggested daily-budget moves (lower the weak, raise the proven, funded by what is freed, inside your limits), each naming the tool that applies it |
+| `snap_unused_media` | read: uploaded images and videos no creative uses (never deletes) |
+| `snap_audience_health` | read: audiences that are not targetable, tiny, stale, or unused by active ad squads |
+| `snap_catalog_feed_status` | read: for each catalog feed, the last completed upload, the latest upload's status and issues |
+| `snap_health_check` | read: audits every active squad for missing buyer exclusion, high frequency, low swipe rate, low ROAS, spend with no purchases, paused parents |
+| `snap_review_issues` | read: rejected / pending ads with Snap's reasons |
+| `snap_delivery_check` | read: why an active ad squad is not spending: paused campaign, schedule not started or ended, no ads or none approved, no budget, missing pixel, inactive account; passes Snap's own delivery status through |
+| `snap_pixel_health` | read: pixel signal readiness and event-quality issues, top priority first |
+| `snap_creative_fatigue` | read: which ads are tired (ROAS down 30%+ with higher frequency or lower swipe rate), which to replace first |
+
+### Billing and account
+Funding source, credit left, overdue invoices, who has access, payments, lead forms and more.
+
+| Tool | What it does |
+|---|---|
+| `snap_billing_check` | read: ad account status, funding sources (card expiry, daily limit vs budgets, credit left) and a verdict |
+| `snap_account_admin` | read: the ad account's settings (status, currency, time zone, billing type, spend cap), the organization's billing centers, and how many people have access with which role (emails masked); never changes anything |
+| `snap_list_profiles` | read: the public profiles (brand identities) this login can use for creatives, with their ids; with only one, new creatives use it automatically |
+| `snap_account_details` | read: pick one list with `what`: invoices, transactions, lead forms, mobile apps, event details, interaction zones, offer disclaimers, phone numbers (masked), organizations, organization pixels, media stats, catalog products; contact details masked, and if Snapchat does not answer it says which paths were tried |
+
+### Find and list
+Find anything by name, see the campaign board, list what is in the account.
+
+| Tool | What it does |
+|---|---|
+| `snap_list_dynamic_templates` | read: the ad account's dynamic templates (product layouts for catalog ads) |
+| `snap_list_campaigns`, `snap_list_adsquads`, `snap_list_ads`, `snap_list_creatives`, `snap_get_entity`, `snap_get_media`, `snap_get_stats` | read |
+| `snap_find` | read: find campaigns, ad squads or ads by (part of) their name and get their ids, with parent names and ad squad budgets; accents and Arabic letter variants are ignored |
+| `snap_api_get` | read-only GET for anything else (allow-listed paths, never writes) |
+| `snap_list_segments`, `snap_list_pixels`, `snap_list_catalogs`, `snap_list_product_sets`, `snap_targeting_options` | read: audiences, pixels, catalogs, product sets, interest/region/language ids |
+| `snap_list_media` | images and videos in the account (READY by default), newest first, filter by type and name |
+
+### Start, setup and history
+A first-run guide, a connection check, choosing the ad account, and the record of every change.
+
+| Tool | What it does |
+|---|---|
+| `snap_ping` | check credentials |
+| `snap_connect` | connect an ad account from inside the chat (link, pasted address, account choice); saves access on this computer, changes no ads |
+| `snap_start_here` | read: the first-run guide: who is connected (masked), whether changes are allowed, the limits, the active ad account (or the list to choose from), a snapshot of campaigns and ad squads, a warning about active ad squads under paused campaigns, and what to say next |
+| `snap_change_log` | read the local log |
+| `snap_change_history` | read: the changes made through this server, newest first, with before and after values and an Undo button for each one that can be reverted (interactive card) |
+| `snap_setup_check` | read: a checklist of the login, ad account, pixel, brand profile, main country, change log and human approval, plus the money limits in use (interactive card) |
+
+### Creators and tracking
+Turn creators' ad codes into paused ads, and test Conversions API events.
+
+| Tool | What it does |
+|---|---|
+| `snap_influencer_batch` | influencer flow for up to 10 ad codes into one squad; expired codes are skipped |
+| `snap_claim_ad_code` | claim a creator ad code (one-way, single-use) |
+| `snap_influencer_ad` | the whole influencer flow in one step: claim, wait for media, creative, paused ad |
+
+More detail (ad formats step by step, playbooks, interactive cards) is in [docs/tools.md](docs/tools.md).
 
 ## Get started in 2 minutes
 
@@ -63,7 +188,7 @@ https://ads-mcp-remote.ads-mcp.workers.dev/mcp
 
 **2. Sign in with Snapchat.** Press **Connect** and use the Snapchat login you use for Ads Manager. It starts **read-only**. Tick "allow changes" on that page when you want to launch or edit things.
 
-**3. Say:** `Use snap_start_here`. Pick your ad account by name, then ask anything from the list above.
+**3. Say:** `Use snap_start_here`. Pick your ad account by name, then ask anything from the lists above.
 
 Prefer to keep everything on your own computer? See [running it locally](docs/local-setup.md): a Claude Desktop file (no terminal) or `npx -y ads-mcp-for-snapchat setup`.
 
@@ -98,7 +223,7 @@ This project is unofficial and is not made, endorsed or supported by Snap.
 
 ## Documentation
 
-- [Tools, ad formats and playbooks](docs/tools.md): every tool, how to build each ad type, ready-made questions.
+- [Tools, ad formats and playbooks](docs/tools.md): how to build each ad type step by step, playbooks, interactive cards.
 - [Running it on your own computer](docs/local-setup.md): setup, several ad accounts, scheduled reports.
 - [The hosted connector](docs/hosted.md) and [ChatGPT setup](docs/chatgpt.md).
 - [Safety, limits and terms](docs/safety.md): every setting and what it does.
