@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- README: a "90 tools at a glance" section groups every tool by what it does, with a link to the full table.
 - **README rewritten as a front page.** What you can ask, why this one, a 2-minute setup for Claude and ChatGPT side by side, how safe it is (including that the hosted connector has no spending caps), and an honest status. The full reference moved to `docs/` (tools and ad formats, running it locally, the hosted connector, ChatGPT, safety and settings, status), with nothing removed.
 - **The hosted connector's home page** now explains what it does, what to ask, and how to connect, with the right address and the no-cap and trust notes.
 - npm keywords added.
