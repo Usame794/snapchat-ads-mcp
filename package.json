@@ -32,7 +32,11 @@
     "snapchat-ads",
     "snap-marketing-api",
     "claude",
-    "advertising"
+    "advertising",
+    "mcp-server",
+    "ads-automation",
+    "ai-agents",
+    "paid-media"
   ],
   "repository": {
     "type": "git",

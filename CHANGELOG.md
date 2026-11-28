@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- **README rewritten as a front page.** What you can ask, why this one, a 2-minute setup for Claude and ChatGPT side by side, how safe it is (including that the hosted connector has no spending caps), and an honest status. The full reference moved to `docs/` (tools and ad formats, running it locally, the hosted connector, ChatGPT, safety and settings, status), with nothing removed.
+- **The hosted connector's home page** now explains what it does, what to ask, and how to connect, with the right address and the no-cap and trust notes.
+- npm keywords added.
+
 ## 0.11.4 (2026-11-27)
 - **Hosted: no approval links by default; the page is something you can ask for.** Your AI shows a preview and your AI app's own permission prompt is your approval. On the sign-in page (when you allow changes) you can add the approval page for changes that spend money or delete things, or for every change. Everyone connected before now gets no links.
 - **More campaign types.** Lead generation (`snap_create_lead_form`, `snap_create_lead_creative`, goal `LEAD_FORM_SUBMISSIONS`), App Install and Deep Link ads (`snap_create_app_creative`, goal `APP_INSTALLS`), new goals `LANDING_PAGE_VIEW` and `STORY_OPENS`, and point-radius targeting (`circles`). Built from Snap's reference with mocked tests; not yet run on a live account.

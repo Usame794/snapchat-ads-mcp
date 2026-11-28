@@ -17,7 +17,23 @@ function page(title, body, { headers = new Headers(), status = 200 } = {}) {
   return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>${STYLE}</style><header class="brand">${LOGO_SVG.replace("<svg ", '<svg width="36" height="36" ')}<strong>Ads MCP for Snapchat</strong></header>${body}<footer class="foot"><a href="${WEBSITE}">Open source on GitHub</a> · <a href="/privacy">What is stored</a> · <a href="/terms">Terms</a> · <a href="/support">Support</a></footer>`, { status, headers });
 }
 
-const HOME = `<h1>Connect your Snapchat ads</h1><p>Run and review your Snapchat campaigns from your AI assistant. Everything created starts <strong>paused</strong>, and every change is previewed and shown to you before it is applied.</p><p>To use it, add this address as a connector in your AI app and sign in with Snapchat. It is unofficial and <strong>not independently reviewed</strong>; read the <a href="/terms">terms</a> and <a href="/privacy">what is stored</a> first.</p>`;
+const home = (origin) => `<h1>Run your Snapchat ads from your AI assistant</h1>
+<p>Ask in plain words, get a short answer, and approve changes before anything happens. Reports, audits, billing checks, and launching or editing campaigns, ad squads, creatives, ads and audiences. Everything created starts <strong>paused</strong>, and every change is previewed first.</p>
+<h2>What you can ask</h2>
+<ul>
+<li>"How is my account doing this week?"</li>
+<li>"Which ad squads are not spending, and why?"</li>
+<li>"Is my billing healthy? Any overdue invoice?"</li>
+<li>"Launch a lead campaign" or "Build a Story ad from these photos"</li>
+<li>"Undo the last change"</li>
+</ul>
+<h2>Connect in 2 minutes</h2>
+<ol>
+<li>In your AI app add this address as a <strong>custom connector</strong>: <code>${esc(origin)}/mcp</code><br><span class="foot">Claude: Settings, Connectors, Add custom connector. ChatGPT: Settings, Apps, Advanced settings, Developer mode, then create a connector with OAuth.</span></li>
+<li>Press <strong>Connect</strong> and sign in with the Snapchat login you use for Ads Manager. It starts <strong>read-only</strong>; tick "allow changes" when you want to launch or edit things.</li>
+<li>Say: <code>Use snap_start_here</code></li>
+</ol>
+<p class="warn">There is <strong>no spending cap</strong> on this service: you decide the amounts, so keep your AI app's permission prompt on for tools that change things. It is unofficial, run by one independent maintainer, and <strong>not independently reviewed</strong>. Your Snapchat login token is kept encrypted and the operator could decrypt it, so sign in only if you trust the operator. Read the <a href="/terms">terms</a> and <a href="/privacy">what is stored</a> first.</p>`;
 const TERMS = `<h1>Terms of use</h1>
 <p><strong>Unofficial.</strong> This service is run by an independent maintainer. It is <strong>not made, endorsed or supported by Snap Inc.</strong> "Snapchat" is a trademark of Snap Inc., used only to say which service this works with.</p>
 <ul>
@@ -93,7 +109,7 @@ export async function handle(req, env) {
   const oauth = env.OAUTH_PROVIDER;
   try {
     if ((url.pathname === "/favicon.svg" || url.pathname === "/favicon.ico" || url.pathname === "/logo.svg") && req.method === "GET") return new Response(LOGO_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" } });
-    if (url.pathname === "/" && req.method === "GET") return page("Ads MCP for Snapchat", HOME);
+    if (url.pathname === "/" && req.method === "GET") return page("Ads MCP for Snapchat", home(url.origin));
     if (url.pathname === "/privacy" && req.method === "GET") return page("What is stored", PRIVACY);
     if (url.pathname === "/terms" && req.method === "GET") return page("Terms of use", TERMS);
     if (url.pathname === "/support" && req.method === "GET") return page("Support", SUPPORT);
