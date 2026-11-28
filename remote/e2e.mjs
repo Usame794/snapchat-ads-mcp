@@ -129,7 +129,7 @@ try {
   const again = await (await rpc(a.token, "tools/call", { name: "snap_connect", arguments: {} })).json();
   check("a chosen public profile is remembered for the next request", /"default_profile":\s*"prof123"/.test(text(again)), text(again).slice(0, 300));
   const write = await (await rpc(a.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ TEST", objective: "TRAFFIC" } })).json();
-  check("a write is not allowed without the changes box", /read-only|cannot be applied/i.test(text(write)), text(write).slice(0, 300));
+  check("a write is not allowed without the changes box, and the answer says how to fix it (reconnect, a new chat is not enough)", /read-only|cannot be applied/i.test(text(write)) && /remove the connector/i.test(text(write)) && /new chat is not enough/i.test(text(write)), text(write).slice(0, 400));
 
   const blk = await signIn({ member: members.blocked, write: false });
   check("a blocked member is refused even though they are on the allowed list", blk.cbStatus === 403 && /Not available/.test(blk.cbBody ?? ""), String(blk.cbStatus));
@@ -212,6 +212,7 @@ try {
   const dprev = JSON.parse(text(await (await rpc(w.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ DEFAULT MODE", objective: "TRAFFIC" } })).json()));
   const dgo = await (await rpc(w.token, "tools/call", { name: "snap_create_campaign", arguments: { name: "ZZ DEFAULT MODE", objective: "TRAFFIC", confirm: true, approval_token: dprev.approval_token } })).json();
   check("default choice: no approval page, the change is applied after the preview", applied.length === before + 1 && applied[before].status === "PAUSED" && !/approval_link/.test(text(dgo)), `${applied.length - before} :: ${text(dgo).slice(0, 300)}`);
+  check("the sign-in page has Allow changes ticked by default, so people can launch from the start", /name="write" value="1" checked/.test(w.html));
   check("the sign-in page offers the three choices for approval, with no page as the default", /name="approval" value="none" checked/.test(w.html) && /value="all"/.test(w.html) && /value="none"/.test(w.html));
   const dis0 = await (await rpc(w.token, "tools/call", { name: "snap_disconnect", arguments: {} })).json();
   check("disconnect asks for confirm first", /confirm=true/.test(text(dis0)));

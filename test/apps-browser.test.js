@@ -82,7 +82,7 @@ test("board: with read-only on, the preview cannot be confirmed", { skip }, asyn
   const result = await t.raw("snap_campaign_board", {});
   const { page, frame } = await open(pageFor("board.html"), { tool: "snap_campaign_board", input: {}, result }, (n, a) => t.raw(n, a), "board-ro");
   await frame.locator(".row", { hasText: "Campaign c1" }).getByRole("button", { name: "Pause" }).click();
-  await frame.getByText(/SNAP_READ_ONLY is on/).waitFor({ timeout: 15000 });
+  await frame.getByText(/read-only mode: this preview cannot be applied/).waitFor({ timeout: 15000 });
   assert.equal(await frame.getByRole("button", { name: "Confirm pause" }).isDisabled(), true);
   assert.equal(t.writes().length, 0);
   await page.close();
@@ -113,7 +113,7 @@ test("preview card: a read-only server cannot be applied from the card", { skip 
   const input = { entity: "adsquad", id: "s1", status: "PAUSED" };
   const result = await t.raw("snap_set_status", input);
   const { page, frame } = await open(pageFor("preview.html"), { tool: "snap_set_status", input, result }, (n, a) => t.raw(n, a), "preview-ro");
-  await frame.getByText(/SNAP_READ_ONLY is on/).first().waitFor({ timeout: 15000 });
+  await frame.getByText(/read-only mode: this preview cannot be applied/).first().waitFor({ timeout: 15000 });
   assert.equal(await frame.getByRole("button", { name: "Apply" }).isDisabled(), true);
   await page.close();
 });

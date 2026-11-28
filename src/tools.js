@@ -413,7 +413,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
         try {
           const { confirm, approval_token, ...params } = args;
           if (confirm) {
-            if (policy.readOnly) throw new Error("This server is in read-only mode (SNAP_READ_ONLY). Nothing was sent.");
+            if (policy.readOnly) throw new Error(`This connection is in read-only mode, so nothing was sent.${policy.readOnlyHint ? ` ${policy.readOnlyHint}` : " Set SNAP_READ_ONLY=0 to allow changes."}`);
             approvals.precheck(name, approval_token);
           }
           await ensureCurrency();
@@ -441,7 +441,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
               ...(budgetWarn ? { budget_warning: budgetWarn } : {}),
               ...(repeat ? { duplicate_warning: `An identical request was executed ${repeat.seconds_ago}s ago and will be refused if confirmed: ${JSON.stringify(repeat.summary)}` } : {}),
               ...(ledger ? { spend_impact: ledger } : {}),
-              ...(policy.readOnly ? { read_only: "SNAP_READ_ONLY is on: this preview cannot be applied." } : {}),
+              ...(policy.readOnly ? { read_only: `This connection is in read-only mode: this preview cannot be applied.${policy.readOnlyHint ? ` ${policy.readOnlyHint}` : " Set SNAP_READ_ONLY=0 to allow changes."}` } : {}),
               ad_account: cfg.account ?? null,
               approval_token: issued.token,
               approval_expires_in_seconds: issued.expires_in_seconds,

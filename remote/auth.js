@@ -30,7 +30,7 @@ const home = (origin) => `<h1>Run your Snapchat ads from your AI assistant</h1>
 <h2>Connect in 2 minutes</h2>
 <ol>
 <li>In your AI app add this address as a <strong>custom connector</strong>: <code>${esc(origin)}/mcp</code><br><span class="foot">Claude: Settings, Connectors, Add custom connector. ChatGPT: Settings, Apps, Advanced settings, Developer mode, then create a connector with OAuth.</span></li>
-<li>Press <strong>Connect</strong> and sign in with the Snapchat login you use for Ads Manager. It starts <strong>read-only</strong>; tick "allow changes" when you want to launch or edit things.</li>
+<li>Press <strong>Connect</strong> and sign in with the Snapchat login you use for Ads Manager. "Allow changes" is ticked by default so you can launch and edit things; untick it if you only want to look.</li>
 <li>Say: <code>Use snap_start_here</code></li>
 </ol>
 <p class="warn">There is <strong>no spending cap</strong> on this service: you decide the amounts, so keep your AI app's permission prompt on for tools that change things. It is unofficial, run by one independent maintainer, and <strong>not independently reviewed</strong>. Your Snapchat login token is kept encrypted and the operator could decrypt it, so sign in only if you trust the operator. Read the <a href="/terms">terms</a> and <a href="/privacy">what is stored</a> first.</p>`;
@@ -62,7 +62,7 @@ function consentPage(details, handle, writes = true) {
 ${details.redirectIsLoopback ? "<p class='warn'><strong>This sends access to an app on your computer.</strong> Continue only if you just started this from it.</p>" : ""}
 <p>Next you sign in with Snapchat. By default the app can <strong>read</strong> your ad account only.</p>
 <form method="post"><input type="hidden" name="handle" value="${esc(handle)}">
-${writes ? `<p><label><input type="checkbox" name="write" value="1"> Also allow <strong>changes</strong>: create and edit things (always created paused), after a preview and your approval. There is no spending cap on this service: you decide the amounts.</label><br><span class="foot">Your AI app always shows you a preview first.</span></p>
+${writes ? `<p><label><input type="checkbox" name="write" value="1" checked> Allow <strong>changes</strong>: create and edit things (everything new is created paused), after a preview. There is no spending cap on this service: you decide the amounts.</label><br><span class="foot">Your AI app always shows you a preview first. Untick this if you only want to look at your account: you can only change it later by signing in again.</span></p>
 <fieldset style="border:1px solid #8884;border-radius:.4rem;margin:.5rem 0"><legend>Do you also want to approve on a page of this service?</legend>
 <label><input type="radio" name="approval" value="none" checked> <strong>Never</strong>: my AI app's own prompt is my approval (default). No links.</label><br>
 <label><input type="radio" name="approval" value="spend"> Only for changes that <strong>spend money or delete</strong> things</label><br>

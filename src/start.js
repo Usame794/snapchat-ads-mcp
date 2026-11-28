@@ -25,7 +25,8 @@ export async function startHere(client, { cfg, policy, listAdAccounts }) {
   out.connected = true;
   out.mode = policy.readOnly
     ? "READ-ONLY: nothing can be changed, only looked at and previewed."
-    : "CHANGES ALLOWED: every change is previewed first and needs approval, everything created starts PAUSED, and spending limits apply.";
+    : `CHANGES ALLOWED: every change is previewed first and needs approval, everything created starts PAUSED, and ${policy.limitsOff ? "there is no spending cap: you decide the amounts" : "spending limits apply"}.`;
+  if (policy.readOnly && policy.readOnlyHint) out.warning = policy.readOnlyHint;
   out.limits = { biggest_daily_budget: policy.maxDailyBudget, biggest_bid: policy.maxBid, daily_budget_added_per_24h: policy.maxAddedDailyBudget24h };
   if (!cfg.account) {
     let accounts = [];
