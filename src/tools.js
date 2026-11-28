@@ -434,7 +434,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
             const budgetWarn = added > 0 ? await budgetWarning(client, account(), { added, policy }) : null;
             // One plain sentence about money first, so a person (and a card) sees the spending effect before anything else.
             const cur = policy.currency ? ` ${policy.currency}` : "";
-            const impact_line = added > 0 ? `Adds ${added}${cur} per day of spending (${round2((ledger?.already_added_last_24h ?? 0) + added)} of ${policy.maxAddedDailyBudget24h}${cur} allowed in 24 hours).` : "Does not add daily spending.";
+            const impact_line = added > 0 ? `Adds ${added}${cur} per day of spending (${policy.limitsOff ? `${round2((ledger?.already_added_last_24h ?? 0) + added)}${cur} added in the last 24 hours, no cap` : `${round2((ledger?.already_added_last_24h ?? 0) + added)} of ${policy.maxAddedDailyBudget24h}${cur} allowed in 24 hours`}).` : "Does not add daily spending.";
             return text({
               impact_line,
               ...p.preview,
