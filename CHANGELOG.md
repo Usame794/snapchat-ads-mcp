@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **No more "1,000,000,000" limits.** With no spending cap (the hosted default), `snap_start_here`, the setup card and the approval preview now say there is no cap instead of showing the internal sanity bound as if it were a limit.
+
 ## 0.11.6 (2026-11-29)
 - **All three bid strategies.** `snap_create_adsquad` now takes target cost (`TARGET_COST`) as well as max bid and auto-bid, and `snap_set_bid_strategy` can switch an existing squad to auto-bid (no bid; the preview says it removes the bid cap) and back, with undo. Snap's goal rules for each strategy are checked before anything is sent, and target cost is refused for SKAdNetwork app squads. Built from Snap's reference with mocked tests; not yet run on a live account.
 - **Start card: audits and advice answer in Claude's reply.** The "See performance", "Why isn't it delivering?", "Check tracking" and "Where to move budget" buttons now post the question into the chat, so Claude runs the tool and answers with all the detail, instead of dumping raw data inside the card. Quick things (connecting, choosing the account, finding by name) still answer in the card. If the chat app cannot take a message from a card, the button falls back to the old behaviour with a short line, never raw JSON.
