@@ -54,7 +54,7 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 <script>
 (function () {
   const { el, num } = window.snapApp;
-  const state = { days: 7, busy: false };
+  const state = { days: 7, busy: false, loaded: null };
   const $ = (id) => document.getElementById(id);
 
   function buttons() {
@@ -150,6 +150,7 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
     alerts(data.alerts);
     const cur = data.account && data.account.currency ? " " + data.account.currency : "";
     state.days = data.range.days;
+    state.loaded = data.range.days;
     buttons();
     $("sub").textContent = "Account " + data.account.id + " | last " + data.range.days + " days, ending today 00:00 (UTC" + data.range.utc_offset + ")";
     const t = data.totals;
@@ -164,20 +165,32 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
     window.snapApp.resize();
   }
 
+  // Results already loaded, so going back to a period is instant. A big account can take 10 to 15 seconds to read.
+  const cache = {};
+  let wanted = null;
   async function load(days) {
-    if (state.busy) return;
+    const hit = cache[days];
+    if (hit && Date.now() - hit.at < 120000) { state.days = days; render(hit.data); return; }
+    // A click while another period is loading is remembered and run next, never dropped.
+    if (state.busy) { wanted = days; state.days = days; buttons(); $("sub").textContent = "Loading the last " + days + " days, next..."; return; }
     state.busy = true;
     state.days = days;
     buttons();
+    $("sub").className = "sub";
+    $("sub").textContent = "Loading the last " + days + " days... a big account can take 10 to 15 seconds.";
+    $("kpis").style.opacity = "0.45";
     try {
       const r = await window.snapApp.call("snap_dashboard", { days });
       if (r.isError) { $("sub").textContent = window.snapApp.textOf(r); $("sub").className = "sub err"; }
-      else { $("sub").className = "sub"; render(window.snapApp.dataOf(r)); }
+      else { const data = window.snapApp.dataOf(r); if (data && data.range) cache[data.range.days] = { at: Date.now(), data }; render(data); }
     } catch (e) {
       $("sub").textContent = "Could not load: " + e.message;
       $("sub").className = "sub err";
     } finally {
       state.busy = false;
+      $("kpis").style.opacity = "";
+      const next = wanted; wanted = null;
+      if (next !== null && next !== state.loaded) load(next);
     }
   }
 
