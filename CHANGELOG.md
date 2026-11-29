@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.8 (2026-11-29)
 - **Hosted: you can switch ad account from the chat.** With changes allowed, `snap_connect` used to refuse and say to sign in again, but the sign-in does not ask which account, so people with several ad accounts (an agency, or a business with 13) were stuck on the first one. It now switches at once and says which account is in use. Safety is unchanged: every preview names the account, an approval only works for the account it was made for, and ownership is checked on every write.
 
 ## 0.11.7 (2026-11-29)
