@@ -7,6 +7,21 @@ import { judgeDays } from "./checks.js";
 
 const r2 = (n) => Math.round(n * 100) / 100;
 
+// Keeps the dashboard's answer for a short time so opening it again, or switching between 7 and 30 days and back, does not ask Snapchat
+// again (on a big account the data takes 10 to 15 seconds). The cache belongs to ONE person's connection (the caller passes it in and
+// the hosted version keeps one per person), and its key includes the ad account, the period, the time zone and the currency, so it can
+// never show one account's numbers for another. A failed answer is never kept. seconds 0 switches it off.
+export async function cachedDashboard(cache, key, seconds, load, { now = Date.now(), maxEntries = 20 } = {}) {
+  if (!cache || !(seconds > 0)) return load();
+  const hit = cache.get(key);
+  if (hit && now - hit.at < seconds * 1000) return hit.value;
+  const value = await load();
+  cache.delete(key);
+  cache.set(key, { at: now, value });
+  while (cache.size > maxEntries) cache.delete(cache.keys().next().value);
+  return value;
+}
+
 export async function dashboardData(client, { adAccountId, offset = "+00:00", days = 7, currency = null, now = new Date() }) {
   if (!Number.isInteger(days) || days < 1 || days > 30) throw new Error("days must be a whole number from 1 to 30");
   const end = localClock(now, offset).todayStart;

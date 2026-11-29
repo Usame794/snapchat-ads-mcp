@@ -22,7 +22,7 @@ import { assertFileAllowed } from "./media-dir.js";
 import { PARAM_DOCS, TOOL_HINTS } from "./tool-docs.js";
 import { shiftIso } from "./fatigue.js";
 import { APP_TOOLS, APP_URIS, registerApps, uiMeta } from "./apps.js";
-import { boardData, dashboardData } from "./dashboard.js";
+import { boardData, cachedDashboard, dashboardData } from "./dashboard.js";
 import { changeHistory, setupCheck } from "./interactive.js";
 import { budgetWarning } from "./budget-warning.js";
 import { audienceInsights, buildTestEvent, capiStatus, capiTest, CAPI_TEST_EVENTS, competitorAds, GALLERY_COUNTRIES, INSIGHT_CATEGORIES } from "./intel.js";
@@ -115,7 +115,7 @@ const brief = (o) => ({
 const id = () => z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "must be an id (letters, digits, '-' or '_')");
 const TWO_STEP = " Two steps: confirm=false returns a preview and an approval_token; to apply, repeat the same arguments with confirm=true and that approval_token.";
 
-export function registerTools(server, client, env = process.env, { approvals: injectedApprovals, externalApproval = null, hosted = false } = {}) {
+export function registerTools(server, client, env = process.env, { approvals: injectedApprovals, externalApproval = null, hosted = false, dashboardCache = new Map() } = {}) {
   // Safety settings are parsed once, here. Invalid settings throw, so the server does not start with a limit switched off.
   const policy = loadPolicy(env);
   // SNAP_TOOLSETS hides whole groups of tools (see toolsets.js). Prompts and settings are not affected.
@@ -2251,7 +2251,13 @@ export function registerTools(server, client, env = process.env, { approvals: in
       description: "Account dashboard (read-only): spend, ROAS, purchases, cost per purchase and swipe rate for the last 1 to 30 days, spend by day, and this month's pacing. Shows an interactive card with a 7, 14 or 30 day switch in apps that support cards; the same numbers come back as data otherwise. Not for one campaign's detail: use snap_report.",
       shape: { days: z.number().int().min(1).max(30).default(7) },
     },
-    async ({ days }) => dashboardData(client, { adAccountId: account(), offset: await off(), days, currency: policy.currency }),
+    async ({ days }) => {
+      const adAccountId = account();
+      const offset = await off();
+      // Kept for 2 minutes per account and period (DASHBOARD_CACHE_SECONDS, 0 = off); see cachedDashboard.
+      const seconds = env.DASHBOARD_CACHE_SECONDS === undefined || env.DASHBOARD_CACHE_SECONDS === "" ? 120 : Number(env.DASHBOARD_CACHE_SECONDS);
+      return cachedDashboard(dashboardCache, JSON.stringify([adAccountId, days, offset, policy.currency]), Number.isFinite(seconds) ? seconds : 120, () => dashboardData(client, { adAccountId, offset, days, currency: policy.currency }));
+    },
   );
 
   read(
