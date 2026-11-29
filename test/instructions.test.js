@@ -9,6 +9,7 @@ test("instructions are short and point to the right tools", () => {
   assert.ok(INSTRUCTIONS.length < 1500);
   for (const t of ["snap_start_here", "snap_find", "snap_delivery_check", "PAUSED"]) assert.match(INSTRUCTIONS, new RegExp(t));
   for (const w of ["objective", "budget", "targeting", "goal"]) assert.match(INSTRUCTIONS, new RegExp("Before creating[^\\n]*" + w));
+  assert.match(INSTRUCTIONS, /do not ask again/);
 });
 
 test("a client receives the instructions when it connects", async () => {
