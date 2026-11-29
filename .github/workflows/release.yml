@@ -1,122 +1,23 @@
 name: release
-# When a version tag such as v0.9.3 is pushed: check that the tag matches package.json, run the tests,
-# build the Claude Desktop file (.mcpb) and attach it to a GitHub Release.
-#
-# Publishing is automatic too, but only when you switch it on (repository Settings > Secrets and variables > Actions):
-#   Variable AUTO_PUBLISH = true         turns the three publish jobs below on
-#   npm                                  publishes by "trusted publishing" (set once on npmjs.com > the package > Settings > Trusted Publisher:
-#                                        GitHub Actions, this repository, workflow release.yml). No NPM_TOKEN is used any more.
-#   Secret   CLOUDFLARE_API_TOKEN        a Cloudflare token with "Workers Scripts: Edit" (and the account id below)
-#   Secret   CLOUDFLARE_ACCOUNT_ID       your Cloudflare account id
-#   Variable PAID_PLAN = 1               optional: deploys the Worker with the Workers Paid limits
-# Without AUTO_PUBLISH nothing is published, exactly as before.
-# The tag is normally created for you by the auto-release workflow when a version bump is merged into main.
+# Temporary check: prints which identity this repository sends to npm (no secrets, nothing is published). Delete after use.
 on:
   push:
-    tags: ["v*"]
-  workflow_dispatch: # started by the auto-release workflow for the tag it just created (run on that tag)
+    branches: [oidc-debug2]
 permissions:
-  contents: write
+  id-token: write
+  contents: read
 jobs:
-  release:
+  claims:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - run: npm ci
-      - name: Tag must match the package version
-        run: |
-          v=$(node -p "require('./package.json').version")
-          test "${GITHUB_REF_NAME}" = "v${v}" || { echo "Tag ${GITHUB_REF_NAME} does not match package.json version ${v}"; exit 1; }
-      - run: npm test
-      - run: npm run pack:mcpb
-      - name: Create the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          v="${GITHUB_REF_NAME#v}"
-          gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1 && gh release upload "${GITHUB_REF_NAME}" "dist/ads-mcp-for-snapchat-${v}.mcpb" --clobber \
-            || gh release create "${GITHUB_REF_NAME}" "dist/ads-mcp-for-snapchat-${v}.mcpb" --title "${v}" --notes "See CHANGELOG.md for what changed. Claude Desktop: download the .mcpb file and open it."
-
-  publish-npm:
-    needs: release
-    if: ${{ vars.AUTO_PUBLISH == 'true' }}
-    runs-on: ubuntu-latest
-    permissions:
-      id-token: write # npm "trusted publishing": npm trusts this repository's release.yml, so no token or one-time code is needed
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          registry-url: https://registry.npmjs.org
-      - run: npm install -g npm@latest # trusted publishing needs npm 11.5.1 or newer
-      - run: npm ci
-      - name: Publish to npm (skipped if this version is already there)
-        run: |
-          v=$(node -p "require('./package.json').version")
-          if [ "$(npm view ads-mcp-for-snapchat@${v} version 2>/dev/null)" = "${v}" ]; then echo "npm already has ${v}"; else npm publish --access public; fi
-
-  publish-registry:
-    needs: publish-npm
-    if: ${{ vars.AUTO_PUBLISH == 'true' }}
-    runs-on: ubuntu-latest
-    permissions:
-      id-token: write
-      contents: read
-    env:
-      MCP_PUBLISHER_VERSION: v1.8.1
-    steps:
-      - uses: actions/checkout@v4
-      - name: Wait until npm shows this version (the registry checks it)
-        run: |
-          v=$(node -p "require('./package.json').version")
-          for i in $(seq 1 40); do
-            [ "$(npm view ads-mcp-for-snapchat@${v} version 2>/dev/null)" = "${v}" ] && exit 0
-            sleep 15
-          done
-          echo "npm still does not show ${v}"; exit 1
-      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
-      - name: Download and verify mcp-publisher
+      - name: Show the identity claims npm would see
         run: |
           set -euo pipefail
-          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
-          archive="mcp-publisher_${os}_${arch}.tar.gz"
-          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
-          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
-          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
-          cosign verify-blob \
-            --bundle "$archive.sigstore.json" \
-            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
-            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-            "$archive"
-          tar xzf "$archive" mcp-publisher
-          rm -f "$archive" "$archive.sigstore.json"
-      - run: ./mcp-publisher login github-oidc
-      - run: ./mcp-publisher publish
-
-  deploy-worker:
-    needs: release
-    if: ${{ vars.AUTO_PUBLISH == 'true' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - run: npm ci
-      - run: npm ci
-        working-directory: remote
-      - name: Deploy the hosted connector
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: remote
-          command: deploy ${{ vars.PAID_PLAN == '1' && '--var PAID_PLAN:1' || '' }}
+          jwt=$(curl -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=npm:registry.npmjs.org" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).value))')
+          echo "$jwt" | cut -d. -f2 | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const c=JSON.parse(Buffer.from(s.trim().replace(/-/g,"+").replace(/_/g,"/"),"base64").toString());for(const k of ["iss","aud","repository","repository_owner","repository_id","repository_owner_id","repository_visibility","workflow","workflow_ref","job_workflow_ref","ref","event_name","environment","runner_environment"])console.log(k+" = "+JSON.stringify(c[k]))})'
+      - name: Ask npm to exchange the identity for a publish permission (prints only npm's answer, never a token)
+        run: |
+          jwt=$(curl -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=npm:registry.npmjs.org" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).value))')
+          code=$(curl -sS -o /tmp/exchange.json -w '%{http_code}' -X POST -H "Authorization: Bearer ${jwt}" "https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/ads-mcp-for-snapchat")
+          echo "exchange HTTP status = ${code}"
+          node -e 'try{const j=JSON.parse(require("fs").readFileSync("/tmp/exchange.json","utf8"));if(j.token){console.log("exchange gave a token (hidden)")}else{console.log("exchange answer = "+JSON.stringify(j))}}catch(e){console.log("non-JSON answer: "+require("fs").readFileSync("/tmp/exchange.json","utf8").slice(0,300))}'
