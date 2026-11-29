@@ -81,7 +81,7 @@ test("callback: a state that was changed, expired, signed by another key, or use
   const [body, sig] = state.split(".");
   const evil = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(body, "base64url")), p: 6666 })).toString("base64url");
   assert.equal((await go(`${evil}.${sig}`)).status, 400, "changing the port (to steal the token) breaks the signature");
-  assert.equal((await go(`${body}.${sig.slice(0, -2)}AA`)).status, 400);
+  assert.equal((await go(`${body}.${sig[0] === "A" ? "B" : "A"}${sig.slice(1)}`)).status, 400, "a changed signature is refused"); // change the first character: changing the last ones could leave the signature unchanged (or decode the same) about 1 time in 1000
   assert.equal((await go("garbage")).status, 400);
   assert.equal((await go(`${state}.extra`)).status, 400);
   const expired = await signState(ENV, { p: 53123, k: "x", n: NONCE, e: Date.now() - 1000 });
