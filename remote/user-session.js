@@ -167,11 +167,12 @@ export class UserSession extends DurableObject {
         }
         const chosen = accounts.find((a) => a.id === ad_account_id);
         if (!chosen) throw new Error("That ad account is not one this sign-in can reach. Call snap_connect with no arguments to list them.");
-        // With changes allowed, pointing the connection at another account is itself a change: do it by signing in again on purpose.
-        if (current && current !== chosen.id && writes) throw new Error("Changes are allowed on this connection, so the ad account cannot be switched from the chat. Use snap_disconnect, then sign in again and choose the account.");
+        // Switching is allowed from the chat. It is safe: every preview names the account, an approval is bound to the account it was
+        // made for, and ownership is checked on every write. Making someone sign in again (without a choice of account) only trapped
+        // people with several ad accounts on the first one.
         this.put("account", chosen.id);
         if (/^[A-Z]{3}$/.test(chosen.currency ?? "")) this.put("currency", chosen.currency);
-        return text({ ok: true, account: { id: chosen.id, name: chosen.name, currency: chosen.currency }, next: "Used from your next request on. Call snap_ping to check." });
+        return text({ ok: true, account: { id: chosen.id, name: chosen.name, currency: chosen.currency }, switched_from: current && current !== chosen.id ? current : undefined, next: "Used from your next request on. Say which account is now in use, and call snap_ping to check." });
       } catch (e) {
         return text(`Error: ${e.message}`, true);
       }

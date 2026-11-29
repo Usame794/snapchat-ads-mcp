@@ -148,7 +148,9 @@ try {
   const pick1 = await (await rpc(t3.token, "tools/call", { name: "snap_connect", arguments: { ad_account_id: `acct-${members.third}-a` } })).json();
   check("choosing an account works", /"ok": true/.test(text(pick1)), text(pick1).slice(0, 300));
   const pick2 = await (await rpc(t3.token, "tools/call", { name: "snap_connect", arguments: { ad_account_id: `acct-${members.third}-b` } })).json();
-  check("with changes allowed, switching accounts from the chat is refused", /cannot be switched/.test(text(pick2)), text(pick2).slice(0, 300));
+  check("with changes allowed, switching accounts from the chat works", /"ok": true/.test(text(pick2)) && text(pick2).includes(`acct-${members.third}-a`), text(pick2).slice(0, 300));
+  const back = await (await rpc(t3.token, "tools/call", { name: "snap_connect", arguments: { ad_account_id: `acct-${members.third}-a` } })).json();
+  check("and it can switch back", /"ok": true/.test(text(back)), text(back).slice(0, 200));
   const pick3 = await (await rpc(t3.token, "tools/call", { name: "snap_connect", arguments: { ad_account_id: "acct-someone-else" } })).json();
   check("an account the sign-in cannot reach is refused", /not one this sign-in can reach/.test(text(pick3)), text(pick3).slice(0, 300));
   const f4 = await signIn({ member: members.fourth, write: false });
