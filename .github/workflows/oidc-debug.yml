@@ -1,0 +1,17 @@
+name: oidc-debug
+# Temporary check: prints which identity this repository sends to npm (no secrets, nothing is published). Delete after use.
+on:
+  push:
+    branches: [oidc-debug]
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  claims:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show the identity claims npm would see
+        run: |
+          set -euo pipefail
+          jwt=$(curl -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=npm:registry.npmjs.org" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).value))')
+          echo "$jwt" | cut -d. -f2 | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const c=JSON.parse(Buffer.from(s.trim().replace(/-/g,"+").replace(/_/g,"/"),"base64").toString());for(const k of ["iss","aud","repository","repository_owner","repository_id","repository_owner_id","repository_visibility","workflow","workflow_ref","job_workflow_ref","ref","event_name","environment","runner_environment"])console.log(k+" = "+JSON.stringify(c[k]))})'
