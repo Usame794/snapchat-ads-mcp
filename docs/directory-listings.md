@@ -61,5 +61,5 @@ A free, open-source MCP server for the Snapchat Marketing API. Ask in plain word
 ## Per directory notes
 
 - **Smithery, PulseMCP, mcp.so, Glama:** submit the repository URL; they read the README. Use the one line and short description if a form asks.
-- **Anthropic connectors directory:** a remote-server listing needs the hosted URL above, the privacy policy (`PRIVACY.md`), the security policy (`SECURITY.md`) and the long description. Say clearly that the hosted connector has no spending caps of its own and that each person approves every change.
+- **Anthropic connectors directory:** a remote-server listing will likely ask for the hosted URL above, the privacy policy (`PRIVACY.md`), the security policy (`SECURITY.md`) and the long description. Say clearly that the hosted connector has no spending caps of its own and that each person approves every change.
 - **MCP Registry:** already published as `io.github.Usame794/ads-mcp-for-snapchat`; it updates on every release.
