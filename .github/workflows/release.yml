@@ -4,7 +4,8 @@ name: release
 #
 # Publishing is automatic too, but only when you switch it on (repository Settings > Secrets and variables > Actions):
 #   Variable AUTO_PUBLISH = true         turns the three publish jobs below on
-#   Secret   NPM_TOKEN                   an npm "automation" or granular token that can publish ads-mcp-for-snapchat
+#   npm                                  publishes by "trusted publishing" (set once on npmjs.com > the package > Settings > Trusted Publisher:
+#                                        GitHub Actions, this repository, workflow release.yml). No NPM_TOKEN is used any more.
 #   Secret   CLOUDFLARE_API_TOKEN        a Cloudflare token with "Workers Scripts: Edit" (and the account id below)
 #   Secret   CLOUDFLARE_ACCOUNT_ID       your Cloudflare account id
 #   Variable PAID_PLAN = 1               optional: deploys the Worker with the Workers Paid limits
@@ -44,20 +45,20 @@ jobs:
     if: ${{ vars.AUTO_PUBLISH == 'true' }}
     runs-on: ubuntu-latest
     permissions:
+      id-token: write # npm "trusted publishing": npm trusts this repository's release.yml, so no token or one-time code is needed
       contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@latest # trusted publishing needs npm 11.5.1 or newer
       - run: npm ci
       - name: Publish to npm (skipped if this version is already there)
         run: |
           v=$(node -p "require('./package.json').version")
           if [ "$(npm view ads-mcp-for-snapchat@${v} version 2>/dev/null)" = "${v}" ]; then echo "npm already has ${v}"; else npm publish --access public; fi
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   publish-registry:
     needs: publish-npm
