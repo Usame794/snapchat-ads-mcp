@@ -52,13 +52,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
       - run: npm install -g npm@latest # trusted publishing needs npm 11.5.1 or newer
       - run: npm ci
       - name: Publish to npm (skipped if this version is already there)
         run: |
           v=$(node -p "require('./package.json').version")
-          if [ "$(npm view ads-mcp-for-snapchat@${v} version 2>/dev/null)" = "${v}" ]; then echo "npm already has ${v}"; else npm publish --access public; fi
+          if [ "$(npm view ads-mcp-for-snapchat@${v} version 2>/dev/null)" = "${v}" ]; then echo "npm already has ${v}"; else npm publish; fi # no --access flag (the package is already public): changing access is a separate permission that trusted publishing may not have
 
   publish-registry:
     needs: publish-npm
