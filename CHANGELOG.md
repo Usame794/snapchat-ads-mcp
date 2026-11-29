@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.11.11 (2026-11-29)
+- **Automatic release: npm publishing without a token.** The release now publishes to npm through npm trusted publishing (the repository is trusted on npmjs.com), because the token needed a one-time code from an authenticator and could not publish from a workflow. Nothing changes for users.
+
 ## 0.11.10 (2026-11-29)
 - **Automatic release: the Worker deploy now installs its packages first.** The first automatic release built the hosted connector without them and failed with "Could not resolve zod". Nothing changes for users.
 
