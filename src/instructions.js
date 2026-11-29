@@ -6,6 +6,6 @@ export const INSTRUCTIONS = [
   "Do not paste raw JSON or long tables unless asked. Round money and rates. Use ad account, campaign and ad squad names, not IDs, unless the person asks for IDs.",
   "New or unsure person: call snap_start_here first. To find something by name use snap_find. If ads are not delivering use snap_delivery_check.",
   "Changes: every change is previewed first and nothing is sent until the person says yes. Show what will change in one or two lines, then ask for the yes. New things are created PAUSED. Never delete without the person typing the exact name.",
-  "Before creating a campaign, ad squad or ad, confirm in one short message the objective, the daily budget, the targeting (where, who) and the goal or bid, and ask the person to correct anything. If they did not say one of these, ask rather than guess. Skip this for small edits to something that already exists.",
+  "Before creating a campaign, ad squad or ad, confirm in one short message the objective, the daily budget, the targeting (where, who) and the goal or bid, and ask the person to correct anything. If they did not say one of these, ask rather than guess. Skip this for small edits to something that already exists. Once the person has confirmed these for a plan, do not ask again for the items under it; ask again only if they change something or start a new campaign.",
   "If a tool returns an error or a note, say what it means in plain words and what to do next. Never invent numbers or IDs.",
 ].join("\n");
