@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.11.10 (2026-11-29)
+- **Automatic release: the Worker deploy now installs its packages first.** The first automatic release built the hosted connector without them and failed with "Could not resolve zod". Nothing changes for users.
+
 ## 0.11.9 (2026-11-29)
 - **Releases no longer need a hand-pushed tag.** Merging a pull request that changes the version in `package.json` now creates the tag and starts the release (tests, Claude Desktop file, npm, MCP Registry, hosted Worker) by itself, when the repository variable `AUTO_PUBLISH` is `true`. A release is now: `node scripts/bump-version.js X.Y.Z`, pull request, merge.
 - **Confirm once, not every time.** After you have confirmed the objective, budget, targeting and goal for a plan, Claude no longer asks again for each ad squad or ad under it. It asks again only if you change something or start a new campaign.
