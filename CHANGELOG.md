@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.11.12 (2026-11-29)
+- **Automatic release: npm publish no longer sends the access flag or a placeholder token.** The first two attempts to publish through npm trusted publishing were refused with "OIDC permission denied". Nothing changes for users.
+
 ## 0.11.11 (2026-11-29)
 - **Automatic release: npm publishing without a token.** The release now publishes to npm through npm trusted publishing (the repository is trusted on npmjs.com), because the token needed a one-time code from an authenticator and could not publish from a workflow. Nothing changes for users.
 
