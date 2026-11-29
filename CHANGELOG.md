@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.7 (2026-11-29)
 - **Dashboard card: the period buttons no longer disagree with the numbers.** On a big account the data takes 10 to 15 seconds, and the card highlighted the new button at once while still showing the old period, and ignored clicks made while it loaded. It now says "Loading the last N days...", dims the old numbers, remembers the latest click and runs it next, and keeps loaded periods for two minutes so going back is instant.
 - **No more "1,000,000,000" limits.** With no spending cap (the hosted default), `snap_start_here`, the setup card and the approval preview now say there is no cap instead of showing the internal sanity bound as if it were a limit.
 
