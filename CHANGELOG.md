@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.13 (2026-11-29)
 - **The dashboard opens faster the second time.** `snap_dashboard` now keeps its answer for 2 minutes per ad account and period, so opening the card again, or going back to a period you already looked at, is instant instead of waiting 10 to 15 seconds on a big account. The cache belongs to one person and is never shared between ad accounts or people. `DASHBOARD_CACHE_SECONDS=0` turns it off. Numbers can be up to 2 minutes old.
 
 ## 0.11.12 (2026-11-29)
