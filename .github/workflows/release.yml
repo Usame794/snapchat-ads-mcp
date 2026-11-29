@@ -9,9 +9,11 @@ name: release
 #   Secret   CLOUDFLARE_ACCOUNT_ID       your Cloudflare account id
 #   Variable PAID_PLAN = 1               optional: deploys the Worker with the Workers Paid limits
 # Without AUTO_PUBLISH nothing is published, exactly as before.
+# The tag is normally created for you by the auto-release workflow when a version bump is merged into main.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch: # started by the auto-release workflow for the tag it just created (run on that tag)
 permissions:
   contents: write
 jobs:

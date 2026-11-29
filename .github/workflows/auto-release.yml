@@ -1,0 +1,33 @@
+name: auto-release
+# When a pull request that changes the version in package.json is merged into main, this creates the tag vX.Y.Z and starts the
+# "release" workflow for it (tests, Claude Desktop file, GitHub Release, and the publish jobs when AUTO_PUBLISH is on).
+# So a release is: node scripts/bump-version.js X.Y.Z, pull request, merge. Nobody has to push a tag.
+# Off unless the repository variable AUTO_PUBLISH is "true", like the publish jobs.
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+jobs:
+  tag:
+    if: ${{ vars.AUTO_PUBLISH == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the tag if this version has none, and start the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v=$(node -p "require('./package.json').version")
+          tag="v${v}"
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" >/dev/null 2>&1; then echo "${tag} already exists; nothing to do"; exit 0; fi
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${tag}" -f sha="${GITHUB_SHA}" >/dev/null
+          echo "created ${tag} at ${GITHUB_SHA}"
+          # A tag made with the built-in token does not start other workflows by itself, but a manual run request does.
+          gh workflow run release.yml --repo "${GITHUB_REPOSITORY}" --ref "${tag}"
