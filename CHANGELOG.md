@@ -1,6 +1,7 @@
 # Changelog
 
-## Unreleased
+## 0.11.9 (2026-11-29)
+- **Releases no longer need a hand-pushed tag.** Merging a pull request that changes the version in `package.json` now creates the tag and starts the release (tests, Claude Desktop file, npm, MCP Registry, hosted Worker) by itself, when the repository variable `AUTO_PUBLISH` is `true`. A release is now: `node scripts/bump-version.js X.Y.Z`, pull request, merge.
 - **Confirm once, not every time.** After you have confirmed the objective, budget, targeting and goal for a plan, Claude no longer asks again for each ad squad or ad under it. It asks again only if you change something or start a new campaign.
 - **Claude now confirms before creating.** The instructions sent to the AI tell it to check the objective, daily budget, targeting and goal or bid with you in one short message before it creates a campaign, ad squad or ad, and to ask when you left one out, instead of guessing. Small edits to existing things are not slowed down. Previews and the paused-by-default rule are unchanged.
 

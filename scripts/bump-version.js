@@ -1,6 +1,6 @@
 // Prepares a release: node scripts/bump-version.js 0.11.8
 // Sets the version in every file that carries it and names the "## Unreleased" changelog section after the new version.
-// It changes files only. Commit them on a branch and open a pull request; the release itself runs when the tag is pushed.
+// It changes files only. Commit them on a branch and open a pull request; the release itself runs when the tag exists (the auto-release workflow creates it when this lands on main).
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -29,4 +29,4 @@ for (const f of files) {
 }
 write("CHANGELOG.md", log.replace(/^## Unreleased$/m, `## ${next} (${new Date().toISOString().slice(0, 10)})`));
 console.log(`CHANGELOG.md: "Unreleased" is now ${next}`);
-console.log(`\nNext: npm test, commit, open a pull request, merge it, then: git tag v${next} && git push origin v${next}`);
+console.log(`\nNext: npm test, commit, open a pull request and merge it. The auto-release workflow then creates the tag v${next} and publishes (when AUTO_PUBLISH is on). Without it, push the tag yourself: git tag v${next} && git push origin v${next}`);
