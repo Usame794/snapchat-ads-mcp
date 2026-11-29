@@ -15,3 +15,9 @@ jobs:
           set -euo pipefail
           jwt=$(curl -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=npm:registry.npmjs.org" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).value))')
           echo "$jwt" | cut -d. -f2 | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const c=JSON.parse(Buffer.from(s.trim().replace(/-/g,"+").replace(/_/g,"/"),"base64").toString());for(const k of ["iss","aud","repository","repository_owner","repository_id","repository_owner_id","repository_visibility","workflow","workflow_ref","job_workflow_ref","ref","event_name","environment","runner_environment"])console.log(k+" = "+JSON.stringify(c[k]))})'
+      - name: Ask npm to exchange the identity for a publish permission (prints only npm's answer, never a token)
+        run: |
+          jwt=$(curl -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=npm:registry.npmjs.org" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).value))')
+          code=$(curl -sS -o /tmp/exchange.json -w '%{http_code}' -X POST -H "Authorization: Bearer ${jwt}" "https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/ads-mcp-for-snapchat")
+          echo "exchange HTTP status = ${code}"
+          node -e 'try{const j=JSON.parse(require("fs").readFileSync("/tmp/exchange.json","utf8"));if(j.token){console.log("exchange gave a token (hidden)")}else{console.log("exchange answer = "+JSON.stringify(j))}}catch(e){console.log("non-JSON answer: "+require("fs").readFileSync("/tmp/exchange.json","utf8").slice(0,300))}'
