@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { boardData, dashboardData } from "../src/dashboard.js";
+import { boardData, cachedDashboard, dashboardData } from "../src/dashboard.js";
 import { statsClient } from "./helpers/stats-client.js";
 
 const NOW = new Date("2026-11-21T10:00:00Z");
@@ -59,4 +59,62 @@ test("board: a failed spend query leaves the list usable, with a warning", async
   const d = await boardData(c, { adAccountId: "acc", now: NOW });
   assert.equal(d.campaigns.length, 2);
   assert.match(d.warnings[0], /Spend could not be read/);
+});
+
+test("dashboard cache: the same question inside the time is answered without asking Snapchat again", async () => {
+  const cache = new Map();
+  let calls = 0;
+  const load = async () => ({ n: ++calls });
+  assert.deepEqual(await cachedDashboard(cache, "k", 120, load, { now: 1_000 }), { n: 1 });
+  assert.deepEqual(await cachedDashboard(cache, "k", 120, load, { now: 60_000 }), { n: 1 }, "still fresh");
+  assert.deepEqual(await cachedDashboard(cache, "k", 120, load, { now: 122_000 }), { n: 2 }, "older than 2 minutes: asked again");
+  assert.equal(calls, 2);
+});
+
+test("dashboard cache: another account, period, time zone or currency is never answered from someone else's entry", async () => {
+  const cache = new Map();
+  let calls = 0;
+  const load = async () => ({ n: ++calls });
+  for (const k of [JSON.stringify(["a1", 7, "+00:00", "USD"]), JSON.stringify(["a2", 7, "+00:00", "USD"]), JSON.stringify(["a1", 30, "+00:00", "USD"]), JSON.stringify(["a1", 7, "+02:00", "USD"]), JSON.stringify(["a1", 7, "+00:00", "EUR"])]) await cachedDashboard(cache, k, 120, load, { now: 1 });
+  assert.equal(calls, 5, "five different questions, five answers");
+});
+
+test("dashboard cache: a failure is not kept, 0 switches it off, and it never grows without limit", async () => {
+  const cache = new Map();
+  await assert.rejects(cachedDashboard(cache, "k", 120, async () => { throw new Error("boom"); }), /boom/);
+  assert.equal(cache.size, 0);
+  let calls = 0;
+  const load = async () => ({ n: ++calls });
+  await cachedDashboard(cache, "k", 0, load);
+  await cachedDashboard(cache, "k", 0, load);
+  assert.equal(calls, 2, "0 seconds = no caching");
+  assert.equal(cache.size, 0);
+  for (let i = 0; i < 30; i++) await cachedDashboard(cache, `k${i}`, 120, load, { now: 1, maxEntries: 20 });
+  assert.equal(cache.size, 20, "oldest entries are dropped");
+});
+
+test("dashboard tool: asking twice (same account and period) reads Snapchat once; another period reads again", async () => {
+  const { registerTools } = await import("../src/tools.js");
+  const { McpServer } = await import("@modelcontextprotocol/sdk/server/mcp.js");
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { InMemoryTransport } = await import("@modelcontextprotocol/sdk/inMemory.js");
+  const c = statsClient();
+  let calls = 0;
+  const base = c.request.bind(c);
+  c.request = async (m, p, o) => { calls++; return base(m, p, o); };
+  const server = new McpServer({ name: "t", version: "1" });
+  registerTools(server, c, { SNAP_AD_ACCOUNT_ID: "acc", SNAP_LIMITS: "off", SNAP_TOOLSETS: "all" });
+  const client = new Client({ name: "c", version: "1" });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(a), client.connect(b)]);
+  const ask = (days) => client.callTool({ name: "snap_dashboard", arguments: { days } });
+  const first = await ask(7);
+  const afterFirst = calls;
+  assert.ok(afterFirst > 0);
+  const second = await ask(7);
+  assert.equal(calls, afterFirst, "second answer came from the cache");
+  assert.deepEqual(second.structuredContent ?? second.content, first.structuredContent ?? first.content);
+  await ask(30);
+  assert.ok(calls > afterFirst, "another period is a new question");
+  await client.close();
 });
