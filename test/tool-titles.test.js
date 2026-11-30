@@ -30,3 +30,11 @@ test("every tool has a title and a read-only or destructive hint (directories re
   }
   await client.close();
 });
+
+test("every file in src/tools/ is registered from src/tools.js, so a new area cannot be forgotten", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const main = readFileSync(new URL("../src/tools.js", import.meta.url), "utf8");
+  const files = readdirSync(new URL("../src/tools/", import.meta.url)).filter((f) => f.endsWith(".js") && !["context.js", "shared.js"].includes(f));
+  assert.ok(files.length >= 10);
+  for (const f of files) assert.ok(main.includes(`./tools/${f}`), `${f} is not imported by src/tools.js`);
+});

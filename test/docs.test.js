@@ -20,7 +20,9 @@ test("every tool is described in the README, and the README states the right too
 });
 
 test("every SNAP_ setting the code reads is documented in the README or .env.example", () => {
-  const code = ["policy.js", "tools.js", "env.js", "index.js", "portfolio.js", "snap.js", "setup.js", "cli.js", "broker.js"].map((f) => read(`src/${f}`)).join("\n");
+  // The tools live in src/tools.js and one file per area in src/tools/; read them all.
+  const toolFiles = readdirSync(new URL("../src/tools/", import.meta.url)).filter((f) => f.endsWith(".js")).map((f) => `tools/${f}`);
+  const code = ["policy.js", "tools.js", ...toolFiles, "env.js", "index.js", "portfolio.js", "snap.js", "setup.js", "cli.js", "broker.js"].map((f) => read(`src/${f}`)).join("\n");
   const used = new Set([...code.matchAll(/\b(SNAP_[A-Z0-9_]+)\b/g)].map((m) => m[1]));
   const docs = `${readAllDocs()}\n${read(".env.example")}`;
   const internal = ["SNAP_ENV_FILE", "SNAP_HOME", "SNAP_LOG_FILE"]; // documented in their own sections; checked below
