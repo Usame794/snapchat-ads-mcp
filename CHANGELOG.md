@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.15 (2026-11-30)
+- **Tidier inside, same tools.** The code that registers the 91 tools was one 2,300-line file; it is now one small file per area in `src/tools/` (reads, reports, creating, changing, audiences, cards). Nothing changes for you: the tool list, titles, descriptions, inputs and previews were compared byte for byte before and after.
+- **The packed package is checked in CI.** Every change now installs the real npm package into an empty folder, starts it and lists the tools, so a missing file can no longer slip into a release.
+- **The MCP SDK floor is now 1.32** (it was declared as 1.0, but the code has needed the 1.32 line for a while).
+
 ## 0.11.14 (2026-11-30)
 - **Every tool now has a title.** All 91 tools already said whether they only read or can destroy something; each now also has a short title ("List campaigns", "Set bid strategy") that apps and directories show instead of the technical name. Anthropic's connector directory asks for both. No tool name or input changed.
 
