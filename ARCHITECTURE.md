@@ -20,6 +20,11 @@ For contributors. Unofficial MCP server (Node ESM) for the Snapchat Marketing AP
 - `policy.js` (limits and market settings, validated at startup), `approval.js`, `ownership.js`, `activation.js`, `audit-log.js` (see "Safety design").
 - `scripts/`: `check.js`, `get-refresh-token.js`, `save-secret.js` (clipboard or `--stdin`, via `src/clipboard.js`), `smoke.js` (9 live read checks), `live-create-creative.js`, `weekly-report.js`.
 
+## Known structure debt
+- **`src/tools.js` is one big function.** `registerTools` is about 2,200 lines: 91 tool definitions and about 60 shared helpers in one closure. Each tool is thin (the median is 13 lines) and the real work lives in focused modules (`create.js`, `audit.js`, `report.js` and so on), so it is easy to read tool by tool, but hard to review as a whole. The planned fix is one file per area under `src/tools/` (reads, reports, creating, changing, audiences, cards), each exporting a `register(context)` that receives the shared helpers. The 586 tests and the hosted end-to-end check cover every tool list and every preview, which makes the move safe to do in one pull request that changes no behaviour.
+- **No linter or formatter.** Style is kept by review and `.editorconfig`. Adding one is a separate decision because it would add development dependencies.
+- **The packed package is checked.** `npm run smoke:package` installs the tarball into an empty folder, starts it and lists the tools (it runs in CI), because a file missing from `files` in `package.json` would only show up for people who install from npm.
+
 ## Safety design (keep it)
 - Writes go through one path in `tools.js` (`write`): preview with a single-use `approval_token` (`approval.js`), ownership check (`ownership.js`), audit intent/result (`audit-log.js`). `confirm=true` without the token of that exact preview sends nothing.
 - Everything created is PAUSED. Status is only ACTIVE or PAUSED.

@@ -14,6 +14,8 @@ jobs:
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
       - run: npm test
+      - name: The packed package installs and starts like it does for npx users
+        run: npm run smoke:package
   # The hosted version in the local Workers runtime, against a fake Snapchat (sign-in, tools, approvals, approval page).
   hosted-e2e:
     runs-on: ubuntu-latest

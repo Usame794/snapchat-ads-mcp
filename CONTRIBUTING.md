@@ -15,6 +15,7 @@ Thanks for helping. This tool can change real ad campaigns that spend real money
 npm ci
 npm test
 npm audit --omit=dev
+npm run smoke:package   # installs the packed package into an empty folder and starts it (needs network)
 ```
 The hosted version in `remote/` has an end-to-end check that runs the sign-in, tools and approvals against a fake Snapchat in the local Workers runtime: `cd remote && npm install && cd .. && node remote/e2e.mjs` (it is not part of `npm test`, because it needs wrangler). Run it when you touch `remote/` or the storage and approval code.
 

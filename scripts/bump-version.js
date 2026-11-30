@@ -27,6 +27,12 @@ for (const f of files) {
   write(f, after);
   console.log(`${f}: ${current} -> ${next}`);
 }
+// package-lock.json carries the package's own version in two places. Set exactly those two (a text replace could hit another package that has the same version number).
+const lock = JSON.parse(read("package-lock.json"));
+lock.version = next;
+if (lock.packages?.[""]) lock.packages[""].version = next;
+write("package-lock.json", `${JSON.stringify(lock, null, 2)}\n`);
+console.log(`package-lock.json: -> ${next}`);
 write("CHANGELOG.md", log.replace(/^## Unreleased$/m, `## ${next} (${new Date().toISOString().slice(0, 10)})`));
 console.log(`CHANGELOG.md: "Unreleased" is now ${next}`);
 console.log(`\nNext: npm test, commit, open a pull request and merge it. The auto-release workflow then creates the tag v${next} and publishes (when AUTO_PUBLISH is on). Without it, push the tag yourself: git tag v${next} && git push origin v${next}`);
