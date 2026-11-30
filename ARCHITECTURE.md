@@ -3,6 +3,7 @@
 For contributors. Unofficial MCP server (Node ESM) for the Snapchat Marketing API: 91 tools (62 in the default core set), all tests mocked (`npm test`). It runs locally over stdio, and the same tool code also runs as a private-test hosted Worker (`remote/`, see below). Read `README.md` first for setup and the tool table.
 
 ## Architecture (src/)
+- `tools.js` and `tools/`: how the tools are registered. `tools.js` builds the shared setup and then calls one `register...` function per file, in the order the tools are listed. `tools/context.js` is the shared setup (safety settings, approval store, account and time zone lookups, and the `read()` and `write()` helpers every tool goes through); `tools/shared.js` holds the small shared helpers (the answer wrapper, list results, errors). One file per area: `connect.js` (login and account choice), `lookup.js` (lists and single items), `catalogs.js`, `insights.js` (reports and audits, read-only), `status-and-budget.js`, `copy-and-clone.js`, `creatives-and-ads.js`, `squad-settings.js`, `launch.js`, `bulk-and-audiences.js`, `lead-and-app-ads.js`, `remove.js` (delete) and `cards.js` (interactive cards). To add a tool, put it in the file for its area; a test fails if a file in `tools/` is not registered from `tools.js`.
 - `portfolio.js`: several accounts side by side, from the settings files the owner lists in SNAP_PORTFOLIO_FILES (read-only).
 - `hygiene.js`: billing, unused media, audience health, funnel, catalog feed status (read-only). `toolsets.js`: tool groups for SNAP_TOOLSETS (a test fails when a new tool is not in a group).
 - `controls.js`: frequency cap and ad schedule planners. `advice.js`: hourly report, creative comparison and budget advice (read-only suggestions).
@@ -21,12 +22,12 @@ For contributors. Unofficial MCP server (Node ESM) for the Snapchat Marketing AP
 - `scripts/`: `check.js`, `get-refresh-token.js`, `save-secret.js` (clipboard or `--stdin`, via `src/clipboard.js`), `smoke.js` (9 live read checks), `live-create-creative.js`, `weekly-report.js`.
 
 ## Known structure debt
-- **`src/tools.js` is one big function.** `registerTools` is about 2,200 lines: 91 tool definitions and about 60 shared helpers in one closure. Each tool is thin (the median is 13 lines) and the real work lives in focused modules (`create.js`, `audit.js`, `report.js` and so on), so it is easy to read tool by tool, but hard to review as a whole. The planned fix is one file per area under `src/tools/` (reads, reports, creating, changing, audiences, cards), each exporting a `register(context)` that receives the shared helpers. The 586 tests and the hosted end-to-end check cover every tool list and every preview, which makes the move safe to do in one pull request that changes no behaviour.
+- **(Done) `src/tools.js` used to be one 2,300-line function.** It is now a short list of calls, and each area of tools has its own file in `src/tools/` (see "Architecture"). The move changed no behaviour: the tool list, order, titles, descriptions, schemas and hints were compared byte for byte before and after in six settings (full, hosted, read-only, lite, legacy, default).
 - **No linter or formatter.** Style is kept by review and `.editorconfig`. Adding one is a separate decision because it would add development dependencies.
 - **The packed package is checked.** `npm run smoke:package` installs the tarball into an empty folder, starts it and lists the tools (it runs in CI), because a file missing from `files` in `package.json` would only show up for people who install from npm.
 
 ## Safety design (keep it)
-- Writes go through one path in `tools.js` (`write`): preview with a single-use `approval_token` (`approval.js`), ownership check (`ownership.js`), audit intent/result (`audit-log.js`). `confirm=true` without the token of that exact preview sends nothing.
+- Writes go through one path in `tools/context.js` (`write`): preview with a single-use `approval_token` (`approval.js`), ownership check (`ownership.js`), audit intent/result (`audit-log.js`). `confirm=true` without the token of that exact preview sends nothing.
 - Everything created is PAUSED. Status is only ACTIVE or PAUSED.
 - Limits live in `policy.js`, validated at startup (invalid = server does not start): absolute daily budget / bid / lifetime / activation ceilings, +100% budget and +50% bid per step and per 24h, minimum daily budget. 20 items per bulk action (fixed).
 - Each change is read back and verified (`containsDeep` compares only changed fields), then appended to `changes.log.jsonl` with before/after so `snap_undo` works (it refuses if the object changed again).
@@ -54,4 +55,4 @@ A Cloudflare Worker that serves the same `registerTools` over HTTP. `worker.js` 
 - Never commit `.env`, `changes.log.jsonl`, or `exports/`. Never print secrets or paste them into chat.
 - Test live changes only on paused throwaway objects, and clean them up in Ads Manager.
 - Keep identifiers (account, pixel, profile IDs, ad codes) and anything specific to one market or one business out of committed files and tests.
-- A new write tool must go through `write` in `src/tools.js`, so it gets the preview/approval, ownership check, spend limits and audit trail. `test/safety-tools.test.js` fails if a mutating tool bypasses them.
+- A new write tool must go through `write` (defined in `src/tools/context.js`; tools live in the files of `src/tools/`), so it gets the preview/approval, ownership check, spend limits and audit trail. `test/safety-tools.test.js` fails if a mutating tool bypasses them.
