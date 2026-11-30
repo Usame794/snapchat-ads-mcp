@@ -12,6 +12,7 @@ Common details (use the ones each form asks for):
 - **License:** MIT
 - **Categories / tags:** advertising, marketing, snapchat, ads, analytics, reporting, campaign-management, social-media
 - **Transport:** hosted: streamable HTTP with sign-in through Snapchat (OAuth); local: stdio
+- **Contact for privacy questions:** osamagamal794@gmail.com (listed in `PRIVACY.md`)
 - **Disclaimer (always include):** Unofficial. Not affiliated with or endorsed by Snap Inc.
 
 ## One line (about 100 characters)

@@ -45,3 +45,6 @@ This is separate from the local tool. It runs on the maintainer's Cloudflare acc
 **Control:** the consent page asks separately for permission to make changes ("Allow changes" is ticked by default so you can launch and edit; untick it for a read-only connection). `snap_disconnect` deletes everything stored about you. Also revoke the app in Snapchat Business Manager.
 
 This is an unofficial project and is not affiliated with or endorsed by Snap Inc.
+
+## Contact
+For privacy questions or to ask for your data to be deleted from the hosted version, email **osamagamal794@gmail.com**. You can also run `snap_disconnect` yourself, which deletes everything stored about you. For security problems, please use the private report described in [SECURITY.md](SECURITY.md) instead of email.
