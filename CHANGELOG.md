@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.14 (2026-11-30)
 - **Every tool now has a title.** All 91 tools already said whether they only read or can destroy something; each now also has a short title ("List campaigns", "Set bid strategy") that apps and directories show instead of the technical name. Anthropic's connector directory asks for both. No tool name or input changed.
 
 ## 0.11.13 (2026-11-29)
