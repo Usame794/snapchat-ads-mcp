@@ -1,3 +1,5 @@
+> **A snapshot.** This audit was done on version 0.11.0 (2026-11-26). Tool counts, test numbers and some findings have changed since; see the [CHANGELOG](../CHANGELOG.md) for what was fixed afterwards. [Back to the README](../README.md)
+
 # Audit report: Ads MCP for Snapchat 0.11.0
 
 Audited commit: `f23870c` (main, after PR 99). Date: 2026-11-26. Auditor role: senior reviewer, read-only audit.
