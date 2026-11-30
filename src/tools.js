@@ -23,6 +23,7 @@ import { PARAM_DOCS, TOOL_HINTS } from "./tool-docs.js";
 import { shiftIso } from "./fatigue.js";
 import { APP_TOOLS, APP_URIS, registerApps, uiMeta } from "./apps.js";
 import { boardData, cachedDashboard, dashboardData } from "./dashboard.js";
+import { toolTitle } from "./tool-titles.js";
 import { changeHistory, setupCheck } from "./interactive.js";
 import { budgetWarning } from "./budget-warning.js";
 import { audienceInsights, buildTestEvent, capiStatus, capiTest, CAPI_TEST_EVENTS, competitorAds, GALLERY_COUNTRIES, INSIGHT_CATEGORIES } from "./intel.js";
@@ -133,6 +134,7 @@ export function registerTools(server, client, env = process.env, { approvals: in
   };
   const documented = (name, config) => {
     const next = { ...config };
+    if (!next.title && !next.annotations?.title) next.title = toolTitle(name);
     const hint = TOOL_HINTS[name];
     if (compact && next.description) next.description = firstSentence(next.description, 220);
     if (hint && next.description && !next.description.includes(hint)) next.description = `${next.description} ${hint}`;

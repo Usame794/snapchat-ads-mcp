@@ -15,6 +15,20 @@ Common details (use the ones each form asks for):
 - **Contact for privacy questions:** osamagamal794@gmail.com (listed in `PRIVACY.md`)
 - **Disclaimer (always include):** Unofficial. Not affiliated with or endorsed by Snap Inc.
 
+## Where to submit, in this order
+
+Checked in November 2026 from public guides and Anthropic's docs. Sites change; read each site's own page before you submit.
+
+1. **Official MCP Registry: done.** `io.github.Usame794/ads-mcp-for-snapchat`, updated on every release. Other directories (Glama, PulseMCP) say they read from it.
+2. **Glama** (glama.ai): it indexes open-source servers from GitHub by itself. Sign in with GitHub, find the listing, and claim it to edit the description.
+3. **Smithery** (smithery.ai): add it from the web dashboard or its command line. Its model has changed recently, so read its current publish page.
+4. **mcp.so:** use the Submit button on the site or its GitHub issues page.
+5. **PulseMCP** (pulsemcp.com): its submit page has said it is not taking new servers for now. It picks servers up from the official registry, so there may be nothing to do.
+6. **awesome-mcp-servers** (the punkpeye list on GitHub): open a pull request that adds one line. It lists servers you install yourself, so submit the local install (the npm package), not the hosted URL.
+7. **Anthropic's connectors directory** (hosted connector only): submit at claude.ai/directory/manage on a paid Claude plan (an Owner on Team and Enterprise). Publishing to the MCP Registry does not make it appear in Claude. Before submitting: every tool needs a title and a read-only or destructive hint (done since this release), test every tool with the MCP Inspector and as a custom connector in Claude, and expect an automatic policy scan. It is listed as a community connector by default. Read Anthropic's review criteria first, and settle Snap's permission for the shared app before submitting the hosted URL.
+
+Submit the local install to steps 2 to 6 first. They carry none of the hosted risks.
+
 ## One line (about 100 characters)
 
 Run your Snapchat ads from your AI assistant: reports, audits and previewed, paused-by-default changes.
