@@ -14,10 +14,11 @@
     "test": "node --test test/*.test.js",
     "smoke": "node scripts/smoke.js",
     "weekly-report": "node scripts/weekly-report.js",
-    "pack:mcpb": "node scripts/build-mcpb.js"
+    "pack:mcpb": "node scripts/build-mcpb.js",
+    "smoke:package": "node scripts/package-smoke.js"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.0",
     "zod": "^4.6.7"
   },
   "license": "MIT",
