@@ -42,6 +42,6 @@ This is separate from the local tool. It runs on the maintainer's Cloudflare acc
 
 **Who can read it:** the operator of the service holds the keys that protect the stored token and **could decrypt it**. Sign in only if you trust the operator. Your AI app sees what the tools return, under that app's own terms.
 
-**Control:** the consent page asks separately for permission to make changes (off by default). `snap_disconnect` deletes everything stored about you. Also revoke the app in Snapchat Business Manager.
+**Control:** the consent page asks separately for permission to make changes ("Allow changes" is ticked by default so you can launch and edit; untick it for a read-only connection). `snap_disconnect` deletes everything stored about you. Also revoke the app in Snapchat Business Manager.
 
 This is an unofficial project and is not affiliated with or endorsed by Snap Inc.

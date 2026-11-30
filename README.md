@@ -30,7 +30,7 @@ A **free, open-source** [MCP](https://modelcontextprotocol.io) server for the Sn
 - **Undo and an audit log.** Every change is recorded with before and after values.
 - **Short, plain answers** in your language, with interactive cards in Claude (a dashboard, a board of campaigns, a preview you can confirm).
 - **Each account's own time zone,** including clock changes, so "yesterday" means yesterday where the account is.
-- **Open source (MIT) and tested:** over 570 automated tests that never touch a real account.
+- **Open source (MIT) and tested:** over 580 automated tests that never touch a real account.
 
 ## Who it is for
 
