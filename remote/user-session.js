@@ -140,7 +140,7 @@ export class UserSession extends DurableObject {
     // How often this person wants the approval page: never ("none", the default: their AI app's own prompt is the approval), only for changes that
     // spend money or delete ("spend"), or for every change ("all"). It is something they ask for on the sign-in page.
     const approvalMode = req.headers.get("x-approval") === "all" ? "all" : req.headers.get("x-approval") === "spend" ? "spend" : "none";
-    const server = new McpServer({ name: "ads-mcp-for-snapchat", version: "0.11.15-hosted", ...BRAND }, { instructions: INSTRUCTIONS });
+    const server = new McpServer({ name: "ads-mcp-for-snapchat", version: "0.11.16-hosted", ...BRAND }, { instructions: INSTRUCTIONS });
     // The shared tools register their own snap_connect, which saves settings in files on a computer. Here there is no computer, so
     // that one is skipped (the filter is in place before registerTools binds the register function) and the hosted one below is used.
     const realRegister = server.registerTool.bind(server);
