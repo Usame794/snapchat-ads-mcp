@@ -103,3 +103,14 @@ test("through the tools: putting a Story ad into a web link squad is flagged in 
   const prev = await t.call("snap_create_ad", { creative_id: "story1", adsquad_id: "s1", name: "Story ad" });
   assert.match(prev.data.type_warning, /made for REMOTE_WEBPAGE ads.*ad_type STORY/);
 });
+
+test("the ad squad preview shows the places around which people are targeted, so the circle is what you approve", async () => {
+  const t = await setup({ env: { SNAP_LIMITS: "off" } });
+  const r = await t.call("snap_create_adsquad", { campaign_id: "c1", name: "Radius squad", daily_budget: 20, bid: 2, goal: "SWIPES", countries: ["sa"], circles: [{ latitude: 24.7136, longitude: 46.6753, radius: 5, unit: "KILOMETERS" }, { latitude: 21.5, longitude: 39.2, radius: 800 }] });
+  const would = r.data?.would_create ?? r.preview?.data?.would_create ?? r.data?.preview?.would_create;
+  assert.ok(would, JSON.stringify(r).slice(0, 400));
+  assert.deepEqual(would.around_places, ["5 kilometers around 24.7136, 46.6753", "800 meters around 21.5, 39.2"]);
+  const plain = await t.call("snap_create_adsquad", { campaign_id: "c1", name: "Plain squad", daily_budget: 20, bid: 2, goal: "SWIPES", countries: ["sa"] });
+  const plainWould = plain.data?.would_create ?? plain.preview?.data?.would_create ?? plain.data?.preview?.would_create;
+  assert.equal(plainWould.around_places, undefined, "no circles, no line");
+});

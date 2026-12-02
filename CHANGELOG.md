@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Bid strategies and radius targeting are now verified live.** All three bid strategies (max bid, target cost, auto-bid), switching between them with undo, and point-radius targeting were run against a real Snapchat account (everything stayed paused). The ad squad preview now also lists the places a radius covers ("5 kilometers around 24.7136, 46.6753"), so the circle is part of what you approve. Lead ads and app ads are still checked by mocked tests only.
+
 ## 0.11.15 (2026-11-30)
 - **Tidier inside, same tools.** The code that registers the 91 tools was one 2,300-line file; it is now one small file per area in `src/tools/` (reads, reports, creating, changing, audiences, cards). Nothing changes for you: the tool list, titles, descriptions, inputs and previews were compared byte for byte before and after.
 - **The packed package is checked in CI.** Every change now installs the real npm package into an empty folder, starts it and lists the tools, so a missing file can no longer slip into a release.
