@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.16 (2026-12-02)
 - **Bid strategies and radius targeting are now verified live.** All three bid strategies (max bid, target cost, auto-bid), switching between them with undo, and point-radius targeting were run against a real Snapchat account (everything stayed paused). The ad squad preview now also lists the places a radius covers ("5 kilometers around 24.7136, 46.6753"), so the circle is part of what you approve. Lead ads and app ads are still checked by mocked tests only.
 
 ## 0.11.15 (2026-11-30)
