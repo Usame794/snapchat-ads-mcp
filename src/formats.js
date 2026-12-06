@@ -110,3 +110,45 @@ export function buildCollectionCreative({ adAccountId, profileId, name, topSnapM
     collection_properties: { interaction_zone_id: interactionZoneId, default_fallback_interaction_type: "WEB_VIEW", web_view_properties: { url: https("fallback_url", fallbackUrl) } },
   };
 }
+
+// ---------- Dynamic Collection Ads (the tiles and the top snap come from a catalog product set) ----------
+// Snap's "Dynamic Collections Ads" guide: creative elements with render_type DYNAMIC (2 to 4 per interaction zone, all with the same
+// interaction type), an interaction zone with render_type DYNAMIC, then a COLLECTION creative with render_type DYNAMIC whose
+// dynamic_render_properties name the dynamic template and the product set. Creative elements and interaction zones cannot be edited
+// after they are created, so a mistake means a new set.
+
+// One product tile of a dynamic Collection: no image or link of its own, Snap fills it from the product set.
+export function buildDynamicCreativeElement({ adAccountId, name, title, description }) {
+  const el = { ad_account_id: adAccountId, name: text("tile name", name, 375), type: "BUTTON", interaction_type: "WEB_VIEW", render_type: "DYNAMIC" };
+  if (title) el.title = String(title).trim();
+  if (description) el.description = String(description).trim();
+  return el;
+}
+
+export const DYNAMIC_TILES_MIN = 2;
+export const DYNAMIC_TILES_MAX = 4;
+
+export function buildDynamicInteractionZone({ adAccountId, name, headline, creativeElementIds }) {
+  if (!WEB_VIEW_CTAS.includes(headline)) throw new Error(`button label must be one of ${WEB_VIEW_CTAS.join(", ")}`);
+  if (!Array.isArray(creativeElementIds) || creativeElementIds.length < DYNAMIC_TILES_MIN || creativeElementIds.length > DYNAMIC_TILES_MAX) throw new Error(`A dynamic Collection needs ${DYNAMIC_TILES_MIN} to ${DYNAMIC_TILES_MAX} product tiles`);
+  return { ad_account_id: adAccountId, name: text("name", name, 375), render_type: "DYNAMIC", headline, creative_element_ids: [...creativeElementIds] };
+}
+
+// The dynamic COLLECTION creative. Like the static one, call_to_action is left out (the interaction zone headline is used instead).
+export function buildDynamicCollectionCreative({ adAccountId, profileId, name, headline, brandName, interactionZoneId, templateId, productSetId }) {
+  if (!templateId) throw new Error("dynamic_template_id is required (see snap_list_dynamic_templates)");
+  if (!productSetId) throw new Error("product_set_id is required (see snap_list_product_sets)");
+  const obj = {
+    ad_account_id: adAccountId,
+    name: text("name", name, 375),
+    type: "COLLECTION",
+    render_type: "DYNAMIC",
+    headline: text("headline", headline, 34),
+    shareable: true,
+    profile_properties: { profile_id: profileId },
+    dynamic_render_properties: { dynamic_template_id: templateId, product_set_id: productSetId },
+    collection_properties: { interaction_zone_id: interactionZoneId, default_fallback_interaction_type: "WEB_VIEW" },
+  };
+  if (brandName) obj.brand_name = text("brand_name", brandName, 25);
+  return obj;
+}

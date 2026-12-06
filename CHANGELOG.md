@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Catalog Collection ads (new tool `snap_create_dynamic_collection_creative`, 92 tools).** Until now a catalog Collection ad came out as a plain web-link ad, because only static Collection ads (your own pictures and links) could be made. The new tool makes the real thing: 2 to 4 product tiles and a product row that Snap fills from a product set with a dynamic template, then a COLLECTION creative with render type DYNAMIC. Make the ad squad with `ad_type` COLLECTION and the same product set, then `snap_create_ad`. Everything is created paused, with a preview first. Built from Snap's Dynamic Collections Ads guide with mocked tests; **not yet run on a live account**, so try it on a test catalog first.
+
 ## 0.11.16 (2026-12-02)
 - **Bid strategies and radius targeting are now verified live.** All three bid strategies (max bid, target cost, auto-bid), switching between them with undo, and point-radius targeting were run against a real Snapchat account (everything stayed paused). The ad squad preview now also lists the places a radius covers ("5 kilometers around 24.7136, 46.6753"), so the circle is part of what you approve. Lead ads and app ads are still checked by mocked tests only.
 

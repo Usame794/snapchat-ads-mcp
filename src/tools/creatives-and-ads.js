@@ -1,7 +1,7 @@
 // Creatives and ads: web, snap, story, collection and influencer formats.
 // Registered from registerTools() in ../tools.js, in the same order the tools had before the split.
 import { buildDynamicCreative, creativeProductSet, squadProductSet } from "../catalog-ads.js";
-import { STORY_PART_TYPES, WEB_VIEW_CTAS, adTypeFor, buildCollectionCreative, buildCompositeCreative, buildCreativeElement, buildInteractionZone, buildPreviewCreative, buildSnapAdCreative, checkProductImage, mediaSize } from "../formats.js";
+import { STORY_PART_TYPES, WEB_VIEW_CTAS, adTypeFor, DYNAMIC_TILES_MAX, DYNAMIC_TILES_MIN, buildCollectionCreative, buildCompositeCreative, buildCreativeElement, buildDynamicCollectionCreative, buildDynamicCreativeElement, buildDynamicInteractionZone, buildInteractionZone, buildPreviewCreative, buildSnapAdCreative, checkProductImage, mediaSize } from "../formats.js";
 import { buildAd, buildCreative, getMedia, runInfluencerFlow, validateAdCode } from "../influencer.js";
 import { z } from "zod";
 import { id } from "./shared.js";
@@ -151,7 +151,7 @@ export function registerCreativesAndAds(ctx) {
     "snap_create_collection_creative",
     {
       description:
-        "Create a Collection Ad creative: a main image or video plus 4-20 product tiles, each a square image (1:1, at least 120x120 px) that opens its own https page, and a fallback page for a swipe on the main Snap. Creates the product tiles, the row that holds them and the COLLECTION creative; nothing delivers. Use the returned creative with snap_create_ad (ad type COLLECTION). Previews unless confirm=true.",
+        "Create a Collection Ad creative: a main image or video plus 4-20 product tiles, each a square image (1:1, at least 120x120 px) that opens its own https page, and a fallback page for a swipe on the main Snap. Creates the product tiles, the row that holds them and the COLLECTION creative; nothing delivers. Use the returned creative with snap_create_ad (ad type COLLECTION). Previews unless confirm=true. For a catalog Collection ad, where Snap fills the tiles from a product set, use snap_create_dynamic_collection_creative instead.",
       shape: {
         name: z.string(),
         top_snap_media_id: id().describe("The main image or video (READY)"),
@@ -218,6 +218,59 @@ export function registerCreativesAndAds(ctx) {
             throw new Error(`${e.message}. Created so far (none of it delivers by itself): ${JSON.stringify(done)}`);
           }
           return { applied: true, ...done, next: "Use collection_creative_id with snap_create_ad (ad type COLLECTION); the ad is created PAUSED." };
+        },
+      };
+    },
+  );
+
+  write(
+    "snap_create_dynamic_collection_creative",
+    {
+      description:
+        "Create a DYNAMIC Collection Ad creative for a catalog: Snap fills the main Snap and the 2-4 product tiles from a product set, using a dynamic template. Creates the tiles, the product row and the COLLECTION creative (render type DYNAMIC); nothing spends and it has no status. Then create an ad squad with ad_type COLLECTION, the same product_set_id and a pixel goal (snap_create_adsquad), and use the creative_id with snap_create_ad. Use this for catalog Collection ads. Not for a Collection built from your own pictures and links (use snap_create_collection_creative), and not for a catalog ad that opens one web page (snap_create_creative with creative_type DYNAMIC_PRODUCT). Built from Snap's Dynamic Collections Ads guide; not yet run on a live account.",
+      shape: {
+        name: z.string(),
+        headline: z.string().describe("Max 34 characters"),
+        dynamic_template_id: id().describe("A dynamic template of this ad account (snap_list_dynamic_templates or snap_create_dynamic_template)"),
+        product_set_id: id().describe("A product set of this organization's catalog (snap_list_product_sets). The ad squad must use the same one."),
+        button_label: z.enum(WEB_VIEW_CTAS).default("SHOP_NOW").describe("Label of the product row"),
+        tile_count: z.number().int().min(DYNAMIC_TILES_MIN).max(DYNAMIC_TILES_MAX).default(3).describe("How many product tiles (2 to 4); Snap picks the products"),
+        brand_name: z.string().optional().describe("Max 25 characters. Only needed if Snap asks for it; the brand profile is used otherwise."),
+        profile_id: id().optional(),
+      },
+      repeatGuard: true,
+    },
+    async ({ name, headline, dynamic_template_id, product_set_id, button_label, tile_count, brand_name, profile_id }) => {
+      const adAccountId = account();
+      const profileId = await brandProfile(profile_id);
+      const tileNames = Array.from({ length: tile_count }, (_, i) => `${name} - tile ${i + 1}`);
+      const tiles = tileNames.map((tileName) => buildDynamicCreativeElement({ adAccountId, name: tileName }));
+      // check everything now, with placeholder ids, so nothing is created if a value is wrong
+      buildDynamicInteractionZone({ adAccountId, name: `${name} - products`, headline: button_label, creativeElementIds: tiles.map((_, i) => `placeholder-${i}`) });
+      buildDynamicCollectionCreative({ adAccountId, profileId, name, headline, brandName: brand_name, interactionZoneId: "placeholder", templateId: dynamic_template_id, productSetId: product_set_id });
+      await ownProductSet(product_set_id);
+      const template = await client.getEntity("dynamic_template", dynamic_template_id);
+      if (!template.ad_account_id) throw new Error("Snap did not say which ad account that dynamic template belongs to, so it cannot be verified; refusing to use it.");
+      if (template.ad_account_id !== adAccountId) throw new Error("That dynamic template belongs to another ad account; refusing to use it.");
+      return {
+        targetIds: [dynamic_template_id, product_set_id],
+        state: { template: template.id },
+        preview: {
+          applied: false,
+          dry_run: true,
+          would_create: { dynamic_collection: name, headline: headline.trim(), button_label, product_tiles: tile_count, template: template.name, product_set_id, ...(brand_name ? { brand_name } : {}) },
+          note: "Nothing created. The ad squad that runs it must be a COLLECTION squad with the same product_set_id. Tiles and the product row cannot be edited afterwards. Re-run with confirm=true.",
+        },
+        execute: async () => {
+          const done = { product_tile_ids: [] };
+          try {
+            for (const el of tiles) done.product_tile_ids.push((await client.createEntity("creative_element", el)).id);
+            done.interaction_zone_id = (await client.createEntity("interaction_zone", buildDynamicInteractionZone({ adAccountId, name: `${name} - products`, headline: button_label, creativeElementIds: done.product_tile_ids }))).id;
+            done.collection_creative_id = (await client.createEntity("creative", buildDynamicCollectionCreative({ adAccountId, profileId, name, headline, brandName: brand_name, interactionZoneId: done.interaction_zone_id, templateId: dynamic_template_id, productSetId: product_set_id }))).id;
+          } catch (e) {
+            throw new Error(`${e.message}. Created so far (none of it delivers by itself): ${JSON.stringify(done)}`);
+          }
+          return { applied: true, ...done, next: "Create an ad squad with ad_type COLLECTION, product_set_id and a pixel goal, then use collection_creative_id with snap_create_ad (ad type COLLECTION); the ad is created PAUSED." };
         },
       };
     },

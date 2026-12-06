@@ -326,6 +326,7 @@ const WRITE_CALLS = (csv, img) => ({
   snap_create_app_creative: { creative_type: "APP_INSTALL", media_id: "m1", icon_media_id: "sq1", name: "Brand new app creative", headline: "Hello", brand_name: "Brand", app_name: "My App", ios_app_id: "447188370" },
   snap_create_story_creative: { name: "Brand new story", headline: "Hello", creative_ids: ["cr1"], preview: { preview_media_id: "m1", preview_headline: "Tile" } },
   snap_create_collection_creative: { name: "Brand new collection", top_snap_media_id: "m1", headline: "Hello", fallback_url: "https://example.com/", products: [1, 2, 3, 4].map((i) => ({ name: `P${i}`, image_media_id: "sq1", url: `https://example.com/p${i}` })) },
+  snap_create_dynamic_collection_creative: { name: "Brand new dynamic collection", headline: "Hello", dynamic_template_id: "dt1", product_set_id: "ps1" },
   snap_create_lookalike: { seed_segment_id: "111", name: "Lookalike buyers" },
   snap_create_pixel_audience: { name: "Cart 30d", events: ["ADD_CART"] },
   snap_claim_ad_code: { ad_code: AD_CODE },
@@ -357,7 +358,7 @@ test("every mutating tool previews with an approval token, refuses confirm=true 
   const { tools } = await listing.client.listTools();
   const writeTools = tools.filter((x) => x.annotations?.readOnlyHint === false && x.inputSchema.properties.confirm).map((x) => x.name).sort();
   assert.deepEqual(writeTools, [...new Set(Object.keys(calls).map((k) => MERGED_TOOL[k] ?? k))].sort(), "the table above covers every mutating tool");
-  assert.equal(tools.length, 91);
+  assert.equal(tools.length, 92);
   for (const tool of tools) {
     assert.equal(tool.inputSchema.additionalProperties, false, `${tool.name} rejects unknown arguments`);
     assert.equal(typeof tool.annotations?.readOnlyHint, "boolean", `${tool.name} is annotated`);
