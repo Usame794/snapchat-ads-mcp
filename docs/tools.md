@@ -3,7 +3,7 @@
 [Back to the README](../README.md)
 
 ## Tools
-The full table of all 91 tools is in the [README](../README.md#what-it-can-do-all-91-tools), grouped by purpose.
+The full table of all 92 tools is in the [README](../README.md#what-it-can-do-all-92-tools), grouped by purpose.
 
 ## Ad formats
 - **Goals**: `snap_create_adsquad` takes `goal`: purchase, add to cart, page view or sign-up (need a pixel), traffic (SWIPES), awareness (IMPRESSIONS), video views, landing page views, story opens, app installs (`APP_INSTALLS`) and lead form submissions (`LEAD_FORM_SUBMISSIONS`). It also takes `ad_type` (REMOTE_WEBPAGE, SNAP_AD, STORY, COLLECTION, APP_INSTALL, DEEP_LINK or LEAD_GENERATION): a Story, Collection, App Install, Deep Link or Lead ad only fits a squad made for its type, and Snap's goal and ad type table is checked before anything is sent. `circles` targets people around places (latitude, longitude, radius).
@@ -14,6 +14,7 @@ The full table of all 91 tools is in the [README](../README.md#what-it-can-do-al
 - **App Install and Deep Link ads**: upload the picture or video and a square PNG app icon, then `snap_create_app_creative` (`creative_type` APP_INSTALL or DEEP_LINK, with the App Store id and/or Google Play id), `snap_create_adsquad` with goal `APP_INSTALLS` (or another goal and `ad_type` DEEP_LINK), then `snap_create_ad`.
 - **Catalog ad (Dynamic Product Ads)**: `snap_create_campaign` with `catalog_id` (SALES objective), then `snap_create_product_set` (and `snap_create_dynamic_template` if you have none), then `snap_create_adsquad` with `product_set_id` and `dpa_mode` (retargeting: viewed or added to cart but did not buy; prospecting: has not interacted), then `snap_create_creative` with `creative_type: "DYNAMIC_PRODUCT"`, then `snap_create_ad`. The ad squad and the creative must use the same product set, which the tools check. The catalog and its product feed are set up in Ads Manager or Business Manager.
 - **Collection Ad**: upload a main image or video and one **square** image per product (1:1, at least 120x120 px; checked in the preview), then `snap_create_collection_creative` with 4-20 products, each with its own https page.
+- **Catalog Collection Ad (dynamic)**: Snap fills the main Snap and 2 to 4 product tiles from a product set of your catalog. Make a dynamic template (`snap_create_dynamic_template`), then `snap_create_dynamic_collection_creative` with that template and a product set (it creates the tiles, the product row and the creative). Make the ad squad with `snap_create_adsquad` using `ad_type` COLLECTION, the same `product_set_id`, a pixel goal and `dpa_mode`, then `snap_create_ad`. Everything is created PAUSED. Tiles and the product row cannot be edited after they are created.
 
 In every case `snap_create_ad` picks the matching ad type (REMOTE_WEBPAGE, SNAP_AD, STORY, COLLECTION, APP_INSTALL, DEEP_LINK or LEAD_GENERATION) and the ad starts PAUSED. Creatives never deliver on their own. Find media already in the account with `snap_list_media`, or upload with `snap_upload_media` and wait until `snap_get_media` says READY.
 

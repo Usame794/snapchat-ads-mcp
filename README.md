@@ -37,7 +37,7 @@ In Claude, some answers come as interactive cards instead of plain text. Every c
 ## Why this one
 
 - **Free and open source.** MIT licensed, no subscription, and you can read every line of the code that touches your ad account.
-- **It can launch and change campaigns, not just read them.** Campaigns, ad squads, creatives, ads, budgets, bids, schedules, targeting, audiences and catalogs. 91 tools.
+- **It can launch and change campaigns, not just read them.** Campaigns, ad squads, creatives, ads, budgets, bids, schedules, targeting, audiences and catalogs. 92 tools.
 - **Every change is previewed first.** You see what will change, then confirm. Nothing is sent before that.
 - **Everything new is created paused.** Enabling is a separate step, and the preview shows what would really start spending.
 - **Undo and an audit log.** Every change is recorded with before and after values.
@@ -67,7 +67,7 @@ All money is in the ad account's own currency, with no conversion. Purchases are
 | The funnel: impressions, swipes, views, add to cart, checkout, purchases, with the weakest step | `snap_funnel` |
 | Very large reports | `snap_report_async_start`, `snap_report_async_status`, `snap_report_async_download` |
 
-## What it can do: all 91 tools
+## What it can do: all 92 tools
 
 Everything here works on both the hosted connector and your own computer. Anything that changes something is **previewed first and created paused**, and needs your confirmation. The first rows are the ones people ask about most: launching campaigns and every ad format.
 
@@ -91,6 +91,7 @@ Story, Collection, lead generation, App Install, Deep Link and catalog (dynamic 
 | `snap_create_lead_creative` | Lead ad creative: an image or video that opens a lead form |
 | `snap_create_app_creative` | App Install or Deep Link creative: swipe-up to the app store, or into a screen of the installed app |
 | `snap_create_collection_creative` | Collection Ad: a main image or video with 4-20 product tiles, each opening its own page |
+| `snap_create_dynamic_collection_creative` | Catalog Collection Ad: Snap fills the main Snap and 2-4 product tiles from a product set, using a dynamic template |
 
 ### Audiences
 Estimate reach, then build pixel, lookalike and customer-list audiences and keep buyers out.
@@ -254,7 +255,7 @@ Prefer to keep everything on your own computer? See [running it locally](docs/lo
 | Where your login token lives | encrypted on the maintainer's Cloudflare account | only on your computer |
 | Works with ChatGPT and other remote-only apps | yes in design, [not tested yet](docs/chatgpt.md) | no |
 | Interactive cards in Claude | yes | not in the Claude Desktop extension |
-| All 91 tools | yes | yes |
+| All 92 tools | yes | yes |
 | Spending caps | none: you decide, your AI app's prompt is the approval | yes, limits you set |
 | Pictures, videos, customer lists | from a public link or pasted values | from files in `~/SnapAds` |
 

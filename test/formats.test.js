@@ -1,7 +1,7 @@
 // Story Ads, Collection Ads, plain Snap Ads and the ad type that goes with each creative. Shapes follow Snap's API reference.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { adTypeFor, buildCollectionCreative, buildCompositeCreative, buildCreativeElement, buildInteractionZone, buildPreviewCreative, buildSnapAdCreative, WEB_VIEW_CTAS } from "../src/formats.js";
+import { adTypeFor, buildCollectionCreative, buildCompositeCreative, buildCreativeElement, buildDynamicCollectionCreative, buildDynamicCreativeElement, buildDynamicInteractionZone, buildInteractionZone, buildPreviewCreative, buildSnapAdCreative, WEB_VIEW_CTAS } from "../src/formats.js";
 import { CTAS, buildCreative } from "../src/influencer.js";
 import { ACC, sampleWorld, setup } from "./helpers/harness.js";
 
@@ -163,5 +163,54 @@ test("product tile images must be square images of at least 120x120 (checked in 
   // size unknown: allowed, but the preview says it could not be checked
   const unknown = (await t.call("snap_create_collection_creative", { ...base, products: four("img") })).data;
   assert.match(unknown.warnings[0], /size unknown, could not check that it is square/);
+  await t.close();
+});
+
+test("dynamic Collection builders: tiles without images, a zone of 2 to 4, and a DYNAMIC COLLECTION creative (Snap's Dynamic Collections Ads guide)", () => {
+  const el = buildDynamicCreativeElement({ adAccountId: "a", name: "Tile 1", title: " Shop " });
+  assert.deepEqual(el, { ad_account_id: "a", name: "Tile 1", type: "BUTTON", interaction_type: "WEB_VIEW", render_type: "DYNAMIC", title: "Shop" });
+  assert.ok(!("button_properties" in el) && !("web_view_properties" in el), "a dynamic tile has no image or link of its own");
+  const zone = buildDynamicInteractionZone({ adAccountId: "a", name: "Row", headline: "SHOP_NOW", creativeElementIds: ["e1", "e2", "e3"] });
+  assert.deepEqual([zone.render_type, zone.headline, zone.creative_element_ids], ["DYNAMIC", "SHOP_NOW", ["e1", "e2", "e3"]]);
+  assert.throws(() => buildDynamicInteractionZone({ adAccountId: "a", name: "Row", headline: "SHOP_NOW", creativeElementIds: ["e1"] }), /2 to 4 product tiles/);
+  assert.throws(() => buildDynamicInteractionZone({ adAccountId: "a", name: "Row", headline: "SHOP_NOW", creativeElementIds: ["1", "2", "3", "4", "5"] }), /2 to 4 product tiles/);
+  assert.throws(() => buildDynamicInteractionZone({ adAccountId: "a", name: "Row", headline: "BUY_NOW", creativeElementIds: ["e1", "e2"] }), /button label/);
+  const c = buildDynamicCollectionCreative({ adAccountId: "a", profileId: "p", name: "Dyn", headline: "Our bags", interactionZoneId: "z1", templateId: "dt1", productSetId: "ps1" });
+  assert.deepEqual([c.type, c.render_type, c.dynamic_render_properties, c.collection_properties, "call_to_action" in c, "brand_name" in c], ["COLLECTION", "DYNAMIC", { dynamic_template_id: "dt1", product_set_id: "ps1" }, { interaction_zone_id: "z1", default_fallback_interaction_type: "WEB_VIEW" }, false, false]);
+  assert.equal(buildDynamicCollectionCreative({ adAccountId: "a", profileId: "p", name: "Dyn", headline: "Hi", brandName: "Northwind", interactionZoneId: "z1", templateId: "dt1", productSetId: "ps1" }).brand_name, "Northwind");
+  assert.throws(() => buildDynamicCollectionCreative({ adAccountId: "a", profileId: "p", name: "Dyn", headline: "x".repeat(35), interactionZoneId: "z1", templateId: "dt1", productSetId: "ps1" }), /34/);
+  assert.throws(() => buildDynamicCollectionCreative({ adAccountId: "a", profileId: "p", name: "Dyn", headline: "Hi", interactionZoneId: "z1", productSetId: "ps1" }), /dynamic_template_id/);
+  assert.throws(() => buildDynamicCollectionCreative({ adAccountId: "a", profileId: "p", name: "Dyn", headline: "Hi", interactionZoneId: "z1", templateId: "dt1" }), /product_set_id/);
+});
+
+test("through the tools: a catalog Collection ad (squad, dynamic tiles, product row, creative, ad) stays PAUSED and the product sets must match", async () => {
+  const t = await setup({ world: world() });
+  const camp = await t.twoStep("snap_create_campaign", { name: "Catalog collection campaign", catalog_id: "cat1" });
+  const squad = await t.twoStep("snap_create_adsquad", { campaign_id: camp.applied.data.campaign_id, name: "Catalog collection squad", daily_budget: 20, bid: 2, ad_type: "COLLECTION", product_set_id: "ps1", dpa_mode: "retargeting" });
+  assert.ok(squad.applied.data.adsquad_id, JSON.stringify(squad.applied).slice(0, 300));
+  assert.equal(t.writes().at(-1).body.adsquads[0].child_ad_type, "COLLECTION");
+  const args = { name: "Dynamic bags", headline: "Our bags", dynamic_template_id: "dt1", product_set_id: "ps1", tile_count: 3 };
+  // refusals, before anything is created
+  assert.match((await t.call("snap_create_dynamic_collection_creative", { ...args, dynamic_template_id: "dtx" })).error, /another ad account/);
+  assert.match((await t.call("snap_create_dynamic_collection_creative", { ...args, product_set_id: "psx" })).error, /not in any catalog of this ad account's organization/);
+  assert.equal((await t.raw("snap_create_dynamic_collection_creative", { ...args, tile_count: 1 })).isError, true, "1 tile is too few");
+  assert.equal((await t.raw("snap_create_dynamic_collection_creative", { ...args, tile_count: 5 })).isError, true, "5 tiles are too many");
+  assert.match((await t.call("snap_create_dynamic_collection_creative", { ...args, headline: "x".repeat(40) })).error, /34/);
+  assert.equal(posts(t, "creative_elements").length, 0, "nothing was created by the refused calls");
+  const r = await t.twoStep("snap_create_dynamic_collection_creative", args);
+  assert.equal(r.preview.data.would_create.product_tiles, 3);
+  assert.equal(r.applied.data.applied, true);
+  const tiles = posts(t, "creative_elements");
+  assert.equal(tiles.length, 3);
+  assert.deepEqual([tiles[0].type, tiles[0].render_type, tiles[0].interaction_type], ["BUTTON", "DYNAMIC", "WEB_VIEW"]);
+  const [zone] = posts(t, "interaction_zones");
+  assert.deepEqual([zone.render_type, zone.headline, zone.creative_element_ids], ["DYNAMIC", "SHOP_NOW", r.applied.data.product_tile_ids]);
+  const coll = posts(t, "creatives")[0];
+  assert.deepEqual([coll.type, coll.render_type, coll.dynamic_render_properties, coll.collection_properties.interaction_zone_id], ["COLLECTION", "DYNAMIC", { dynamic_template_id: "dt1", product_set_id: "ps1" }, r.applied.data.interaction_zone_id]);
+  // the ad: ad type COLLECTION, render type DYNAMIC, PAUSED, in the squad that uses the same product set
+  const ad = await t.twoStep("snap_create_ad", { creative_id: r.applied.data.collection_creative_id, adsquad_id: squad.applied.data.adsquad_id, name: "Dynamic collection ad" });
+  assert.equal(ad.preview.data.type_warning, undefined, "squad and ad are both COLLECTION");
+  const adBody = t.writes().at(-1).body.ads[0];
+  assert.deepEqual([adBody.type, adBody.render_type, adBody.status], ["COLLECTION", "DYNAMIC", "PAUSED"]);
   await t.close();
 });
