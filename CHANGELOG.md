@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.11.18 (2026-12-06)
+- **Preview cards: warnings first, and a calm line when nothing spends.** In a preview, every warning (an ad of the wrong type for its squad, a duplicate, a budget far above normal, read-only mode) now sits in one coloured box at the top, so it can no longer be missed under the money line. A change that adds no spending ("Does not add daily spending.") shows as a small grey note, while a change that adds spending (raising a budget, enabling) stays big and bold. Only the look of the cards changed: what the tools return, the limits and the approvals are the same.
+
 ## 0.11.17 (2026-12-06)
 - **Catalog Collection ads (new tool `snap_create_dynamic_collection_creative`, 92 tools).** Until now a catalog Collection ad came out as a plain web-link ad, because only static Collection ads (your own pictures and links) could be made. The new tool makes the real thing: 2 to 4 product tiles and a product row that Snap fills from a product set with a dynamic template, then a COLLECTION creative with render type DYNAMIC. Make the ad squad with `ad_type` COLLECTION and the same product set, then `snap_create_ad`. Everything is created paused, with a preview first. Built from Snap's Dynamic Collections Ads guide with mocked tests; **not yet run on a live account**, so try it on a test catalog first.
 
