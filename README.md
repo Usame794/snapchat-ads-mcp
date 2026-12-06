@@ -21,6 +21,19 @@ A **free, open-source** [MCP](https://modelcontextprotocol.io) server for the Sn
 - **"Create an audience from this customer list."** Emails or phone numbers are hashed before they leave; only hashes go to Snapchat.
 - **"Undo the last change."**
 
+## What it looks like
+
+In Claude, some answers come as interactive cards instead of plain text. Every change still goes through a preview first. The screenshots below use **invented sample data** (a pretend shop), not a real account.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Usame794/snapchat-ads-mcp/main/docs/images/dashboard.png" alt="The account dashboard card: spend, ROAS, purchases, cost per purchase, swipe rate, spend by day and this month's pacing" width="420">
+  <img src="https://raw.githubusercontent.com/Usame794/snapchat-ads-mcp/main/docs/images/board.png" alt="The campaign board card: each campaign with its status, spend, ROAS and a Pause or Resume button" width="420">
+</p>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Usame794/snapchat-ads-mcp/main/docs/images/budget-advice.png" alt="The budget suggestions card: moves money from weak ad squads to strong ones, net zero, each move with its reason" width="420">
+  <img src="https://raw.githubusercontent.com/Usame794/snapchat-ads-mcp/main/docs/images/preview.png" alt="A preview card: nothing has changed yet, what it would add to daily spending, and Apply or Cancel" width="420">
+</p>
+
 ## Why this one
 
 - **Free and open source.** MIT licensed, no subscription, and you can read every line of the code that touches your ad account.
