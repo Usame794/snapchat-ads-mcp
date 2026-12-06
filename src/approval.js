@@ -87,7 +87,7 @@ export class ApprovalStore {
     if (!token) throw new Error("confirm=true needs the approval_token of a preview of this exact request. Call the tool with confirm=false first, show the preview to the user, then repeat the same arguments with confirm=true and that approval_token.");
     const rec = this.tokens.get(token);
     if (!rec) throw new Error("Unknown approval_token (it was never issued, or the server restarted). Preview again.");
-    if (rec.used) throw new Error("This approval_token was already used. The operation is not repeated. Check the result of the first call; preview again only if a new change is really wanted.");
+    if (rec.used) throw new Error("This approval_token was already used, so the operation is not repeated. Most likely the preview card's Apply button (or an earlier call) already did it: the change is probably in place. Look it up by its id or name and report that, instead of previewing again; preview again only if a new change is really wanted.");
     if (this.now() > rec.expires) {
       rec.used = true;
       throw new Error("This approval_token has expired. Preview again.");
