@@ -13,6 +13,7 @@ function page(title, body, { headers = new Headers(), status = 200 } = {}) {
   headers.set("Content-Type", "text/html; charset=utf-8");
   headers.set("Cache-Control", "no-store");
   headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "no-referrer"); // the approval link must not travel to another site in a Referer header
   if (!headers.has("Content-Security-Policy")) headers.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'");
   return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>${STYLE}</style><header class="brand">${LOGO_SVG.replace("<svg ", '<svg width="36" height="36" ')}<strong>Ads MCP for Snapchat</strong></header>${body}<footer class="foot"><a href="${WEBSITE}">Open source on GitHub</a> · <a href="/privacy">What is stored</a> · <a href="/terms">Terms</a> · <a href="/support">Support</a></footer>`, { status, headers });
 }
@@ -101,7 +102,7 @@ async function approvalPage(req, env, id) {
   if (item.status !== "pending") return page("Approve a change", `<h1>Already ${esc(item.status)}</h1><p>Nothing more to do here. Ask your AI assistant to preview again if you still want this change.</p>`, { headers: noStore });
   const s = item.summary ?? {};
   const targets = Array.isArray(s.targets) && s.targets.length ? `<p>Targets: ${s.targets.map((t) => `<code>${esc(t)}</code>`).join(", ")}</p>` : "";
-  return page("Approve a change", `<h1>Approve this change?</h1><p>Your AI assistant asked to run <strong>${esc(s.tool ?? item.tool)}</strong> on your Snapchat ad account <code>${esc(s.ad_account ?? "?")}</code>.</p><p class="warn">${esc(s.impact ?? "")}</p>${targets}<details open><summary>Details of the change</summary><pre style="white-space:pre-wrap;word-break:break-word">${esc(JSON.stringify(s.preview ?? {}, null, 1).slice(0, 4000))}</pre></details><p>Created things start paused. This service puts no cap on spending: check the amounts above, because you are the one who decides.</p><form method="post"><p><button name="decision" value="approve">Approve</button><button name="decision" value="reject">Reject</button></p></form>`, { headers: noStore });
+  return page("Approve a change", `<h1>Approve this change?</h1><p>Your AI assistant asked to run <strong>${esc(s.tool ?? item.tool)}</strong> on your Snapchat ad account <code>${esc(s.ad_account ?? "?")}</code>.</p><p class="warn">${esc(s.impact ?? "")}</p>${targets}<details open><summary>Details of the change</summary><pre style="white-space:pre-wrap;word-break:break-word">${esc((() => { const t = JSON.stringify(s.preview ?? {}, null, 1); return t.length > 4000 ? `${t.slice(0, 4000)}\n… (shortened: check the rest in your AI app's preview)` : t; })())}</pre></details><p>Created things start paused. This service puts no cap on spending: check the amounts above, because you are the one who decides.</p><form method="post"><p><button name="decision" value="approve">Approve</button><button name="decision" value="reject">Reject</button></p></form>`, { headers: noStore });
 }
 
 export async function handle(req, env) {

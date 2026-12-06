@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Security review of the hosted connector** (`docs/security-review-hosted.md`), with four small fixes: a long preview no longer breaks the approval page (it is shortened, with a note, instead of being cut mid-text); the approval link is no longer sent in a Referer header; the test-only Snapchat address setting is ignored unless the Worker's own address is local; and the approval page says when it shortened the details. The report also lists the decisions left for the owner (the default approval choice and the spending cap).
+
 ## 0.11.19 (2026-12-06)
 - **A clearer message when an approval was already used.** If the preview card's Apply button has already made the change, the chat's confirm call is refused (nothing is repeated). The message now says that the change is most likely already in place and to look it up, instead of just saying the token was used.
 - **Catalog Collection ads are now verified live.** `snap_create_dynamic_collection_creative` was run on a real catalog account: Snap accepted the elements, the interaction zone, the dynamic Collection creative, a catalog ad squad and the ad (all paused). On a very large account, searching by name cannot reach the newest creatives and ads, so check a new item by its id.
