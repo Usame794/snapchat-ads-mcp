@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Catalog Collection ads are now verified live.** `snap_create_dynamic_collection_creative` was run on a real catalog account: Snap accepted the elements, the interaction zone, the dynamic Collection creative, a catalog ad squad and the ad (all paused). On a very large account, searching by name cannot reach the newest creatives and ads, so check a new item by its id.
+
 ## 0.11.18 (2026-12-06)
 - **Preview cards: warnings first, and a calm line when nothing spends.** In a preview, every warning (an ad of the wrong type for its squad, a duplicate, a budget far above normal, read-only mode) now sits in one coloured box at the top, so it can no longer be missed under the money line. A change that adds no spending ("Does not add daily spending.") shows as a small grey note, while a change that adds spending (raising a budget, enabling) stays big and bold. Only the look of the cards changed: what the tools return, the limits and the approvals are the same.
 
