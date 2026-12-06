@@ -17,6 +17,8 @@ npm test
 npm audit --omit=dev
 npm run smoke:package   # installs the packed package into an empty folder and starts it (needs network)
 ```
+The card tests (`test/apps-browser.test.js` and `test/interactive-browser.test.js`) open the interactive cards in a real browser. `npm test` skips them unless Playwright is installed (`npm install --no-save playwright` and `npx playwright install chromium`); GitHub runs them in their own job and fails if any is skipped.
+
 The hosted version in `remote/` has an end-to-end check that runs the sign-in, tools and approvals against a fake Snapchat in the local Workers runtime: `cd remote && npm install && cd .. && node remote/e2e.mjs` (it is not part of `npm test`, because it needs wrangler). Run it when you touch `remote/` or the storage and approval code.
 
 Add tests for every change: the normal case, invalid input, and the case where it should be refused. Describe in the pull request what you verified against a mock and what only the real API can confirm.

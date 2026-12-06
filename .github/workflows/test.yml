@@ -16,6 +16,25 @@ jobs:
       - run: npm test
       - name: The packed package installs and starts like it does for npx users
         run: npm run smoke:package
+  # The interactive cards (dashboard, board, previews with Apply and Undo, delete) in a real browser inside a stand-in chat app.
+  # `npm test` skips these where Playwright is not installed, so this job installs it and fails if any of them is skipped.
+  card-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm install --no-save --no-audit --no-fund playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - name: Run the card tests (none may be skipped)
+        run: |
+          set -o pipefail
+          node --test test/apps-browser.test.js test/interactive-browser.test.js | tee card-tests.txt
+          grep -q "^# skipped 0$" card-tests.txt || { echo "Some card tests were skipped: the browser did not start."; exit 1; }
+          grep -qE "^# pass ([2-9][0-9]|[1-9][0-9]{2,})$" card-tests.txt || { echo "Fewer card tests ran than expected."; exit 1; }
   # The hosted version in the local Workers runtime, against a fake Snapchat (sign-in, tools, approvals, approval page).
   hosted-e2e:
     runs-on: ubuntu-latest
