@@ -19,7 +19,10 @@ h1{font-size:17px;margin:0}.sub{color:var(--muted);font-size:12px}
 .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;border:1px solid var(--border);margin-right:6px}
 .pill.on{color:var(--good);border-color:var(--good)}.pill.flag{border-color:var(--warn);color:var(--warn)}
 .impact{background:var(--warnbg);border:1px solid var(--warnline);border-radius:10px;padding:10px 12px;font-weight:600;margin:10px 0}
-.impact.calm{background:var(--bg);border-color:var(--border);font-weight:500}
+.impact.calm{background:none;border:0;border-left:3px solid var(--border);border-radius:0;padding:2px 10px;font-size:12px;font-weight:400;color:var(--muted)}
+.alert{background:var(--warnbg);border:1px solid var(--warn);border-radius:10px;padding:10px 12px;margin:10px 0}
+.alert .alert-title{font-weight:700;color:var(--warn);margin-bottom:2px}
+.alert div+div{margin-top:4px}
 dl{margin:10px 0;display:grid;grid-template-columns:max-content 1fr;gap:4px 14px}
 dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
 pre{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.4 ui-monospace,Menlo,monospace;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px}
@@ -58,7 +61,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
   const app = document.getElementById("app");
   // Single-item edits that snap_undo can revert right after they are applied.
   const UNDOABLE = new Set(["snap_set_status", "snap_set_daily_budget", "snap_set_bid", "snap_set_targeting", "snap_set_schedule", "snap_rename", "snap_exclude_segments", "snap_set_frequency_cap", "snap_set_ad_schedule", "snap_set_bid_strategy", "snap_set_placement"]);
-  const HIDE = new Set(["approval_token", "approval_expires_in_seconds", "applied", "dry_run", "ad_account", "read_only", "budget_warning", "duplicate_warning", "spend_impact", "impact_line", "note", "activation", "audit_event_id"]);
+  const HIDE = new Set(["approval_token", "approval_expires_in_seconds", "applied", "dry_run", "ad_account", "read_only", "budget_warning", "duplicate_warning", "type_warning", "heads_up", "warnings", "warning", "caution", "spend_impact", "impact_line", "note", "activation", "audit_event_id"]);
   const state = { input: null, tool: null, result: null, phase: "preview", secs: null, message: null, details: false, undo: null, typed: "" };
   let timer = null;
   const show = (v) => (v !== null && typeof v === "object" ? JSON.stringify(v, null, 1) : String(v));
@@ -78,6 +81,24 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 
   // The squads an activation would start, wherever the preview put them (single tools: activation; bulk: preview.activation).
   const activationOf = (r) => r.activation || (r.preview && r.preview.activation) || null;
+
+  // Everything the person should read before pressing Apply (a wrong ad type, a duplicate, a budget far above normal, read-only mode)
+  // goes in one coloured box ABOVE the money line, so a warning is never lost under a calm "does not add spending" line.
+  function alertsOf(r) {
+    const list = [];
+    const add = (v) => { if (typeof v === "string" && v.trim()) list.push(v.trim()); };
+    for (const k of ["type_warning", "heads_up", "caution", "warning"]) add(r[k]);
+    if (Array.isArray(r.warnings)) r.warnings.forEach((w) => add(typeof w === "string" ? w : w && (w.message || w.warning)));
+    add(r.budget_warning && r.budget_warning.message);
+    add(r.duplicate_warning);
+    add(r.read_only);
+    return list;
+  }
+  function alertBlock(r) {
+    const list = alertsOf(r);
+    if (!list.length) return null;
+    return el("div", { class: "alert", role: "alert" }, el("div", { class: "alert-title" }, list.length === 1 ? "Check this before you apply" : "Check these before you apply"), ...list.map((w) => el("div", { dir: "auto" }, w)));
+  }
 
   function moneyBlock(r) {
     const out = [];
@@ -134,6 +155,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     const badge = state.phase === "cancelled" ? el("span", { class: "badge off" }, "Cancelled") : done ? el("span", { class: "badge done" }, "Applied") : el("span", { class: "badge" + (isDelete() ? " perm" : "") }, isDelete() ? "Permanent: cannot be undone. Nothing deleted yet" : "Preview: nothing has changed yet");
     card.append(el("div", { style: "display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center" }, el("h1", null, name), badge));
     if (r.ad_account) card.append(el("div", { class: "sub" }, "Ad account " + r.ad_account));
+    if (!done) { const a = alertBlock(r); if (a) card.append(a); }
     if (!done) card.append(...moneyBlock(r));
     if (!done && isDelete()) card.append(deleteBlock(r.preview));
     const rows = Object.entries(r).filter(([k, v]) => !HIDE.has(k) && !(isDelete() && k === "preview") && v !== undefined && v !== null && !(Array.isArray(v) && !v.length));
@@ -143,7 +165,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     const complex = rows.filter(([, v]) => typeof v === "object" && !lines(v));
     const value = (v) => (lines(v) ? el("div", null, v.map((x) => el("div", { dir: "auto" }, (x.name ? x.name + ": " : "") + x.change))) : show(v));
     if (simple.length) card.append(el("dl", null, simple.map(([k, v]) => [el("dt", null, k.replace(/_/g, " ")), el("dd", { dir: "auto" }, value(v))])));
-    for (const w of [r.budget_warning && r.budget_warning.message, r.duplicate_warning, r.read_only]) if (w) card.append(el("div", { class: "warn" }, w));
     if (complex.length) {
       card.append(el("button", { type: "button", class: "link", "aria-expanded": String(state.details), onclick: () => { state.details = !state.details; render(); } }, state.details ? "Hide details" : "Show details"));
       if (state.details) card.append(...complex.map(([k, v]) => el("div", null, el("div", { class: "sub", style: "margin-top:8px" }, k.replace(/_/g, " ")), el("pre", { dir: "auto" }, show(v)))));

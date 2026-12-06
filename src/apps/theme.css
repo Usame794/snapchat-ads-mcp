@@ -44,7 +44,7 @@ button.danger{background:var(--bad);border-color:var(--bad);color:#fff}
 .pill.on{background:color-mix(in srgb,var(--good) 14%,transparent)}
 .pill.flag{background:color-mix(in srgb,var(--warn) 14%,transparent)}
 .impact{background:var(--warnbg);border-color:var(--warnline);border-radius:12px}
-.impact.calm{background:var(--bg);border-color:var(--border)}
+.impact.calm{background:none;border-color:var(--border)}
 .alert{border-radius:12px;background:color-mix(in srgb,var(--warn) 10%,transparent)}
 .alert.critical{background:color-mix(in srgb,var(--bad) 10%,transparent)}
 .track{background:color-mix(in srgb,var(--muted) 22%,transparent);border-radius:999px}
