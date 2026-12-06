@@ -5,7 +5,7 @@ import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { setup } from "./helpers/harness.js";
+import { sampleWorld, setup } from "./helpers/harness.js";
 import { pageFor } from "../src/apps.js";
 import { dashboardData } from "../src/dashboard.js";
 import { statsClient } from "./helpers/stats-client.js";
@@ -161,4 +161,39 @@ test("dark theme and a narrow window still render the board", { skip }, async ()
   const overflow = await frame.locator("body").evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   assert.equal(overflow, false, "no sideways scrolling at 320 px");
   await page.close();
+});
+
+test("preview card: a warning sits above the money line in its own coloured box; a no-spend line is small and calm; a spend line stays prominent", { skip }, async () => {
+  const w = sampleWorld();
+  w.adsquads.s1.child_ad_type = "COLLECTION";
+  const t = await setup({ world: w });
+  // 1. an ad of the wrong type for its squad: the preview carries a type_warning AND a "does not add spending" line
+  const input = { creative_id: "cr1", adsquad_id: "s1", name: "Mismatched ad" };
+  const result = await t.raw("snap_create_ad", input);
+  const { page, frame, shot } = await open(pageFor("preview.html"), { tool: "snap_create_ad", input, result }, (n, a) => t.raw(n, a), "layout-warning");
+  await frame.getByText("Preview: nothing has changed yet").waitFor({ timeout: 15000 });
+  const alert = frame.locator(".alert");
+  await alert.waitFor({ timeout: 15000 });
+  assert.match(await alert.innerText(), /Check this before you apply[\s\S]*This ad squad is made for COLLECTION ads and this is a REMOTE_WEBPAGE ad/);
+  assert.doesNotMatch(await frame.locator("dl").innerText().catch(() => ""), /type warning/i, "the warning is no longer a grey table row");
+  const impact = frame.locator(".impact");
+  assert.match(await impact.getAttribute("class"), /calm/, "a line that adds no spending is calm");
+  const [a, m] = [await alert.boundingBox(), await impact.boundingBox()];
+  assert.ok(a.y < m.y, "the warning box comes before the money line");
+  const size = (loc) => loc.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  const calmSize = await size(impact);
+  await shot("a");
+  await page.close();
+  // 2. a budget raise: no warning box, and the money line is the prominent one (not calm, larger and bold)
+  const input2 = { adsquad_ids: ["s1"], mode: "set", value: 12 };
+  const result2 = await t.raw("snap_set_daily_budget", input2);
+  const p2 = await open(pageFor("preview.html"), { tool: "snap_set_daily_budget", input: input2, result: result2 }, (n, a2) => t.raw(n, a2), "layout-spend");
+  await p2.frame.getByText("Preview: nothing has changed yet").waitFor({ timeout: 15000 });
+  assert.equal(await p2.frame.locator(".alert").count(), 0, "no warning, no warning box");
+  const bold = p2.frame.locator(".impact");
+  assert.doesNotMatch(await bold.getAttribute("class"), /calm/, "a line that adds spending is not calm");
+  assert.match(await bold.innerText(), /^Adds 2 per day/);
+  assert.ok((await size(bold)) > calmSize, "the spending line is larger than the calm one");
+  await p2.shot("b");
+  await p2.page.close();
 });
