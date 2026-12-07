@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.21 (2026-12-07)
 - **Hosted: changes that add no spending are applied straight away (no Apply click per ad).** Creating a paused ad, copying a campaign, renaming and the like are now done by the AI's first call and reported as done; the audit log and `snap_undo` work as before. Anything that could spend money (enabling, a higher budget), delete or undo, or send a customer list or test event still stops at a preview you apply. Off for the local version unless `SNAP_AUTO_APPLY=1`; on the hosted connector a person turns it off with `snap_connect` (`auto_apply: false`) and the operator with `HOSTED_AUTO_APPLY=0`.
 
 ## 0.11.20 (2026-12-07)
