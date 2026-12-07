@@ -149,11 +149,12 @@ export class UserSession extends DurableObject {
     const text = (obj, isError = false) => ({ content: [{ type: "text", text: typeof obj === "string" ? obj : JSON.stringify(obj, null, 2) }], ...(isError ? { isError: true } : {}) });
     realRegister("snap_connect", {
       description: "Choose which Snapchat ad account this connection uses. Call with no arguments to list the ad accounts you can reach and the one in use; then call again with ad_account_id to pick one. The choice is remembered. (Signing in is done when you add the connector.)",
-      inputSchema: { ad_account_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional().describe("The ad account id to use. Omit to list."), ad_account_name: z.string().min(1).max(100).optional().describe("Or choose by (part of) the name, for example: Zyros"), profile_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional().describe("Remember this public profile id for new creatives (see snap_list_profiles), so it is not asked again") },
+      inputSchema: { ad_account_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional().describe("The ad account id to use. Omit to list."), ad_account_name: z.string().min(1).max(100).optional().describe("Or choose by (part of) the name, for example: Zyros"), profile_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional().describe("Remember this public profile id for new creatives (see snap_list_profiles), so it is not asked again"), auto_apply: z.boolean().optional().describe("false = always stop at a preview, even for changes that add no spending (default true: such changes are applied straight away). Remembered.") },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-    }, async ({ ad_account_id, ad_account_name, profile_id }) => {
+    }, async ({ ad_account_id, ad_account_name, profile_id, auto_apply }) => {
       try {
         if (profile_id) this.put("profile", profile_id);
+        if (typeof auto_apply === "boolean") this.put("autoapply", auto_apply ? "1" : "0");
         const accounts = await listAdAccounts(client);
         const current = this.setting("account");
         if (ad_account_name && !ad_account_id) {
@@ -192,6 +193,9 @@ export class UserSession extends DurableObject {
       // No spending caps of ours: each person decides, and approves every change on the approval page. HOSTED_LIMITS=on puts the defaults back.
       ...(this.env.HOSTED_LIMITS === "on" ? {} : { SNAP_LIMITS: "off" }),
       SNAP_COMPACT: "1",
+      // A change that adds no spending is applied by its preview call (no click per item). The operator can switch it off for everyone
+      // with HOSTED_AUTO_APPLY=0, and a person can switch it off for themselves with snap_connect (auto_apply: false).
+      SNAP_AUTO_APPLY: this.env.HOSTED_AUTO_APPLY === "0" || this.setting("autoapply") === "0" ? "0" : "1",
       SNAP_REQUEST_BUDGET: String(Math.max(40, this.requestCap() - 40)),
       SNAP_LOG_FILE: `${this.userId}/changes.jsonl`,
       SNAP_AD_ACCOUNT_ID: this.setting("account") ?? "",

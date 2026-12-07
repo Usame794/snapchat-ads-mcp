@@ -518,3 +518,38 @@ test("the order in which Snap lists children does not make an enabling approval 
   await t.close();
   await u.close();
 });
+
+test("auto-apply (SNAP_AUTO_APPLY=1): a change that adds no spending is applied by the preview call, anything that could spend still stops at a preview", async () => {
+  const t = await setup({ env: { SNAP_AUTO_APPLY: "1" } });
+  // creating something paused adds no spending: applied at once, no approval token needed, audited, undoable
+  const made = await t.call("snap_create_campaign", { name: "Auto test" });
+  assert.equal(made.data.applied, true, JSON.stringify(made.data).slice(0, 300));
+  assert.match(made.data.applied_without_a_click, /applied straight away/);
+  assert.ok(made.data.audit_event_id);
+  assert.equal(t.writes().filter((c) => c.method === "POST").length, 1);
+  assert.ok(t.log().some((e) => e.phase === "intent" && e.tool === "snap_create_campaign"), "the audit trail is written as usual");
+  // a budget raise could spend: preview only, nothing sent
+  const before = t.writes().length;
+  const raise = await t.call("snap_set_daily_budget", { entity: "adsquad", id: "s1", daily_budget: 15 });
+  assert.equal(raise.data.dry_run, true);
+  assert.ok(raise.data.approval_token);
+  assert.equal(t.writes().length, before);
+  // enabling could spend: preview only
+  const enable = await t.call("snap_set_status", { entity: "adsquad", id: "s2", status: "ACTIVE" });
+  assert.equal(enable.data.dry_run, true);
+  assert.equal(t.writes().length, before);
+  await t.close();
+});
+
+test("auto-apply is off by default, and never applies in read-only mode", async () => {
+  const off = await setup();
+  const p = await off.call("snap_create_campaign", { name: "Preview only" });
+  assert.equal(p.data.dry_run, true);
+  assert.equal(off.writes().length, 0);
+  await off.close();
+  const ro = await setup({ env: { SNAP_AUTO_APPLY: "1", SNAP_READ_ONLY: "1" } });
+  const q = await ro.call("snap_create_campaign", { name: "Read only" });
+  assert.equal(q.data.dry_run, true);
+  assert.equal(ro.writes().length, 0);
+  await ro.close();
+});

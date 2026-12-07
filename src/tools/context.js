@@ -305,6 +305,12 @@ export function createContext(server, client, env, { approvals: injectedApproval
   const confirmField = z.boolean().default(false).describe("false = preview only (nothing sent). true = apply; needs approval_token from the preview.");
   const tokenField = z.string().max(200).optional().describe("The approval_token returned by the preview of this exact request. Required with confirm=true.");
 
+  // Auto-apply (SNAP_AUTO_APPLY=1; the hosted connector turns it on): a change that adds no spending is applied by the preview call itself,
+  // so a plan of ten new paused ads is not ten clicks. Anything that could spend (enabling, a higher budget), delete, undo, send data
+  // outside the ad account, or that waits for a person's approval on a page, still stops at the preview.
+  const AUTO_NEVER = new Set(["snap_delete", "snap_undo", "snap_upload_customer_list", "snap_capi_test_event"]);
+  const autoApply = env.SNAP_AUTO_APPLY === "1" && !externalApproval && policy.humanApproval !== "elicit";
+
   // Every mutating tool goes through this one path:
   //   prepare (read + validate + plan, nothing sent) -> ownership -> preview with approval token
   //   confirm: token must match the same request AND the same target state -> optional human approval
@@ -320,7 +326,8 @@ export function createContext(server, client, env, { approvals: injectedApproval
       },
       async (args) => {
         try {
-          const { confirm, approval_token, ...params } = args;
+          let { confirm, approval_token, ...params } = args;
+          let autoApplied = false;
           if (confirm) {
             if (policy.readOnly) throw new Error(`This connection is in read-only mode, so nothing was sent.${policy.readOnlyHint ? ` ${policy.readOnlyHint}` : " Set SNAP_READ_ONLY=0 to allow changes."}`);
             approvals.precheck(name, approval_token);
@@ -336,10 +343,18 @@ export function createContext(server, client, env, { approvals: injectedApproval
           const boundState = stabilizeState(p.state ?? null);
           const binding = digest({ requestDigest, state: boundState });
           const detail = { request: requestDigest, state: fingerprintOf(boundState) };
+          let repeat = null;
+          let issued = null;
           if (!confirm) {
             if (p.blocked) return text(p.preview);
-            const repeat = repeatGuard ? approvals.recentRepeat(requestDigest) : null;
-            const issued = approvals.issue(name, binding, detail);
+            repeat = repeatGuard ? approvals.recentRepeat(requestDigest) : null;
+            issued = approvals.issue(name, binding, detail);
+            // Nothing here can add spending: apply now, through exactly the same checks as a confirmed call.
+            autoApplied = autoApply && !policy.readOnly && !destructive && !AUTO_NEVER.has(name) && added === 0 && !repeat;
+            if (autoApplied) { approval_token = issued.token; confirm = true; }
+          }
+          if (!confirm) {
+            // (not auto-applied) the preview, with the same approval token
             const budgetWarn = added > 0 ? await budgetWarning(client, account(), { added, policy }) : null;
             // One plain sentence about money first, so a person (and a card) sees the spending effect before anything else.
             const cur = policy.currency ? ` ${policy.currency}` : "";
@@ -403,7 +418,7 @@ export function createContext(server, client, env, { approvals: injectedApproval
           }
           const logged = auditResult(logFile, { ...event, event_id, ok: true, result });
           if (repeatGuard) approvals.recordExecuted(requestDigest, { audit_event_id: event_id, at: new Date().toISOString() });
-          return text({ ...result, audit_event_id: event_id, ...(logged.logged ? {} : { audit_log_warning: `The operation ran but its result could not be written to the audit log (${logged.error}). Tell the user.` }) });
+          return text({ ...result, ...(autoApplied ? { applied_without_a_click: "This change adds no spending (new things stay paused), so it was applied straight away. Say plainly that it is done. snap_undo can reverse it." } : {}), audit_event_id: event_id, ...(logged.logged ? {} : { audit_log_warning: `The operation ran but its result could not be written to the audit log (${logged.error}). Tell the user.` }) });
         } catch (e) {
           return fail(e);
         }
