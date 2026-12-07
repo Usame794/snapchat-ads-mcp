@@ -50,7 +50,7 @@ await new Promise((r) => fake.listen(S, r));
 try { await fetch(W + "/"); console.error("Port 8799 is already in use (a leftover test server?). Stop it first."); process.exit(2); } catch {}
 const dev = spawn("npx", ["wrangler@4", "dev", "--port", "8799", "--local", "--persist-to", mkdtempSync(join(tmpdir(), "ads-mcp-e2e-")),
   "--var", `DEV_FAKE_SNAP_URL:http://localhost:${S}`, "--var", "SNAP_CLIENT_ID:test-client", "--var", "SNAP_CLIENT_SECRET:test-secret-test-secret-test-secret",
-  "--var", `PUBLIC_URL:${W}`, "--var", "RL_REGISTER_PER_HOUR:20", "--var", "RL_MCP_PER_MIN:80", "--var", `USER_ID_KEY:${"u".repeat(40)}`, "--var", `TOKEN_KEY:${"t".repeat(40)}`, "--var", `ALLOWED_MEMBERS:${members.good};${members.third};${members.fourth};${members.blocked}`, "--var", `BLOCKED_MEMBERS:${members.blocked}`], { stdio: ["ignore", "pipe", "pipe"], detached: true, cwd: new URL(".", import.meta.url).pathname });
+  "--var", `PUBLIC_URL:${W}`, "--var", "HOSTED_PAGE_APPROVAL:1", "--var", "RL_REGISTER_PER_HOUR:20", "--var", "RL_MCP_PER_MIN:80", "--var", `USER_ID_KEY:${"u".repeat(40)}`, "--var", `TOKEN_KEY:${"t".repeat(40)}`, "--var", `ALLOWED_MEMBERS:${members.good};${members.third};${members.fourth};${members.blocked}`, "--var", `BLOCKED_MEMBERS:${members.blocked}`], { stdio: ["ignore", "pipe", "pipe"], detached: true, cwd: new URL(".", import.meta.url).pathname });
 let log = ""; dev.stdout.on("data", (d) => (log += d)); dev.stderr.on("data", (d) => (log += d));
 const stop = () => { try { process.kill(-dev.pid, "SIGTERM"); } catch {} fake.close(); };
 for (let i = 0; i < 60; i++) { try { if ((await fetch(W + "/")).ok) break; } catch {} await new Promise((r) => setTimeout(r, 1000)); }

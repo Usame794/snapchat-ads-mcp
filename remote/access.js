@@ -13,5 +13,7 @@ export function memberAccess(env, memberId) {
 
 export const everyoneAllowed = (env) => list(env.ALLOWED_MEMBERS).includes("*");
 export const writesDisabled = (env) => String(env.HOSTED_READ_ONLY ?? "") === "1";
-// The click on the service's own page before a change is applied. On by default; "1" puts the approval back in the chat (not safer).
-export const outsideApprovalOn = (env) => String(env.HOSTED_INCHAT_APPROVAL ?? "") !== "1";
+// The click on the service's own page before a change is applied (a link the AI hands to the person). OFF by default: people found the
+// links tiring, and the preview plus the AI app's own permission prompt is the approval. An operator who wants the page back sets
+// HOSTED_PAGE_APPROVAL=1; only then does the sign-in page offer the choice and do old "page" choices count.
+export const outsideApprovalOn = (env) => String(env.HOSTED_PAGE_APPROVAL ?? "") === "1";
