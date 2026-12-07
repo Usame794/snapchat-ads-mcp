@@ -63,9 +63,10 @@ test("sign-in cookie: made by us it is read back; changed, foreign or empty it i
   assert.equal(await readUserCookie(env, "garbage"), null);
 });
 
-test("outside approval is on unless HOSTED_INCHAT_APPROVAL=1", () => {
-  assert.equal(outsideApprovalOn({}), true);
-  assert.equal(outsideApprovalOn({ HOSTED_INCHAT_APPROVAL: "1" }), false);
+test("the approval page is off unless the operator sets HOSTED_PAGE_APPROVAL=1", () => {
+  assert.equal(outsideApprovalOn({}), false);
+  assert.equal(outsideApprovalOn({ HOSTED_INCHAT_APPROVAL: "0" }), false);
+  assert.equal(outsideApprovalOn({ HOSTED_PAGE_APPROVAL: "1" }), true);
 });
 
 // The tool side: a change waits for the page, the code is not used up while waiting, and nothing is sent until the person approved.

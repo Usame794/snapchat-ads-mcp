@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **Hosted: no more approval links.** A colleague who had picked "approve every change on a page" on the sign-in page was handed a link for every single ad, copy and campaign. The approval page is now off for everyone by default (the sign-in page no longer offers it, and old "page" choices are ignored), so nothing is waiting for a click in a browser. The preview, the approval code and your AI app's own permission prompt stay. An operator can switch the page back on with `HOSTED_PAGE_APPROVAL=1`. The old `HOSTED_INCHAT_APPROVAL` setting is gone.
+- **Fewer clicks for a plan of several changes.** The instructions the server sends to your AI now say: once you said yes to a plan, do not ask or press Apply again for each item; use the batch tool when there is one, otherwise apply each previewed item straight away within what you approved.
 - **Security review of the hosted connector** (`docs/security-review-hosted.md`), with four small fixes: a long preview no longer breaks the approval page (it is shortened, with a note, instead of being cut mid-text); the approval link is no longer sent in a Referer header; the test-only Snapchat address setting is ignored unless the Worker's own address is local; and the approval page says when it shortened the details. The report also lists the decisions left for the owner (the default approval choice and the spending cap).
 
 ## 0.11.19 (2026-12-06)

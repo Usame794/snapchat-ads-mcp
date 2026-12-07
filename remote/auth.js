@@ -3,7 +3,7 @@
 import { AuthorizationError, authorizationErrorRedirect } from "@cloudflare/workers-oauth-provider";
 import { need, readUserCookie, signUserCookie, userIdFor } from "./crypto.js";
 import { LOGO_SVG, WEBSITE } from "../src/brand.js";
-import { memberAccess, writesDisabled } from "./access.js";
+import { memberAccess, writesDisabled, outsideApprovalOn } from "./access.js";
 import { exchangeCode, loadIdentity, snapAuthorizeUrl } from "./snap-identity.js";
 
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -39,7 +39,7 @@ const TERMS = `<h1>Terms of use</h1>
 <p><strong>Unofficial.</strong> This service is run by an independent maintainer. It is <strong>not made, endorsed or supported by Snap Inc.</strong> "Snapchat" is a trademark of Snap Inc., used only to say which service this works with.</p>
 <ul>
 <li><strong>You are in control of your ad account.</strong> The service acts only when your AI assistant asks it to, using your own Snapchat sign-in. Review every preview before approving. Changes can spend real money.</li>
-<li><strong>Safety rules</strong> (previews, your approval on a page of this service, everything created paused) reduce mistakes. <strong>This service puts no cap on budgets or bids</strong>: you decide the amounts. They do not guarantee that nothing goes wrong. You are responsible for what is approved and for the spending in your ad account.</li>
+<li><strong>Safety rules</strong> (previews, your AI app's own permission prompt, everything created paused) reduce mistakes. <strong>This service puts no cap on budgets or bids</strong>: you decide the amounts. They do not guarantee that nothing goes wrong. You are responsible for what is approved and for the spending in your ad account.</li>
 <li><strong>Your use of Snapchat's API</strong> is subject to Snap's own terms (Developer Terms and Business Tools Terms). Do not use this service in a way those terms forbid.</li>
 <li><strong>No warranty.</strong> The service is provided as is, may change or stop at any time, and may be limited or blocked to protect other people or the service. The maintainer is not liable for losses from using it.</li>
 <li><strong>Leaving:</strong> use <code>snap_disconnect</code> to delete what is stored about you, and revoke the app in Snapchat Business Manager.</li>
@@ -50,13 +50,12 @@ const SUPPORT = `<h1>Support</h1>
 <p>To delete your data yourself, ask your AI assistant to run <code>snap_disconnect</code> (confirm when asked), then revoke the app in Snapchat Business Manager.</p>`;
 const PRIVACY = `<h1>What is stored</h1><ul>
 <li>Your Snapchat sign-in token (a refresh token), <strong>encrypted</strong>, so the app can reach your ad account for you. <strong>The operator of this service holds the keys and could decrypt it.</strong> Only sign in if you trust the operator.</li>
-<li>A log of changes made through this service (what changed, when), used for undo, and the changes waiting for your approval (deleted after an hour).</li>
+<li>A log of changes made through this service (what changed, when), used for undo, and the previews waiting to be applied (deleted after an hour).</li>
 <li>If you upload a customer list through the chat, the emails or phone numbers pass through this service's memory for that moment so they can be hashed. They are <strong>not stored or logged</strong>; only the SHA-256 hashes go to Snapchat.</li>
-<li>A cookie in your browser that says who signed in, used only by the approval page. It is signed, holds no Snapchat token, and expires after 30 days.</li>
 <li>Your Snapchat member id is not stored; a one-way code made from it is, so your data stays yours.</li>
 </ul><p>You can disconnect at any time with the <code>snap_disconnect</code> tool, which deletes all of this. Also revoke the app in Snapchat Business Manager.</p>`;
 
-function consentPage(details, handle, writes = true) {
+function consentPage(details, handle, writes = true, pageChoice = false) {
   const origin = details.clientDomain ? `Published by <strong>${esc(details.clientDomain)}</strong>.` : "This app registered itself; its name is not verified.";
   return `<h1>Allow ${esc(details.clientName)} to use Ads MCP for Snapchat?</h1>
 <p>${origin} Access goes to <strong>${esc(details.redirectHost)}</strong>.</p>
@@ -64,10 +63,10 @@ ${details.redirectIsLoopback ? "<p class='warn'><strong>This sends access to an 
 <p>Next you sign in with Snapchat. By default the app can <strong>read</strong> your ad account only.</p>
 <form method="post"><input type="hidden" name="handle" value="${esc(handle)}">
 ${writes ? `<p><label><input type="checkbox" name="write" value="1" checked> Allow <strong>changes</strong>: create and edit things (everything new is created paused), after a preview. There is no spending cap on this service: you decide the amounts.</label><br><span class="foot">Your AI app always shows you a preview first. Untick this if you only want to look at your account: you can only change it later by signing in again.</span></p>
-<fieldset style="border:1px solid #8884;border-radius:.4rem;margin:.5rem 0"><legend>Do you also want to approve on a page of this service?</legend>
+${pageChoice ? `<fieldset style="border:1px solid #8884;border-radius:.4rem;margin:.5rem 0"><legend>Do you also want to approve on a page of this service?</legend>
 <label><input type="radio" name="approval" value="none" checked> <strong>Never</strong>: my AI app's own prompt is my approval (default). No links.</label><br>
 <label><input type="radio" name="approval" value="spend"> Only for changes that <strong>spend money or delete</strong> things</label><br>
-<label><input type="radio" name="approval" value="all"> For <strong>every</strong> change</label></fieldset>` : "<p class='warn'>Changes are switched off on this service for now. You can only read.</p>"}
+<label><input type="radio" name="approval" value="all"> For <strong>every</strong> change</label></fieldset>` : ""}` : "<p class='warn'>Changes are switched off on this service for now. You can only read.</p>"}
 <p class="foot">Unofficial service, not affiliated with Snap Inc. By continuing you accept the <a href="/terms">terms</a> and <a href="/privacy">what is stored</a>.</p>
 <p><button name="decision" value="approve">Continue to Snapchat</button><button name="decision" value="deny">Deny</button></p></form>`;
 }
@@ -119,7 +118,7 @@ export async function handle(req, env) {
       const request = await oauth.parseAuthRequest(req);
       const details = await oauth.describeConsent(request);
       const consent = await oauth.beginConsent(request);
-      return page("Connect", consentPage(details, consent.handle, !writesDisabled(env)), { headers: consent.headers });
+      return page("Connect", consentPage(details, consent.handle, !writesDisabled(env), outsideApprovalOn(env)), { headers: consent.headers });
     }
 
     if (url.pathname === "/authorize" && req.method === "POST") {
@@ -132,7 +131,7 @@ export async function handle(req, env) {
         return new Response(null, { status: 302, headers: denied.headers });
       }
       const scope = form.get("write") === "1" && !writesDisabled(env) ? ["mcp:read", "mcp:write"] : ["mcp:read"];
-      if (scope.includes("mcp:write")) {
+      if (scope.includes("mcp:write") && outsideApprovalOn(env)) {
         const choice = form.get("approval");
         if (choice === "all") scope.push("mcp:page-all");
         else if (choice === "spend") scope.push("mcp:page-spend");
@@ -164,7 +163,7 @@ export async function handle(req, env) {
       const { redirectTo } = await oauth.completeAuthorization({ request: original, userId, metadata: {}, scope: original.scope, props: { userId, writes } });
       clear.set("Location", redirectTo);
       // Remember, in this browser only, who signed in: the approval page needs it. The AI app never receives this cookie.
-      clear.append("Set-Cookie", `${APPROVAL_COOKIE}=${await signUserCookie(env, userId)}; Path=/approve; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`);
+      if (outsideApprovalOn(env)) clear.append("Set-Cookie", `${APPROVAL_COOKIE}=${await signUserCookie(env, userId)}; Path=/approve; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`);
       return new Response(null, { status: 302, headers: clear });
     }
     const approve = /^\/approve\/([A-Za-z0-9_-]{16,64})$/.exec(url.pathname);

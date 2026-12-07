@@ -2,7 +2,7 @@
 // Access is set by ALLOWED_MEMBERS (a list of Snapchat member ids, or "*" for everyone) and BLOCKED_MEMBERS (always refused).
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { handle } from "./auth.js";
-import { writesDisabled } from "./access.js";
+import { writesDisabled, outsideApprovalOn } from "./access.js";
 export { UserSession } from "./user-session.js";
 export { RateLimiter } from "./limiter.js";
 import { limitFor } from "./limits.js";
@@ -12,7 +12,7 @@ const apiHandler = {
     const userId = ctx.props?.userId;
     if (typeof userId !== "string") return new Response("Unauthorized", { status: 401 });
     // Rebuild the request: only our own user id and write flag go in, whatever the caller sent.
-    const headers = new Headers({ "content-type": req.headers.get("content-type") ?? "application/json", accept: req.headers.get("accept") ?? "application/json, text/event-stream", "x-user-id": userId, "x-writes": !writesDisabled(env) && ctx.props.writes === true && ctx.auth?.scope?.includes("mcp:write") ? "1" : "0", "x-approval": ctx.auth?.scope?.includes("mcp:page-all") ? "all" : ctx.auth?.scope?.includes("mcp:page-spend") ? "spend" : "none" });
+    const headers = new Headers({ "content-type": req.headers.get("content-type") ?? "application/json", accept: req.headers.get("accept") ?? "application/json, text/event-stream", "x-user-id": userId, "x-writes": !writesDisabled(env) && ctx.props.writes === true && ctx.auth?.scope?.includes("mcp:write") ? "1" : "0", "x-approval": !outsideApprovalOn(env) ? "none" : ctx.auth?.scope?.includes("mcp:page-all") ? "all" : ctx.auth?.scope?.includes("mcp:page-spend") ? "spend" : "none" });
     const sid = req.headers.get("mcp-session-id");
     if (sid) headers.set("mcp-session-id", sid);
     const stub = env.USER_SESSION.get(env.USER_SESSION.idFromName(userId));
