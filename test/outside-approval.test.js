@@ -170,3 +170,17 @@ test("approval modes: 'all' makes even a rename wait for the page", async () => 
   assert.match(rename.text, /waiting_for_the_persons_approval/);
   assert.equal(t.sent.length, 0);
 });
+
+test("outside approval: a very long preview is shortened as a value, so the page can still be read and decided", { skip: SKIP }, async () => {
+  const { packSummary } = await import("../remote/outside-approval.js");
+  const s = new OutsideApprovals(fakeSql(), { now: () => 1_000_000, publicUrl: "https://x.example" });
+  const big = { tool: "snap_bulk_set_status", impact: "Does not add daily spending.", targets: ["a", "b"], preview: { rows: Array.from({ length: 400 }, (_, i) => ({ id: `id-${i}`, name: `Ad squad number ${i}` })) } };
+  assert.ok(JSON.stringify(big).length > 6000);
+  assert.doesNotThrow(() => JSON.parse(packSummary(big)));
+  assert.ok(packSummary(big).length <= 6000);
+  const a = s.status({ token: "apr_big", tool: "snap_bulk_set_status", summary: big });
+  const item = s.get(a.url.split("/").pop());
+  assert.equal(item.summary.preview.shortened, true, "the person is told the preview was shortened");
+  assert.equal(item.summary.tool, "snap_bulk_set_status");
+  assert.equal(packSummary({ tool: "t", preview: { a: 1 } }), JSON.stringify({ tool: "t", preview: { a: 1 } }), "a short summary is stored unchanged");
+});

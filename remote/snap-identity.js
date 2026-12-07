@@ -8,11 +8,15 @@ export const SNAP = {
 
 const FAKE_HOSTS = new Set(["accounts.snapchat.com", "adsapi.snapchat.com"]);
 
-// DEV_FAKE_SNAP_URL exists only for the local test setup. Never set it on a deployed Worker.
+// DEV_FAKE_SNAP_URL exists only for the local test setup. It is honoured only when this Worker's own address is a local one, so a
+// setting left on a deployed Worker can never send the Snapchat client secret and sign-in codes to another server.
+const isLocal = (env) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(String(env.PUBLIC_URL ?? ""));
+export const fakeSnapUrl = (env) => (env.DEV_FAKE_SNAP_URL && isLocal(env) ? env.DEV_FAKE_SNAP_URL : null);
+
 export function upstreamFetch(env) {
   // Always an arrow: Workers throw "Illegal invocation" when the bare global fetch is called as a method (SnapClient does that).
-  if (!env.DEV_FAKE_SNAP_URL) return (url, init) => fetch(url, init);
-  const base = new URL(env.DEV_FAKE_SNAP_URL);
+  if (!fakeSnapUrl(env)) return (url, init) => fetch(url, init);
+  const base = new URL(fakeSnapUrl(env));
   return (url, init) => {
     const u = new URL(url);
     if (!FAKE_HOSTS.has(u.hostname)) throw new Error(`Unexpected upstream host ${u.hostname}`);
@@ -24,8 +28,8 @@ export function upstreamFetch(env) {
 
 export function snapAuthorizeUrl(env, params) {
   const u = new URL(SNAP.authorize);
-  if (env.DEV_FAKE_SNAP_URL) {
-    const base = new URL(env.DEV_FAKE_SNAP_URL);
+  if (fakeSnapUrl(env)) {
+    const base = new URL(fakeSnapUrl(env));
     u.protocol = base.protocol;
     u.host = base.host;
   }

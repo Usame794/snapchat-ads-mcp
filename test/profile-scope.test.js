@@ -28,3 +28,11 @@ test("client: business=true goes to businessapi.snapchat.com with the bearer tok
   assert.equal(seen[0][1], "Bearer tok");
   await assert.rejects(c.request("POST", "/x", { business: true }), /read-only/);
 });
+
+test("hosted sign-in: the fake Snapchat address is ignored unless this Worker's own address is a local one", async () => {
+  const { fakeSnapUrl, snapAuthorizeUrl: authUrl } = await import("../remote/snap-identity.js");
+  assert.equal(fakeSnapUrl({ DEV_FAKE_SNAP_URL: "https://evil.example", PUBLIC_URL: "https://ads-mcp-remote.example.workers.dev" }), null);
+  assert.equal(fakeSnapUrl({ DEV_FAKE_SNAP_URL: "https://evil.example" }), null);
+  assert.equal(fakeSnapUrl({ DEV_FAKE_SNAP_URL: "http://localhost:9000", PUBLIC_URL: "http://localhost:8787" }), "http://localhost:9000");
+  assert.equal(new URL(authUrl({ DEV_FAKE_SNAP_URL: "https://evil.example", PUBLIC_URL: "https://real.example" }, { state: "s" })).host, "accounts.snapchat.com");
+});
