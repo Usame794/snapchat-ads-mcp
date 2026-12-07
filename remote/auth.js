@@ -19,7 +19,7 @@ function page(title, body, { headers = new Headers(), status = 200 } = {}) {
 }
 
 const home = (origin) => `<h1>Run your Snapchat ads from your AI assistant</h1>
-<p>Ask in plain words, get a short answer, and approve changes before anything happens. Reports, audits, billing checks, and launching or editing campaigns, ad squads, creatives, ads and audiences. Everything created starts <strong>paused</strong>, and every change is previewed first.</p>
+<p>Ask in plain words, get a short answer, and approve anything that could cost money before it happens. Reports, audits, billing checks, and launching or editing campaigns, ad squads, creatives, ads and audiences. Everything created starts <strong>paused</strong>, and a change that could spend money (enabling, a higher budget), delete or undo is previewed first. A change that adds no spending, like a new paused ad, is applied straight away and can be undone.</p>
 <h2>What you can ask</h2>
 <ul>
 <li>"How is my account doing this week?"</li>
