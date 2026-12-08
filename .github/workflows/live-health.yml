@@ -1,0 +1,40 @@
+name: live-health
+# Every Monday: (1) the public side, with no secrets: is the hosted connector answering and is npm at this repository's version;
+# (2) if you add the optional secrets below, every read-only tool on a real ad account (the same as `npx ads-mcp-for-snapchat verify`).
+# A failure turns this run red and GitHub emails whoever last changed this schedule. Optional secrets for (2), in a throwaway or read-only
+# setup: SNAP_CLIENT_ID, SNAP_CLIENT_SECRET, SNAP_REFRESH_TOKEN, SNAP_AD_ACCOUNT_ID.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+      - run: node scripts/live-health.js
+  account:
+    runs-on: ubuntu-latest
+    env:
+      SNAP_CLIENT_ID: ${{ secrets.SNAP_CLIENT_ID }}
+      SNAP_CLIENT_SECRET: ${{ secrets.SNAP_CLIENT_SECRET }}
+      SNAP_REFRESH_TOKEN: ${{ secrets.SNAP_REFRESH_TOKEN }}
+      SNAP_AD_ACCOUNT_ID: ${{ secrets.SNAP_AD_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+      - name: Skip when the optional secrets are not set
+        id: gate
+        run: |
+          if [ -n "$SNAP_REFRESH_TOKEN" ] && [ -n "$SNAP_CLIENT_ID" ] && [ -n "$SNAP_CLIENT_SECRET" ] && [ -n "$SNAP_AD_ACCOUNT_ID" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "The account check is skipped: the optional SNAP_* secrets are not set."; fi
+      - if: steps.gate.outputs.run == 'true'
+        run: npm ci
+      - if: steps.gate.outputs.run == 'true'
+        run: node src/cli.js verify

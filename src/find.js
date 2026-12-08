@@ -22,7 +22,7 @@ export const matchesAll = (name, words) => {
   return words.every((w) => n.includes(w));
 };
 
-export async function findByName(client, { adAccountId, query, types = ["campaign", "adsquad"], status, limit = 25 }) {
+export async function findByName(client, { adAccountId, query, types = ["campaign", "adsquad"], status, limit = 25, maxPages = 20 }) {
   const q = normalize(query);
   if (!q) throw new Error("Give some text to search for.");
   const words = q.split(" ");
@@ -31,9 +31,9 @@ export async function findByName(client, { adAccountId, query, types = ["campaig
   const lists = {};
   const notes = [];
   for (const t of wanted) {
-    const r = await client.listPaged(`/adaccounts/${adAccountId}/${ENTITY[t]}`, t);
+    const r = await client.listPaged(`/adaccounts/${adAccountId}/${ENTITY[t]}`, t, { maxPages });
     lists[t] = r.items.map((x) => x[t] ?? x);
-    if (!r.complete) notes.push(`The ${ENTITY[t]} list is incomplete (${r.reason}); more items may exist that were not searched.`);
+    if (!r.complete) notes.push(`The ${ENTITY[t]} list is incomplete (${r.reason}); more items may exist that were not searched. A search that finds nothing proves nothing here: if you have the id, use snap_get_entity, or search deeper with max_pages (up to 100).`);
   }
   // Parent names: campaigns for squads, squads for ads. Looked up in what was fetched, or fetched when only the child type was asked for.
   const campaigns = Object.fromEntries((lists.campaign ?? []).map((c) => [c.id, c.name]));

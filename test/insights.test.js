@@ -125,7 +125,7 @@ test("playbooks are listed by the server and never tell the assistant to apply c
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
   const { prompts } = await client.listPrompts();
-  assert.deepEqual(prompts.map((p) => p.name).sort(), ["budget_review", "competitor_scan", "fix_rejected_ads", "launch_checklist", "replace_tired_ads", "tracking_check", "weekly_review"]);
+  assert.deepEqual(prompts.map((p) => p.name).sort(), ["budget_review", "competitor_scan", "fix_rejected_ads", "launch_checklist", "replace_tired_ads", "tracking_check", "weekly_report", "weekly_review"]);
   const tools = new Set((await client.listTools()).tools.map((t) => t.name));
   for (const [name, p] of Object.entries(PROMPTS)) {
     const res = await client.getPrompt({ name, arguments: Object.fromEntries(Object.keys(p.argsSchema ?? {}).map((k) => [k, "Xx"])) });
@@ -135,4 +135,15 @@ test("playbooks are listed by the server and never tell the assistant to apply c
     assert.ok(p.title && p.description);
   }
   await client.close();
+});
+
+test("the weekly report prompt asks for a shareable report in the chosen language and never changes anything", () => {
+  const ar = PROMPTS.weekly_report.text({ language: "ar" });
+  const en = PROMPTS.weekly_report.text({ language: "en", focus: "Ramadan" });
+  assert.match(ar, /Arabic/);
+  assert.match(en, /English/);
+  assert.match(en, /Ramadan/);
+  assert.match(ar, /Never invent a number/);
+  assert.match(ar, /Do not call any tool with confirm=true/);
+  assert.match(PROMPTS.weekly_review.text({ language: "ar" }), /Answer in Arabic/);
 });

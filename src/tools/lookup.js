@@ -11,12 +11,20 @@ export function registerLookup(ctx) {
 
   // Lists read every page, apply the status filter to ALL rows, and only then cut to `limit`. If anything was left out, say so.
   const nameFilter = z.string().min(1).max(100).optional().describe("Only items whose name contains this text (case-insensitive). Use it to find one item in a big account.");
-  const listRows = async (path, entity, { status, limit, offset = 0, format, nameContains }) => {
-    const { items, complete, reason } = await client.listPaged(path, entity);
+  // Big accounts: Snap does not sort lists, and one call reads at most max_pages x 500 items (default 20 = 10,000). Two ways out: look an item up
+  // by its id (snap_get_entity), or read deeper with max_pages (up to 100 = 50,000 items; each page is one request to Snapchat).
+  const maxPages = z.number().int().min(1).max(100).default(20).describe("Pages of 500 to read (default 20 = 10,000 items). Raise it in a very big account when the list says it is incomplete.");
+  const newestFirst = z.boolean().default(false).describe("Put the most recently created or changed items first (useful to find what was just made).");
+  const byNewest = (a, b) => String(b.created_at ?? b.updated_at ?? "").localeCompare(String(a.created_at ?? a.updated_at ?? ""));
+  const INCOMPLETE = (reason, what) => `The list is INCOMPLETE (${reason}); more ${what} exist that are not included. Nothing missing means nothing: to check one item, look it up by its id (snap_get_entity), or read deeper with max_pages (up to 100).`;
+  const listRows = async (path, entity, { status, limit, offset = 0, format, nameContains, pages = 20, newest = false }) => {
+    const { items, complete, reason } = await client.listPaged(path, entity, { maxPages: pages });
     const needle = nameContains?.toLowerCase();
-    const rows = items.map(brief).filter((r) => (!status || r.status === status) && (!needle || String(r.name ?? "").toLowerCase().includes(needle)));
+    const matching = items.filter((x) => { const r = brief(x); return (!status || r.status === status) && (!needle || String(r.name ?? "").toLowerCase().includes(needle)); });
+    if (newest) matching.sort(byNewest);
+    const rows = matching.map(brief);
     const notes = [];
-    if (!complete) notes.push(`The list is INCOMPLETE (${reason}); more items exist that are not included.`);
+    if (!complete) notes.push(INCOMPLETE(reason, "items"));
     if (rows.length > limit && offset === 0) notes.push(`${rows.length} items match; showing the first ${limit}. Raise limit (max 500) or narrow the filters, or repeat with offset=${limit} for the next rows.`);
     return new ListResult(rows, notes, { limit, offset, incomplete: !complete, format });
   };
@@ -29,23 +37,23 @@ export function registerLookup(ctx) {
     "snap_list_campaigns",
     {
       description: "List campaigns in an ad account (read-only). Uses SNAP_AD_ACCOUNT_ID if no account is given. Reads every page and applies the status and name_contains filters before the limit (use name_contains to find one campaign in a big account); a note says when the list is cut.",
-      shape: { ad_account_id: id().optional(), status: z.enum(["ACTIVE", "PAUSED"]).optional(), name_contains: nameFilter, limit: z.number().int().min(1).max(500).default(100), ...PAGING },
+      shape: { ad_account_id: id().optional(), status: z.enum(["ACTIVE", "PAUSED"]).optional(), name_contains: nameFilter, limit: z.number().int().min(1).max(500).default(100), max_pages: maxPages, newest_first: newestFirst, ...PAGING },
     },
-    ({ ad_account_id, status, name_contains, limit, offset, response_format }) => listRows(`/adaccounts/${account(ad_account_id)}/campaigns`, "campaign", { status, limit, offset, format: response_format, nameContains: name_contains }),
+    ({ ad_account_id, status, name_contains, limit, offset, response_format, max_pages, newest_first }) => listRows(`/adaccounts/${account(ad_account_id)}/campaigns`, "campaign", { status, limit, offset, format: response_format, nameContains: name_contains, pages: max_pages, newest: newest_first }),
   );
 
   read(
     "snap_list_adsquads",
     {
       description: "List ad squads for a campaign, or for the whole ad account when only the account is given (read-only). Reads every page and applies the status filter before the limit; a note says when the list is cut.",
-      shape: { campaign_id: id().optional(), ad_account_id: id().optional(), status: z.enum(["ACTIVE", "PAUSED"]).optional(), name_contains: nameFilter, limit: z.number().int().min(1).max(500).default(100), ...PAGING },
+      shape: { campaign_id: id().optional(), ad_account_id: id().optional(), status: z.enum(["ACTIVE", "PAUSED"]).optional(), name_contains: nameFilter, limit: z.number().int().min(1).max(500).default(100), max_pages: maxPages, newest_first: newestFirst, ...PAGING },
     },
-    ({ campaign_id, ad_account_id, status, name_contains, limit, offset, response_format }) => listRows(campaign_id ? `/campaigns/${campaign_id}/adsquads` : `/adaccounts/${account(ad_account_id)}/adsquads`, "adsquad", { status, limit, offset, format: response_format, nameContains: name_contains }),
+    ({ campaign_id, ad_account_id, status, name_contains, limit, offset, response_format, max_pages, newest_first }) => listRows(campaign_id ? `/campaigns/${campaign_id}/adsquads` : `/adaccounts/${account(ad_account_id)}/adsquads`, "adsquad", { status, limit, offset, format: response_format, nameContains: name_contains, pages: max_pages, newest: newest_first }),
   );
 
   read("snap_list_ads", { description: "List ads in an ad squad (read-only). Reads every page; a note says when the list is cut.", shape: { adsquad_id: id(), limit: z.number().int().min(1).max(500).default(500), ...PAGING } }, ({ adsquad_id, limit, offset, response_format }) => listRows(`/adsquads/${adsquad_id}/ads`, "ad", { limit, offset, format: response_format }));
 
-  read("snap_get_entity", { description: "Get one campaign, ad squad or ad in full, including targeting (read-only).", shape: { entity: entityEnum, id: id() } }, ({ entity, id: entityId }) => client.getEntity(entity, entityId));
+  read("snap_get_entity", { description: "Get one campaign, ad squad, ad or creative in full by its id, including targeting (read-only). The sure way to check an item you just made in a very big account, where name search can miss it.", shape: { entity: z.enum(["campaign", "adsquad", "ad", "creative"]), id: id() } }, ({ entity, id: entityId }) => client.getEntity(entity, entityId));
 
   read(
     "snap_get_stats",
@@ -70,14 +78,16 @@ export function registerLookup(ctx) {
     "snap_list_creatives",
     {
       description: "List creatives in an ad account (read-only), so you can see what can be reused. Reads every page; a note says when the list is cut.",
-      shape: { ad_account_id: id().optional(), name_contains: nameFilter, limit: z.number().int().min(1).max(500).default(50), ...PAGING },
+      shape: { ad_account_id: id().optional(), name_contains: nameFilter, limit: z.number().int().min(1).max(500).default(50), max_pages: maxPages, newest_first: newestFirst, ...PAGING },
     },
-    async ({ ad_account_id, name_contains, limit, offset, response_format }) => {
-      const { items, complete, reason } = await client.listPaged(`/adaccounts/${account(ad_account_id)}/creatives`, "creative");
+    async ({ ad_account_id, name_contains, limit, offset, response_format, max_pages, newest_first }) => {
+      const { items, complete, reason } = await client.listPaged(`/adaccounts/${account(ad_account_id)}/creatives`, "creative", { maxPages: max_pages });
       const needle = name_contains?.toLowerCase();
-      const rows = items.filter((c) => !needle || String(c.name ?? "").toLowerCase().includes(needle)).map((c) => ({ id: c.id, name: c.name, type: c.type, render_type: c.render_type, status: c.status, updated_at: c.updated_at }));
+      const kept = items.filter((c) => !needle || String(c.name ?? "").toLowerCase().includes(needle));
+      if (newest_first) kept.sort(byNewest);
+      const rows = kept.map((c) => ({ id: c.id, name: c.name, type: c.type, render_type: c.render_type, status: c.status, updated_at: c.updated_at }));
       const notes = [];
-      if (!complete) notes.push(`The list is INCOMPLETE (${reason}); more creatives exist that are not included.`);
+      if (!complete) notes.push(INCOMPLETE(reason, "creatives"));
       if (rows.length > limit && offset === 0) notes.push(`${rows.length} creatives found; showing the first ${limit}. Raise limit (max 500), or repeat with offset=${limit} for the next rows.`);
       return new ListResult(rows, notes, { limit, offset, incomplete: !complete, format: response_format });
     },
