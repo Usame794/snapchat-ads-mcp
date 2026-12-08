@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.22 (2026-12-08)
 - **Very big accounts (over 10,000 ads or creatives).** A search by name could miss a creative or ad made a minute ago, because Snapchat does not sort its lists and one call reads at most 20 pages of 500. Now: `snap_get_entity` can read one **creative** by its id (the sure way to check something new); the lists and `snap_find` take `max_pages` (up to 100, so up to 50,000 items); the lists take `newest_first`; incomplete lists say plainly that "nothing found" proves nothing and how to check; and `snap_account_details` follows Snapchat's pages and takes `offset` (interaction zones were cut at the first 50 with no way past them).
 - **A weekly health check of the public connector** (`.github/workflows/live-health.yml`, `scripts/live-health.js`): every Monday it checks that the hosted connector answers, that its sign-in discovery and the 401 on `/mcp` are right, that the privacy and terms pages are served, and that npm shows this repository's version. A failure turns the run red and GitHub emails the maintainer. If you add the optional `SNAP_*` secrets it also runs every read-only tool on a real account (`verify`).
 - **A shareable weekly report** (prompt `weekly_report`, English by default, or Arabic with `language: ar`): headline, the numbers with the change against last week, what worked, what did not, three actions, written to paste into WhatsApp or email. It only reads. `weekly_review` also takes `language`.
