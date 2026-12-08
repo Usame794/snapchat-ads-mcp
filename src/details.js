@@ -66,7 +66,7 @@ export const WHAT = {
   catalog_products: { about: "products in a catalog (pass the catalog id)", needsId: true, paths: ({ id }) => [`/catalogs/${id}/products`] },
 };
 
-export async function accountDetails(client, { adAccountId, what, id, limit = 50 }) {
+export async function accountDetails(client, { adAccountId, what, id, limit = 50, offset = 0, maxPages = 5 }) {
   const spec = WHAT[what];
   if (!spec) throw new Error(`what must be one of ${Object.keys(WHAT).join(", ")}`);
   if (spec.needsId && !id) throw new Error(`id is required for ${what} (${spec.about})`);
@@ -79,15 +79,32 @@ export async function accountDetails(client, { adAccountId, what, id, limit = 50
   const tried = [];
   for (const path of spec.paths(ctx).filter((p) => !p.includes("/undefined/") && !p.includes("/organizations/undefined"))) {
     try {
-      const data = await client.request("GET", path, { query: { limit: Math.min(Math.max(limit, 50), 200) } });
-      const rows = rowsOf(data);
+      // Follow the pages (Snapchat sends a next link), so a big list is not cut at the first 200 rows.
+      const rows = [];
+      let cursor;
+      let more = false;
+      for (let page = 0; page < maxPages; page++) {
+        const data = await client.request("GET", path, { query: { limit: Math.min(Math.max(limit + offset, 50), 200), ...(cursor ? { cursor } : {}) } });
+        rows.push(...rowsOf(data));
+        const next = data?.paging?.next_link;
+        let nextCursor = null;
+        try { nextCursor = next ? new URL(next).searchParams.get("cursor") : null; } catch { nextCursor = null; }
+        if (!nextCursor || nextCursor === cursor) { more = false; break; }
+        cursor = nextCursor;
+        more = page === maxPages - 1;
+      }
+      // Newest first when the rows carry a date, so what was just made comes first.
+      const dated = (r) => String(r?.created_at ?? r?.updated_at ?? "");
+      if (rows.some((r) => dated(r))) rows.sort((a, b) => dated(b).localeCompare(dated(a)));
+      const shown = rows.slice(offset, offset + limit);
       return {
         what,
         about: spec.about,
         source: path,
         count: rows.length,
-        ...(spec.countOnly ? {} : { items: rows.slice(0, limit).map(tidyRow) }),
-        ...(rows.length > limit ? { note: `${rows.length} found; the first ${limit} are shown.` } : {}),
+        ...(spec.countOnly ? {} : { items: shown.map(tidyRow) }),
+        ...(rows.length > offset + limit ? { note: `${rows.length} found; showing rows ${offset + 1} to ${offset + shown.length}. Repeat with offset=${offset + limit} for the next ones.` } : {}),
+        ...(more ? { incomplete: `Read ${maxPages} pages and more exist; this list is not complete.` } : {}),
       };
     } catch (e) {
       tried.push(`${path}: ${reason(e)}`);

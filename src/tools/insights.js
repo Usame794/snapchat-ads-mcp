@@ -296,9 +296,9 @@ export function registerInsights(ctx) {
     "snap_account_details",
     {
       description: "More lists from the ad account and its organization (read-only): invoices, transactions, lead forms, a lead count, mobile apps, event details, interaction zones, offer disclaimers, phone numbers (masked), sponsored content, organizations, organization pixels, media stats, catalog products. Pick one with `what`. Contact details are masked.",
-      shape: { what: z.enum(Object.keys(WHAT)).describe("Which list: " + Object.entries(WHAT).map(([k, v]) => `${k} (${v.about})`).join("; ")), id: id().optional().describe("Needed for media_stats (media id) and catalog_products (catalog id)"), limit: z.number().int().min(1).max(200).default(50) },
+      shape: { what: z.enum(Object.keys(WHAT)).describe("Which list: " + Object.entries(WHAT).map(([k, v]) => `${k} (${v.about})`).join("; ")), id: id().optional().describe("Needed for media_stats (media id) and catalog_products (catalog id)"), limit: z.number().int().min(1).max(200).default(50), offset: z.number().int().min(0).default(0).describe("Skip this many rows (the newest come first when the rows have dates).") },
     },
-    ({ what, id: itemId, limit }) => accountDetails(client, { adAccountId: account(), what, id: itemId, limit }),
+    ({ what, id: itemId, limit, offset }) => accountDetails(client, { adAccountId: account(), what, id: itemId, limit, offset }),
   );
 
   read(
@@ -397,10 +397,11 @@ export function registerInsights(ctx) {
         types: z.array(z.enum(["campaign", "adsquad", "ad"])).min(1).max(3).default(["campaign", "adsquad"]).describe("What to search. Ads are slower to search because an account can have thousands."),
         status: z.enum(["ACTIVE", "PAUSED"]).optional().describe("Only items with this status."),
         limit: z.number().int().min(1).max(100).default(25).describe("Most rows to return."),
+        max_pages: z.number().int().min(1).max(100).default(20).describe("Pages of 500 to search per type (default 20 = 10,000). Raise it in a very big account when the answer says the list is incomplete."),
         ad_account_id: id().optional(),
       },
     },
-    ({ query, types, status, limit, ad_account_id }) => findByName(client, { adAccountId: account(ad_account_id), query, types, status, limit }),
+    ({ query, types, status, limit, max_pages, ad_account_id }) => findByName(client, { adAccountId: account(ad_account_id), query, types, status, limit, maxPages: max_pages }),
   );
 
   read(
