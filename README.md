@@ -18,7 +18,7 @@ A **free, open-source** [MCP](https://modelcontextprotocol.io) server for the Sn
 - **"Which ad squads are not spending, and why?"** It looks for the reasons it can find: paused parents, payment problems, rejected ads, audience and schedule issues.
 - **"Is my billing healthy?"** Funding source, credit left, and invoices that are overdue.
 - **"Pause everything that wastes money."** It shows you the list first, and nothing changes until you say yes.
-- **"Launch a lead campaign with this form."** Campaign, ad squad, creative and ad, all created paused.
+- **"Launch a traffic campaign to this link."** Campaign, ad squad, creative and ad, all created paused.
 - **"Build a Story ad from these five photos."** Upload, cover tile, squad and ad.
 - **"Create an audience from this customer list."** Emails or phone numbers are hashed before they leave; only hashes go to Snapchat.
 - **"Undo the last change."**
@@ -45,7 +45,7 @@ In Claude, some answers come as interactive cards instead of plain text. Every c
 - **Undo and an audit log.** Every change is recorded with before and after values.
 - **Short, plain answers** in your language, with interactive cards in Claude (a dashboard, a board of campaigns, a preview you can confirm).
 - **Each account's own time zone,** including clock changes, so "yesterday" means yesterday where the account is.
-- **Open source (MIT) and tested:** over 580 automated tests that never touch a real account.
+- **Open source (MIT) and tested:** over 600 automated tests that never touch a real account.
 
 ## Who it is for
 
@@ -301,7 +301,7 @@ This project is unofficial and is not made, endorsed or supported by Snap.
 
 ## Honest status
 
-- Reports, audits, billing checks, dashboards and the basic campaign flows have been used on a real account. Lead generation, App Install, Deep Link and Story and Collection ads are built from Snap's reference with mocked tests, and **have not been run on a live account yet**. If Snap refuses something, its message says why; please open an issue.
+- Reports, audits, billing checks, dashboards and the basic campaign flows have been used on a real account. App Install, Deep Link and Story ads are built from Snap's reference with mocked tests, and **have not been run on a live account yet**. **Known issue:** creating a lead form was tried live and Snap refused it (error E25022, "Default End Page is required") even though the end page is sent as Snap's guide documents; lead ads are therefore not working yet, see [docs/status.md](docs/status.md). If Snap refuses something, its message says why; please open an issue.
 - The hosted connector has been tested with **Claude only**. ChatGPT has not been tried yet.
 - Not built: Lens creatives, reach-and-frequency budgets, position-level reports, custom placement lists.
 - It is run by one independent maintainer and has not had an independent security review.
