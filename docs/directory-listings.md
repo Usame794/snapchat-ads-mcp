@@ -23,6 +23,8 @@ Checked in November 2026 from public guides and Anthropic's docs. Sites change; 
 2. **Glama** (glama.ai): it indexes open-source servers from GitHub by itself. Sign in with GitHub, find the listing, and claim it to edit the description.
 3. **Smithery** (smithery.ai): add it from the web dashboard or its command line. Its model has changed recently, so read its current publish page.
 4. **mcp.so:** use the Submit button on the site or its GitHub issues page.
+
+**Status (December 2026):** the owner reports that Glama, Smithery and mcp.so have been submitted and are still waiting for their review. The pages were not checked from this repository; once a listing is approved, confirm it shows the current version and description.
 5. **PulseMCP** (pulsemcp.com): its submit page has said it is not taking new servers for now. It picks servers up from the official registry, so there may be nothing to do.
 6. **awesome-mcp-servers** (the punkpeye list on GitHub): open a pull request that adds one line. It lists servers you install yourself, so submit the local install (the npm package), not the hosted URL.
 7. **Anthropic's connectors directory** (hosted connector only): submit at claude.ai/directory/manage on a paid Claude plan (an Owner on Team and Enterprise). Publishing to the MCP Registry does not make it appear in Claude. Before submitting: every tool needs a title and a read-only or destructive hint (done since this release), test every tool with the MCP Inspector and as a custom connector in Claude, and expect an automatic policy scan. It is listed as a community connector by default. Read Anthropic's review criteria first, and settle Snap's permission for the shared app before submitting the hosted URL.
