@@ -11,10 +11,11 @@ export const PROMPTS = {
   weekly_review: {
     title: "Weekly review",
     description: "Last 7 days vs the 7 before: results, problems, tired ads, pacing, and a short action list.",
-    argsSchema: { focus: z.string().max(200).optional().describe("Optional: a campaign name or topic to focus on") },
-    text: ({ focus }) =>
+    argsSchema: { focus: z.string().max(200).optional().describe("Optional: a campaign name or topic to focus on"), language: z.string().max(10).optional().describe("ar = answer in Arabic, en = English (default)") },
+    text: ({ focus, language }) =>
       [
         "Do a weekly review of my Snapchat ad account.",
+        /^ar/i.test(language ?? "") ? "Answer in Arabic (simple and professional)." : null,
         focus ? `Focus on: ${focus}.` : null,
         "1. snap_ping (which account, which limits).",
         "2. snap_list_campaigns with status ACTIVE, then snap_report with view=compare for each of them with breakdown adsquad: current = the last 7 full local days (SNAP_REPORT_UTC_OFFSET), previous = the 7 days before. Spend, purchases, ROAS, CPA. Skip campaigns with no spend in either window.",
@@ -23,6 +24,31 @@ export const PROMPTS = {
         "5. snap_review_issues, snap_spend_pacing, snap_anomaly_check (did anything change sharply yesterday?) and snap_check_landing_pages (do the links of active ads still open?).",
         "Report in this order: (a) three-line summary with the numbers, (b) what got better / worse and why, (c) problems found, each with the ad squad or ad name, (d) at most 5 actions, most valuable first, each with the exact tool that would do it.",
         "Say that purchases and ROAS are Snap-attributed and can differ from the store's own numbers.",
+        SAFETY,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+  },
+  weekly_report: {
+    title: "Weekly report to share",
+    description: "A short, ready-to-send report for your team or boss (Arabic or English): the week's numbers, what moved, and what to do next. Reads only.",
+    argsSchema: {
+      language: z.string().max(10).optional().describe("ar = Arabic (default), en = English"),
+      focus: z.string().max(200).optional().describe("Optional: one campaign name to report on instead of the whole account"),
+    },
+    text: ({ language, focus }) =>
+      [
+        `Write the weekly report of my Snapchat ad account, ready to send to my team or manager, in ${/^en/i.test(language ?? "") ? "English" : "Arabic (simple, professional, not word for word from English)"}.`,
+        focus ? `Report only on the campaign: ${focus}.` : null,
+        "Get the facts first: snap_ping (account and currency), snap_dashboard for 7 days (spend, ROAS, purchases, cost per purchase, pacing), snap_report with view=compare for the last 7 full local days vs the 7 before, snap_anomaly_check, and snap_budget_advice. Never invent a number: if a figure is missing, leave it out.",
+        "Format for pasting into WhatsApp or email: no tables, short lines, a few emojis at most. Use exactly these parts:",
+        "1. A one-line headline (good week / flat / worse, with the main reason).",
+        "2. The numbers: spend, purchases, ROAS, cost per purchase, each with the change against last week (percent and arrow).",
+        "3. What worked: up to 3 campaigns or ad squads, with one number each.",
+        "4. What did not: up to 3, with the likely reason.",
+        "5. Next week: at most 3 actions, each one sentence, most valuable first.",
+        "6. One closing line: purchases and ROAS are Snap-attributed and can differ from the store's own numbers.",
+        "Do not paste raw data. After the report, ask if I want it shorter, longer, or in the other language.",
         SAFETY,
       ]
         .filter(Boolean)
