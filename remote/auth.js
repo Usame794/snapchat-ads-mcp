@@ -34,7 +34,7 @@ const home = (origin) => `<h1>Run your Snapchat ads from your AI assistant</h1>
 <li>Press <strong>Connect</strong> and sign in with the Snapchat login you use for Ads Manager. "Allow changes" is ticked by default so you can launch and edit things; untick it if you only want to look.</li>
 <li>Say: <code>Use snap_start_here</code></li>
 </ol>
-<p class="warn">There is <strong>no spending cap</strong> on this service: you decide the amounts, so keep your AI app's permission prompt on for tools that change things. It is unofficial, run by one independent maintainer, and <strong>not independently reviewed</strong>. Your Snapchat login token is kept encrypted and the operator could decrypt it, so sign in only if you trust the operator. Read the <a href="/terms">terms</a> and <a href="/privacy">what is stored</a> first.</p>`;
+<p class="warn">This service <strong>limits budgets and bids</strong> (a highest daily budget, a highest bid, and how fast they may rise), but keep your AI app's permission prompt on for tools that change things. It is unofficial, run by one independent maintainer, and <strong>not independently reviewed</strong>. Your Snapchat login token is kept encrypted and the operator could decrypt it, so sign in only if you trust the operator. Read the <a href="/terms">terms</a> and <a href="/privacy">what is stored</a> first.</p>`;
 const TERMS = `<h1>Terms of use</h1>
 <p><strong>Unofficial.</strong> This service is run by an independent maintainer. It is <strong>not made, endorsed or supported by Snap Inc.</strong> "Snapchat" is a trademark of Snap Inc., used only to say which service this works with.</p>
 <ul>
@@ -62,7 +62,7 @@ function consentPage(details, handle, writes = true, pageChoice = false) {
 ${details.redirectIsLoopback ? "<p class='warn'><strong>This sends access to an app on your computer.</strong> Continue only if you just started this from it.</p>" : ""}
 <p>Next you sign in with Snapchat. By default the app can <strong>read</strong> your ad account only.</p>
 <form method="post"><input type="hidden" name="handle" value="${esc(handle)}">
-${writes ? `<p><label><input type="checkbox" name="write" value="1" checked> Allow <strong>changes</strong>: create and edit things (everything new is created paused), after a preview. There is no spending cap on this service: you decide the amounts.</label><br><span class="foot">Your AI app always shows you a preview first. Untick this if you only want to look at your account: you can only change it later by signing in again.</span></p>
+${writes ? `<p><label><input type="checkbox" name="write" value="1" checked> Allow <strong>changes</strong>: create and edit things (everything new is created paused), after a preview. Budgets and bids are limited, and each change is previewed first.</label><br><span class="foot">Your AI app always shows you a preview first. Untick this if you only want to look at your account: you can only change it later by signing in again.</span></p>
 ${pageChoice ? `<fieldset style="border:1px solid #8884;border-radius:.4rem;margin:.5rem 0"><legend>Do you also want to approve on a page of this service?</legend>
 <label><input type="radio" name="approval" value="none" checked> <strong>Never</strong>: my AI app's own prompt is my approval (default). No links.</label><br>
 <label><input type="radio" name="approval" value="spend"> Only for changes that <strong>spend money or delete</strong> things</label><br>
