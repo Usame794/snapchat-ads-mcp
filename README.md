@@ -1,5 +1,7 @@
 # Ads MCP for Snapchat
 
+[العربية](README.ar.md)
+
 **Let your AI assistant run your Snapchat ads.** Ask in plain words, get a short answer, and approve changes before anything happens.
 
 [![npm](https://img.shields.io/npm/v/ads-mcp-for-snapchat)](https://www.npmjs.com/package/ads-mcp-for-snapchat)
@@ -256,7 +258,7 @@ Prefer to keep everything on your own computer? See [running it locally](docs/lo
 | Works with ChatGPT and other remote-only apps | yes in design, [not tested yet](docs/chatgpt.md) | no |
 | Interactive cards in Claude | yes | not in the Claude Desktop extension |
 | All 92 tools | yes | yes |
-| Spending caps | none: you decide, your AI app's prompt is the approval | yes, limits you set |
+| Spending caps | yes, default limits (the operator can change them) | yes, limits you set |
 | Pictures, videos, customer lists | from a public link or pasted values | from files in `~/SnapAds` |
 
 ## Let your AI set it up
@@ -273,7 +275,7 @@ It checks whether you are already connected, asks whether you want the hosted co
 
 - Every write is a **two-step**: a preview, then a confirmation with a single-use approval code bound to exactly that change.
 - Things are **created paused**, and each change checks that it belongs to your ad account.
-- **Locally**, hard spending limits apply (you set them). **On the hosted connector there are no spending caps:** each person decides the amounts, so keep your AI app's permission prompt **on** for tools that change things. You can also ask for an extra approval page of the service when you sign in.
+- **Locally**, hard spending limits apply (you set them). **The hosted connector also caps budgets and bids by default** (highest daily budget, highest bid, how fast they may rise; the operator can change them), and you should still keep your AI app's permission prompt **on** for tools that change things. You can also ask for an extra approval page of the service when you sign in.
 - The hosted service keeps your Snapchat login token **encrypted, and the operator holds the keys and could decrypt it**. Only sign in if you trust the operator; you can delete everything with `snap_disconnect` and revoke the app in Snapchat Business Manager at any time.
 
 Details: [safety, limits and terms](docs/safety.md) and [what the hosted version stores](docs/hosted.md).
