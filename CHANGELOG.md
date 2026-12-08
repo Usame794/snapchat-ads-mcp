@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Hosted: spending caps are back on by default** (highest daily budget 1000, highest bid 50, at most +100% per step and per 24 hours), so text hidden in an ad name or web page cannot make the AI set a huge budget. The operator can raise the first two with `HOSTED_MAX_DAILY_BUDGET` and `HOSTED_MAX_BID`, or remove all caps with `HOSTED_LIMITS=off` (`HOSTED_LIMITS=on` still works and means the default).
+- **Hosted: still no spending caps** (the owner's decision: each person decides the amounts). A short-lived change that turned caps on by default was reverted before any release.
 - **Arabic README** (`README.ar.md`).
 
 ## 0.11.22 (2026-12-08)

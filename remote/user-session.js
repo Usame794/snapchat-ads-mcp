@@ -190,12 +190,8 @@ export class UserSession extends DurableObject {
     });
     registerTools(server, client, {
       SNAP_TOOLSETS: "all",
-      // Spending caps are ON by default (highest daily budget and bid, and how fast they may rise per step and per 24 hours). The operator can
-      // raise them with HOSTED_MAX_DAILY_BUDGET and HOSTED_MAX_BID, or remove them with HOSTED_LIMITS=off.
-      ...(String(this.env.HOSTED_LIMITS ?? "").toLowerCase() === "off" ? { SNAP_LIMITS: "off" } : {
-        ...(this.env.HOSTED_MAX_DAILY_BUDGET ? { SNAP_MAX_DAILY_BUDGET: String(this.env.HOSTED_MAX_DAILY_BUDGET) } : {}),
-        ...(this.env.HOSTED_MAX_BID ? { SNAP_MAX_BID: String(this.env.HOSTED_MAX_BID) } : {}),
-      }),
+      // No spending caps of ours: each person decides, and approves every change on the approval page. HOSTED_LIMITS=on puts the defaults back.
+      ...(this.env.HOSTED_LIMITS === "on" ? {} : { SNAP_LIMITS: "off" }),
       SNAP_COMPACT: "1",
       // A change that adds no spending is applied by its preview call (no click per item). The operator can switch it off for everyone
       // with HOSTED_AUTO_APPLY=0, and a person can switch it off for themselves with snap_connect (auto_apply: false).

@@ -67,7 +67,7 @@ A free, open-source MCP server for the Snapchat Marketing API. Ask in plain word
 
 *Unofficial. Not affiliated with or endorsed by Snap Inc. This tool can change real ad campaigns that spend real money; review every preview before approving.*
 
-*The hosted connector caps budgets and bids by default (you also approve every change) and has not had an independent security review. If you prefer, run it on your own computer, where your login token never leaves it.*
+*The hosted connector has no spending caps of its own (you approve every change) and has not had an independent security review. If you prefer, run it on your own computer, where your login token never leaves it.*
 
 ## Example prompts for the listing
 
