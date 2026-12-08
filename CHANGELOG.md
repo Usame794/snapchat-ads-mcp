@@ -3,7 +3,6 @@
 ## Unreleased
 
 - **Two more ready-made reports** (prompts): `monthly_report` (the month against the month before, best and weakest campaigns, next month's actions) and `campaign_comparison` (two campaigns side by side with a verdict). Both read only, English by default or Arabic with `language: ar`.
-- **Hosted: still no spending caps** (the owner's decision: each person decides the amounts). A short-lived change that turned caps on by default was reverted before any release.
 - **Arabic README** (`README.ar.md`).
 
 ## 0.11.22 (2026-12-08)
