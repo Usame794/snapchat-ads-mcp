@@ -141,6 +141,7 @@ test("the weekly report prompt asks for a shareable report in the chosen languag
   const ar = PROMPTS.weekly_report.text({ language: "ar" });
   const en = PROMPTS.weekly_report.text({ language: "en", focus: "Ramadan" });
   assert.match(ar, /Arabic/);
+  assert.match(PROMPTS.weekly_report.text({}), /in English/);
   assert.match(en, /English/);
   assert.match(en, /Ramadan/);
   assert.match(ar, /Never invent a number/);
