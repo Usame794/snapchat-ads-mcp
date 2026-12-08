@@ -125,7 +125,7 @@ test("playbooks are listed by the server and never tell the assistant to apply c
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
   const { prompts } = await client.listPrompts();
-  assert.deepEqual(prompts.map((p) => p.name).sort(), ["budget_review", "competitor_scan", "fix_rejected_ads", "launch_checklist", "replace_tired_ads", "tracking_check", "weekly_report", "weekly_review"]);
+  assert.deepEqual(prompts.map((p) => p.name).sort(), ["budget_review", "campaign_comparison", "competitor_scan", "fix_rejected_ads", "launch_checklist", "monthly_report", "replace_tired_ads", "tracking_check", "weekly_report", "weekly_review"]);
   const tools = new Set((await client.listTools()).tools.map((t) => t.name));
   for (const [name, p] of Object.entries(PROMPTS)) {
     const res = await client.getPrompt({ name, arguments: Object.fromEntries(Object.keys(p.argsSchema ?? {}).map((k) => [k, "Xx"])) });
@@ -147,4 +147,13 @@ test("the weekly report prompt asks for a shareable report in the chosen languag
   assert.match(ar, /Never invent a number/);
   assert.match(ar, /Do not call any tool with confirm=true/);
   assert.match(PROMPTS.weekly_review.text({ language: "ar" }), /Answer in Arabic/);
+});
+
+test("the monthly report and the campaign comparison prompts follow the language and name what they compare", () => {
+  assert.match(PROMPTS.monthly_report.text({}), /in English/);
+  assert.match(PROMPTS.monthly_report.text({ language: "ar", focus: "Eid" }), /Arabic[\s\S]*Eid/);
+  const c = PROMPTS.campaign_comparison.text({ first: "Alpha", second: "Beta", language: "ar" });
+  assert.match(c, /"Alpha" and "Beta"/);
+  assert.match(c, /Arabic/);
+  assert.match(PROMPTS.campaign_comparison.text({ first: "A", second: "B" }), /in English/);
 });

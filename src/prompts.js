@@ -54,6 +54,52 @@ export const PROMPTS = {
         .filter(Boolean)
         .join("\n"),
   },
+  monthly_report: {
+    title: "Monthly report to share",
+    description: "A ready-to-send monthly report (Arabic or English): the month's numbers against the month before, what worked, what did not, and next month's plan. Reads only.",
+    argsSchema: {
+      language: z.string().max(10).optional().describe("ar = Arabic, en = English (default)"),
+      focus: z.string().max(200).optional().describe("Optional: one campaign name to report on instead of the whole account"),
+    },
+    text: ({ language, focus }) =>
+      [
+        `Write the monthly report of my Snapchat ad account, ready to send to my team or manager, in ${/^ar/i.test(language ?? "") ? "Arabic (simple, professional, not word for word from English)" : "English"}.`,
+        focus ? `Report only on the campaign: ${focus}.` : null,
+        "Get the facts first: snap_ping (account, currency, time zone), snap_dashboard for 30 days (spend, ROAS, purchases, cost per purchase, pacing), snap_report with view=compare for the last full calendar month vs the month before it, snap_anomaly_check, and snap_budget_advice. A window can be at most 31 days: if the month is longer, split it in two reads and add them. Never invent a number: if a figure is missing, leave it out.",
+        "Format for pasting into email or a chat: no tables, short lines, a few emojis at most. Use exactly these parts:",
+        "1. A one-line headline (better / flat / worse than last month, with the main reason).",
+        "2. The numbers: spend, purchases, ROAS, cost per purchase, each with the change against the month before (percent and arrow).",
+        "3. The best 3 campaigns or ad squads of the month, with one number each, and the weakest 3 with the likely reason.",
+        "4. What changed during the month (budgets, new ads, rejected ads) if snap_change_history shows it.",
+        "5. Next month: at most 4 actions, each one sentence, most valuable first.",
+        "6. One closing line: purchases and ROAS are Snap-attributed and can differ from the store's own numbers.",
+        "Do not paste raw data. After the report, ask if I want it shorter, longer, or in the other language.",
+        SAFETY,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+  },
+  campaign_comparison: {
+    title: "Compare two campaigns",
+    description: "A side-by-side report of two campaigns (Arabic or English): spend, results, cost, which one to back, and why. Reads only.",
+    argsSchema: {
+      first: z.string().min(1).max(200).describe("The first campaign (name or id)"),
+      second: z.string().min(1).max(200).describe("The second campaign (name or id)"),
+      language: z.string().max(10).optional().describe("ar = Arabic, en = English (default)"),
+    },
+    text: ({ first, second, language }) =>
+      [
+        `Compare two campaigns of my Snapchat ad account: "${first}" and "${second}". Write it in ${/^ar/i.test(language ?? "") ? "Arabic (simple, professional)" : "English"}, ready to send.`,
+        "1. Find both: snap_find (or snap_list_campaigns with name_contains), then snap_get_entity. If a name matches more than one campaign, ask me which one.",
+        "2. For the last 14 full local days (use the same days for both): snap_get_stats or snap_report for each campaign: spend, purchases, ROAS, cost per purchase, swipe rate, frequency. Also note the objective, status, daily budget and number of ads of each. Never invent a number.",
+        "3. If the two ran for different lengths of time or at very different budgets, say so first: the comparison is then only a hint.",
+        "Format: no tables, short lines. Parts: a one-line verdict (which one to back and why), then the numbers of each side by side in lines, then the three differences that explain the result, then at most 3 actions.",
+        "Do not paste raw data. Do not change anything: if a budget move looks right, describe it and ask first.",
+        SAFETY,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+  },
   launch_checklist: {
     title: "Launch checklist",
     description: "Check a paused campaign or ad squad before turning it on: targeting size, pixel, budget, creatives, review status, preview links.",
