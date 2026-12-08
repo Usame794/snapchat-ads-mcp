@@ -33,12 +33,12 @@ export const PROMPTS = {
     title: "Weekly report to share",
     description: "A short, ready-to-send report for your team or boss (Arabic or English): the week's numbers, what moved, and what to do next. Reads only.",
     argsSchema: {
-      language: z.string().max(10).optional().describe("ar = Arabic (default), en = English"),
+      language: z.string().max(10).optional().describe("ar = Arabic, en = English (default)"),
       focus: z.string().max(200).optional().describe("Optional: one campaign name to report on instead of the whole account"),
     },
     text: ({ language, focus }) =>
       [
-        `Write the weekly report of my Snapchat ad account, ready to send to my team or manager, in ${/^en/i.test(language ?? "") ? "English" : "Arabic (simple, professional, not word for word from English)"}.`,
+        `Write the weekly report of my Snapchat ad account, ready to send to my team or manager, in ${/^ar/i.test(language ?? "") ? "Arabic (simple, professional, not word for word from English)" : "English"}.`,
         focus ? `Report only on the campaign: ${focus}.` : null,
         "Get the facts first: snap_ping (account and currency), snap_dashboard for 7 days (spend, ROAS, purchases, cost per purchase, pacing), snap_report with view=compare for the last 7 full local days vs the 7 before, snap_anomaly_check, and snap_budget_advice. Never invent a number: if a figure is missing, leave it out.",
         "Format for pasting into WhatsApp or email: no tables, short lines, a few emojis at most. Use exactly these parts:",
