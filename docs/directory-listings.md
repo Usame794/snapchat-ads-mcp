@@ -48,7 +48,7 @@ A free, open-source MCP server for the Snapchat Marketing API. Ask in plain word
 - "Which ad squads are not spending, and why?" Paused parents, payment problems, rejected ads, audience and schedule issues.
 - "Is my billing healthy?" Funding source, credit left and overdue invoices.
 - "Pause everything that wastes money." You see the list first; nothing changes until you say yes.
-- "Launch a lead campaign with this form." Campaign, ad squad, creative and ad, all created paused.
+- "Launch a traffic campaign to this link." Campaign, ad squad, creative and ad, all created paused.
 - "Create an audience from this customer list." Emails and phone numbers are hashed before they leave your computer.
 - "Undo the last change."
 
@@ -57,7 +57,7 @@ A free, open-source MCP server for the Snapchat Marketing API. Ask in plain word
 - Everything new is created paused; enabling is a separate step.
 - Undo and an audit log with before and after values for every change.
 - Each account's own time zone, so "yesterday" means yesterday where the account is.
-- Over 580 automated tests, none of which touch a real account.
+- Over 600 automated tests, none of which touch a real account.
 
 **Two ways to use it**
 - **Hosted:** nothing to install. Add the connector URL in Claude (or another MCP app that supports remote servers) and sign in with Snapchat.
