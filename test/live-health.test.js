@@ -6,7 +6,7 @@ const reply = (status, body = "") => ({ status, ok: status < 300, text: async ()
 const healthy = async (url, init = {}) => {
   const u = new URL(url);
   if (u.hostname === "registry.npmjs.org") return reply(200, { version: "1.2.3" });
-  if (u.pathname === "/") return reply(200, "<h1>Ads MCP for Snapchat</h1>");
+  if (u.pathname === "/") return reply(200, "<h1>MCP for Snapchat Ads</h1>");
   if (u.pathname === "/.well-known/oauth-authorization-server") return reply(200, { authorization_endpoint: "a", token_endpoint: "t", registration_endpoint: "r" });
   if (u.pathname === "/mcp") return reply(401, "no");
   return reply(200, "ok");

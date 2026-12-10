@@ -99,7 +99,7 @@
 
   function connect(on) {
     Object.assign(handlers, on || {});
-    request("ui/initialize", { protocolVersion: "2026-01-26", appInfo: { name: "Ads MCP for Snapchat", version: "1" }, appCapabilities: {} })
+    request("ui/initialize", { protocolVersion: "2026-01-26", appInfo: { name: "MCP for Snapchat Ads", version: "1" }, appCapabilities: {} })
       .then((res) => {
         applyContext(res && res.hostContext);
         notify("ui/notifications/initialized", {});

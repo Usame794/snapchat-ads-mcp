@@ -78,7 +78,7 @@ export function registerConnect(ctx) {
           return asResult({ step: 1, link: login.url, tell_the_person: "Open this link, log in to Snapchat and click Continue. The browser then says Connected. Tell me when that is done and I will call snap_connect again." });
         }
         if (!shared && (!e.SNAP_CLIENT_ID || !e.SNAP_CLIENT_SECRET)) {
-          throw new Error("The Client ID and Client Secret are not set. Enter them in the extension's settings (Claude Desktop: Settings > Extensions > Ads MCP for Snapchat), or run: npx -y ads-mcp-for-snapchat setup");
+          throw new Error("The Client ID and Client Secret are not set. Enter them in the extension's settings (Claude Desktop: Settings > Extensions > MCP for Snapchat Ads), or run: npx -y ads-mcp-for-snapchat setup");
         }
         const redirectUri = e.SNAP_REDIRECT_URI || DEFAULT_REDIRECT;
         if (ad_account_id) {

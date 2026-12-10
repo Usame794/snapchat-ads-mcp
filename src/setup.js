@@ -104,7 +104,7 @@ export async function runSetup({ io, file = envFile(), fetchImpl = fetch, open =
   const created = init(file).created;
   let cur = readSettings(file);
   say("");
-  say("Ads MCP for Snapchat: setup");
+  say("MCP for Snapchat Ads: setup");
   say(`Settings file: ${file}${created ? " (new)" : ""}`);
   say("Nothing here can change your ads. It only connects the account and saves settings on this computer.");
   say("");

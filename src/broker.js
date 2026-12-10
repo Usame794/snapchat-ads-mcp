@@ -36,8 +36,8 @@ export function brokerUrlFrom(env = process.env, fallback = packageDefault()) {
 }
 
 const DONE_PAGE = (ok) =>
-  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ads MCP for Snapchat</title><body style="font:16px/1.5 system-ui,sans-serif;max-width:36rem;margin:3rem auto;padding:0 1rem">${
-    ok ? "<h1>Connected</h1><p>Your Snapchat login was received by Ads MCP for Snapchat. You can close this tab and go back to the terminal or to Claude.</p>" : "<h1>Could not finish</h1><p>This link did not work. Go back and start the login again.</p>"
+  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MCP for Snapchat Ads</title><body style="font:16px/1.5 system-ui,sans-serif;max-width:36rem;margin:3rem auto;padding:0 1rem">${
+    ok ? "<h1>Connected</h1><p>Your Snapchat login was received by MCP for Snapchat Ads. You can close this tab and go back to the terminal or to Claude.</p>" : "<h1>Could not finish</h1><p>This link did not work. Go back and start the login again.</p>"
   }</body></html>`;
 
 // Starts a login. Returns { url, done, close }: open `url` in a browser; `done` resolves with the refresh token.

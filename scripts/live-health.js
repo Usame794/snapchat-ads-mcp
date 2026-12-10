@@ -17,7 +17,7 @@ export async function runChecks({ base = DEFAULT_BASE, fetchImpl = fetch, versio
     ["the connector's home page answers", async () => {
       const { res, text } = await get("/");
       if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
-      if (!/Ads MCP for Snapchat/.test(text)) throw new Error("the page does not look like the connector");
+      if (!/(MCP for Snapchat Ads|Ads MCP for Snapchat)/.test(text)) throw new Error("the page does not look like the connector");
     }],
     ["sign-in discovery lists the endpoints AI apps need", async () => {
       const { res, text } = await get("/.well-known/oauth-authorization-server");

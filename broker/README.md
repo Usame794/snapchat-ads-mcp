@@ -15,7 +15,7 @@ You need a free Cloudflare account and a Snapchat Business Manager login.
 
 1. Install the tool and sign in: `npm install -g wrangler`, then `wrangler login`.
 2. Deploy once to learn the address: `cd broker && wrangler deploy`. It prints something like `https://ads-mcp-for-snapchat-login.<you>.workers.dev`. (Or attach your own domain in the Cloudflare dashboard.)
-3. In Snap Business Manager open **Business Details > OAuth Apps > + OAuth App**. Name it "Ads MCP for Snapchat". Set the **Redirect URI** to `https://<your address>/callback` exactly. Copy the Client ID and Client Secret.
+3. In Snap Business Manager open **Business Details > OAuth Apps > + OAuth App**. Name it "MCP for Snapchat Ads". Set the **Redirect URI** to `https://<your address>/callback` exactly. Copy the Client ID and Client Secret.
 4. Store the three secrets (they are never put in files):
    ```
    wrangler secret put SNAP_CLIENT_ID

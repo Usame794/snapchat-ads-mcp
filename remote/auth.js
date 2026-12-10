@@ -15,7 +15,7 @@ function page(title, body, { headers = new Headers(), status = 200 } = {}) {
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "no-referrer"); // the approval link must not travel to another site in a Referer header
   if (!headers.has("Content-Security-Policy")) headers.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'");
-  return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>${STYLE}</style><header class="brand">${LOGO_SVG.replace("<svg ", '<svg width="36" height="36" ')}<strong>Ads MCP for Snapchat</strong></header>${body}<footer class="foot"><a href="${WEBSITE}">Open source on GitHub</a> · <a href="/privacy">What is stored</a> · <a href="/terms">Terms</a> · <a href="/support">Support</a></footer>`, { status, headers });
+  return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>${STYLE}</style><header class="brand">${LOGO_SVG.replace("<svg ", '<svg width="36" height="36" ')}<strong>MCP for Snapchat Ads</strong></header>${body}<footer class="foot"><a href="${WEBSITE}">Open source on GitHub</a> · <a href="/privacy">What is stored</a> · <a href="/terms">Terms</a> · <a href="/support">Support</a></footer>`, { status, headers });
 }
 
 const home = (origin) => `<h1>Run your Snapchat ads from your AI assistant</h1>
@@ -57,7 +57,7 @@ const PRIVACY = `<h1>What is stored</h1><ul>
 
 function consentPage(details, handle, writes = true, pageChoice = false) {
   const origin = details.clientDomain ? `Published by <strong>${esc(details.clientDomain)}</strong>.` : "This app registered itself; its name is not verified.";
-  return `<h1>Allow ${esc(details.clientName)} to use Ads MCP for Snapchat?</h1>
+  return `<h1>Allow ${esc(details.clientName)} to use MCP for Snapchat Ads?</h1>
 <p>${origin} Access goes to <strong>${esc(details.redirectHost)}</strong>.</p>
 ${details.redirectIsLoopback ? "<p class='warn'><strong>This sends access to an app on your computer.</strong> Continue only if you just started this from it.</p>" : ""}
 <p>Next you sign in with Snapchat. By default the app can <strong>read</strong> your ad account only.</p>
@@ -109,7 +109,7 @@ export async function handle(req, env) {
   const oauth = env.OAUTH_PROVIDER;
   try {
     if ((url.pathname === "/favicon.svg" || url.pathname === "/favicon.ico" || url.pathname === "/logo.svg") && req.method === "GET") return new Response(LOGO_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" } });
-    if (url.pathname === "/" && req.method === "GET") return page("Ads MCP for Snapchat", home(url.origin));
+    if (url.pathname === "/" && req.method === "GET") return page("MCP for Snapchat Ads", home(url.origin));
     if (url.pathname === "/privacy" && req.method === "GET") return page("What is stored", PRIVACY);
     if (url.pathname === "/terms" && req.method === "GET") return page("Terms of use", TERMS);
     if (url.pathname === "/support" && req.method === "GET") return page("Support", SUPPORT);

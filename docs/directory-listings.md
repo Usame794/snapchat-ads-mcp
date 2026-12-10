@@ -4,7 +4,7 @@ Ready to paste when submitting the server to a directory. Facts match the README
 
 Common details (use the ones each form asks for):
 
-- **Name:** Ads MCP for Snapchat
+- **Name:** MCP for Snapchat Ads
 - **Repository:** https://github.com/Usame794/snapchat-ads-mcp
 - **npm package:** `ads-mcp-for-snapchat` (run locally with `npx -y ads-mcp-for-snapchat`)
 - **Hosted connector (remote MCP URL):** https://ads-mcp-remote.ads-mcp.workers.dev/mcp
@@ -41,7 +41,7 @@ A free, open-source MCP server for the Snapchat Marketing API. Ask in plain word
 
 ## Long description
 
-**Let your AI assistant run your Snapchat ads.** Ads MCP for Snapchat is a free, open-source (MIT) MCP server for the Snapchat Marketing API. Ask in plain words and get a short answer; approve changes before anything happens.
+**Let your AI assistant run your Snapchat ads.** MCP for Snapchat Ads is a free, open-source (MIT) MCP server for the Snapchat Marketing API. Ask in plain words and get a short answer; approve changes before anything happens.
 
 **What you can ask**
 - "How is my account doing this week?" A dashboard of spend, ROAS and purchases, with pacing for the month.

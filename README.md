@@ -1,4 +1,4 @@
-# Ads MCP for Snapchat
+# MCP for Snapchat Ads
 
 [العربية](README.ar.md)
 
@@ -223,7 +223,7 @@ More detail (ad formats step by step, playbooks, interactive cards) is in [docs/
 https://ads-mcp-remote.ads-mcp.workers.dev/mcp
 ```
 
-- **Claude:** Settings, Connectors, **Add custom connector**. Name it `Ads MCP for Snapchat` and paste the address.
+- **Claude:** Settings, Connectors, **Add custom connector**. Name it `MCP for Snapchat Ads` and paste the address.
 - **ChatGPT:** Settings, Apps, Advanced settings, **Developer mode**, then create a connector with that address and OAuth. [Full steps](docs/chatgpt.md) (not tested yet, so tell us how it goes).
 - **Claude Code:** run this, then type `/mcp` inside Claude Code and choose **Authenticate** to sign in with Snapchat:
 
@@ -266,7 +266,7 @@ Prefer to keep everything on your own computer? See [running it locally](docs/lo
 Paste this into Claude Code, Cursor, Codex or any assistant that can read web pages and edit files:
 
 ```text
-Set up Ads MCP for Snapchat for me by following https://raw.githubusercontent.com/Usame794/snapchat-ads-mcp/main/skills/ads-mcp-for-snapchat/SKILL.md
+Set up MCP for Snapchat Ads for me by following https://raw.githubusercontent.com/Usame794/snapchat-ads-mcp/main/skills/ads-mcp-for-snapchat/SKILL.md
 ```
 
 It checks whether you are already connected, asks whether you want the hosted connector or your own computer, adds the server to your app without touching your other servers, and checks that it works. It never asks you to paste a secret into the chat: signing in happens in your browser, and secrets are typed into the setup command in your own terminal. The same file is an [Agent Skill](https://agentskills.io), so your assistant can keep it as a guide to using the tools well.

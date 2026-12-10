@@ -14,7 +14,7 @@ const SCRIPTS = {
   "weekly-report": "weekly-report.js",
 };
 
-export const HELP = `Ads MCP for Snapchat
+export const HELP = `MCP for Snapchat Ads
 
 Usage: npx ads-mcp-for-snapchat [command]
 

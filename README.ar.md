@@ -1,4 +1,4 @@
-# Ads MCP for Snapchat (بالعربي)
+# MCP for Snapchat Ads (بالعربي)
 
 [English README](README.md)
 
@@ -28,7 +28,7 @@
 https://ads-mcp-remote.ads-mcp.workers.dev/mcp
 ```
 
-- **Claude:** من Settings ثم Connectors ثم **Add custom connector**. سمّه `Ads MCP for Snapchat` والصق العنوان.
+- **Claude:** من Settings ثم Connectors ثم **Add custom connector**. سمّه `MCP for Snapchat Ads` والصق العنوان.
 - **ChatGPT:** من Settings ثم Apps ثم Advanced settings ثم **Developer mode**، وأنشئ connector بنفس العنوان مع OAuth. [الخطوات كاملة](docs/chatgpt.md) (لم يُجرَّب بعد).
 - **Claude Code:** شغّل الأمر التالي، ثم اكتب `/mcp` داخل Claude Code واختر **Authenticate** لتسجيل الدخول بسناب شات:
 
