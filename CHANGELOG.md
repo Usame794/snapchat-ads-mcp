@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.25 (2026-12-10)
+
+- Maintenance: the build and release workflows now use newer versions of `actions/checkout`, `actions/setup-node` and `sigstore/cosign-installer`. No change to the tool itself.
+
 ## 0.11.24 (2026-12-10)
 
 - **The display name is now "MCP for Snapchat Ads"** (README, connector and login pages, `manifest.json`, `server.json` and the docs). The package name `ads-mcp-for-snapchat`, the repository name and the connector address are unchanged.
