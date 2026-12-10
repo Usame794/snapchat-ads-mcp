@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.24 (2026-12-10)
+
+- **The display name is now "MCP for Snapchat Ads"** (README, connector and login pages, `manifest.json`, `server.json` and the docs). The package name `ads-mcp-for-snapchat`, the repository name and the connector address are unchanged.
+- Docs: the README, the Arabic README and the directory text now say the lead form problem is known (Snap error E25022), and the examples no longer promise lead campaigns.
+
 ## 0.11.23 (2026-12-08)
 
 - **Two more ready-made reports** (prompts): `monthly_report` (the month against the month before, best and weakest campaigns, next month's actions) and `campaign_comparison` (two campaigns side by side with a verdict). Both read only, English by default or Arabic with `language: ar`.
