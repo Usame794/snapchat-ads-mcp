@@ -16,7 +16,7 @@ const EXAMPLES = [
 const count = (rows, status) => rows.filter((r) => r.status === status).length;
 
 export async function startHere(client, { cfg, policy, listAdAccounts }) {
-  const out = { welcome: "Connected to Snapchat through Ads MCP for Snapchat (unofficial, not made by Snap Inc.)." };
+  const out = { welcome: "Connected to Snapchat through MCP for Snapchat Ads (unofficial, not made by Snap Inc.)." };
   try {
     out.signed_in = publicMe((await client.request("GET", "/me")).me ?? {});
   } catch (e) {

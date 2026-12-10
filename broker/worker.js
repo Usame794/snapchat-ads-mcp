@@ -1,4 +1,4 @@
-// Login service for "Ads MCP for Snapchat": a small, STATELESS Cloudflare Worker. It lets people connect their Snapchat ad
+// Login service for "MCP for Snapchat Ads": a small, STATELESS Cloudflare Worker. It lets people connect their Snapchat ad
 // account with a normal "log in with Snapchat" click, without making their own Snapchat OAuth app. It holds the shared app's
 // secret and nothing else: it stores no tokens, no accounts and no logs. See broker/README.md and PRIVACY.md.
 //
@@ -130,12 +130,12 @@ async function refresh(request, env, fetchImpl) {
   return json({ access_token: data.access_token, expires_in: data.expires_in ?? 1800, ...(data.refresh_token && data.refresh_token !== token ? { refresh_token: data.refresh_token } : {}) });
 }
 
-const HOME = `<h1>Ads MCP for Snapchat: login service</h1>
-<p>This small service lets you connect your own Snapchat ad account to the open-source tool <a href="https://github.com/Usame794/snapchat-ads-mcp">Ads MCP for Snapchat</a> with a normal "log in with Snapchat" button, so you do not have to create your own Snapchat app.</p>
+const HOME = `<h1>MCP for Snapchat Ads: login service</h1>
+<p>This small service lets you connect your own Snapchat ad account to the open-source tool <a href="https://github.com/Usame794/snapchat-ads-mcp">MCP for Snapchat Ads</a> with a normal "log in with Snapchat" button, so you do not have to create your own Snapchat app.</p>
 <p><strong>It stores nothing.</strong> Your access is sealed so that only your own computer can read it. See the <a href="/privacy">privacy page</a>. This is an unofficial project and is not affiliated with Snap Inc.</p>`;
 
 const PRIVACY = `<h1>Privacy</h1>
-<p>This login service is part of the open-source tool Ads MCP for Snapchat. The tool itself runs on your computer.</p>
+<p>This login service is part of the open-source tool MCP for Snapchat Ads. The tool itself runs on your computer.</p>
 <h2>What this service does</h2>
 <ul>
 <li>When you log in, it receives a one-time code from Snapchat and exchanges it, using the shared app's secret, for your refresh token.</li>
@@ -159,7 +159,7 @@ export default {
   async fetch(request, env, _ctx, fetchImpl = fetch) {
     try {
       const { pathname } = new URL(request.url);
-      if (pathname === "/" && request.method === "GET") return page("Ads MCP for Snapchat", HOME);
+      if (pathname === "/" && request.method === "GET") return page("MCP for Snapchat Ads", HOME);
       if (pathname === "/privacy" && request.method === "GET") return page("Privacy", PRIVACY);
       if (pathname === "/login" && request.method === "GET") return await login(request, env);
       if (pathname === "/callback" && request.method === "GET") return await callback(request, env, fetchImpl);

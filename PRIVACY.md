@@ -1,6 +1,6 @@
 # Privacy
 
-Ads MCP for Snapchat is open-source software that runs **on your own computer**. This page covers the optional **shared login service**, the tool itself, and the separate **hosted version**.
+MCP for Snapchat Ads is open-source software that runs **on your own computer**. This page covers the optional **shared login service**, the tool itself, and the separate **hosted version**.
 
 ## The tool (on your computer)
 - Your settings, the change log and exports stay on your computer. Nothing is sent to the maintainer.

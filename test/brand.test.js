@@ -18,7 +18,7 @@ test("brand: the server introduces itself with a title, description, website and
   const info = c.getServerVersion();
   await c.close();
   assert.equal(info.name, "ads-mcp-for-snapchat");
-  assert.equal(info.title, "Ads MCP for Snapchat");
+  assert.equal(info.title, "MCP for Snapchat Ads");
   assert.equal(info.websiteUrl, WEBSITE);
   assert.ok(info.description.length > 40 && info.icons?.length === 1);
 });

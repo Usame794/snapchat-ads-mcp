@@ -1,9 +1,9 @@
 ---
 name: ads-mcp-for-snapchat
-description: Set up the Ads MCP for Snapchat connector for the user (hosted, or on their own computer) and then use it well. Use when the user asks to connect Snapchat Ads to their AI app, or to run, check or launch Snapchat ad campaigns through this MCP server.
+description: Set up the MCP for Snapchat Ads connector for the user (hosted, or on their own computer) and then use it well. Use when the user asks to connect Snapchat Ads to their AI app, or to run, check or launch Snapchat ad campaigns through this MCP server.
 ---
 
-# Set up and use Ads MCP for Snapchat
+# Set up and use MCP for Snapchat Ads
 
 You are helping a person connect their own Snapchat ad account to their AI app. Be brief, plain and careful: this tool can change real campaigns that spend real money. Follow the steps in order, and say in one line what you are doing before each step.
 
@@ -35,7 +35,7 @@ The address is `https://ads-mcp-remote.ads-mcp.workers.dev/mcp`.
   { "mcpServers": { "snapchat-ads": { "url": "https://ads-mcp-remote.ads-mcp.workers.dev/mcp" } } }
   ```
   Then the person clicks **Connect** when Cursor shows "Needs authentication".
-- **Claude (app or web):** you cannot do this for them. Tell them: Settings, Connectors, **Add custom connector**, name `Ads MCP for Snapchat`, paste the address, press Connect.
+- **Claude (app or web):** you cannot do this for them. Tell them: Settings, Connectors, **Add custom connector**, name `MCP for Snapchat Ads`, paste the address, press Connect.
 - **ChatGPT:** you cannot do this for them. Point them to https://github.com/Usame794/snapchat-ads-mcp/blob/main/docs/chatgpt.md and say it is untested.
 
 Then the person presses **Connect**, signs in with the Snapchat login they use for Ads Manager, and finishes in one tab within a few minutes. On the sign-in page "Allow changes" is ticked by default: leave it ticked if they want to launch or edit, and untick it if they only want to look. It cannot be changed later without removing the connector and signing in again.
