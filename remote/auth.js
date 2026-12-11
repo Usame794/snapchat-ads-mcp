@@ -3,6 +3,9 @@
 import { AuthorizationError, authorizationErrorRedirect } from "@cloudflare/workers-oauth-provider";
 import { need, readUserCookie, signUserCookie, userIdFor } from "./crypto.js";
 import { LOGO_SVG, WEBSITE } from "../src/brand.js";
+import { ICON_PNG_BASE64 } from "../src/brand-png.js";
+
+const ICON_PNG = Uint8Array.from(atob(ICON_PNG_BASE64), (c) => c.charCodeAt(0));
 import { memberAccess, writesDisabled, outsideApprovalOn } from "./access.js";
 import { exchangeCode, loadIdentity, snapAuthorizeUrl } from "./snap-identity.js";
 
@@ -15,7 +18,7 @@ function page(title, body, { headers = new Headers(), status = 200 } = {}) {
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "no-referrer"); // the approval link must not travel to another site in a Referer header
   if (!headers.has("Content-Security-Policy")) headers.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'");
-  return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>${STYLE}</style><header class="brand">${LOGO_SVG.replace("<svg ", '<svg width="36" height="36" ')}<strong>MCP for Snapchat Ads</strong></header>${body}<footer class="foot"><a href="${WEBSITE}">Open source on GitHub</a> · <a href="/privacy">What is stored</a> · <a href="/terms">Terms</a> · <a href="/support">Support</a></footer>`, { status, headers });
+  return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/png" sizes="192x192" href="/icon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><style>${STYLE}</style><header class="brand">${LOGO_SVG.replace("<svg ", '<svg width="36" height="36" ')}<strong>MCP for Snapchat Ads</strong></header>${body}<footer class="foot"><a href="${WEBSITE}">Open source on GitHub</a> · <a href="/privacy">What is stored</a> · <a href="/terms">Terms</a> · <a href="/support">Support</a></footer>`, { status, headers });
 }
 
 const home = (origin) => `<h1>Run your Snapchat ads from your AI assistant</h1>
@@ -108,7 +111,8 @@ export async function handle(req, env) {
   const url = new URL(req.url);
   const oauth = env.OAUTH_PROVIDER;
   try {
-    if ((url.pathname === "/favicon.svg" || url.pathname === "/favicon.ico" || url.pathname === "/logo.svg") && req.method === "GET") return new Response(LOGO_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" } });
+    if ((url.pathname === "/favicon.ico" || url.pathname === "/icon.png" || url.pathname === "/apple-touch-icon.png") && req.method === "GET") return new Response(ICON_PNG, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
+    if ((url.pathname === "/favicon.svg" || url.pathname === "/logo.svg") && req.method === "GET") return new Response(LOGO_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" } });
     if (url.pathname === "/" && req.method === "GET") return page("MCP for Snapchat Ads", home(url.origin));
     if (url.pathname === "/privacy" && req.method === "GET") return page("What is stored", PRIVACY);
     if (url.pathname === "/terms" && req.method === "GET") return page("Terms of use", TERMS);
