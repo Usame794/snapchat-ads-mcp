@@ -114,3 +114,15 @@ test("the ad squad preview shows the places around which people are targeted, so
   const plainWould = plain.data?.would_create ?? plain.preview?.data?.would_create ?? plain.data?.preview?.would_create;
   assert.equal(plainWould.around_places, undefined, "no circles, no line");
 });
+
+test("a lead form always carries default_end_page (Snap error E25022 otherwise)", () => {
+  const base = { adAccountId: "a", name: "F", title: "T", description: "D", fields: ["FIRST_NAME", "LAST_NAME", "PHONE_NUMBER"] };
+  const plain = buildLeadForm(base);
+  assert.equal(plain.default_end_page.headline, "Thanks for signing up");
+  assert.equal(plain.end_page_properties, undefined);
+  const custom = buildLeadForm({ ...base, endPage: { headline: "Thanks", description: "Call you soon" } });
+  assert.deepEqual(custom.default_end_page, { headline: "Thanks", description: "Call you soon" });
+  const button = buildLeadForm({ ...base, endPage: { call_to_action: "LEARN_MORE", url: "https://example.com" } });
+  assert.equal(button.end_page_properties.call_to_action, "LEARN_MORE");
+  assert.throws(() => buildLeadForm({ ...base, endPage: { call_to_action: "LEARN_MORE" } }), /both/);
+});

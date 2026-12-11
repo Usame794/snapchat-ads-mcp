@@ -29,7 +29,7 @@ export function registerLeadAndAppAds(ctx) {
         privacy_policy_url: z.string().optional().describe("https:// link to your privacy policy"),
         legal: z.object({ title: z.string().describe("Max 35 characters"), description: z.string().describe("Max 80 characters"), consents: z.array(z.object({ text: z.string(), required: z.boolean().default(true) }).strict()).max(2).optional() }).strict().optional().describe("Legal text shown with the form, with up to 2 consent boxes"),
         banner_media_id: id().optional().describe("A READY banner image, 75:23 (750x230 to 1875x575 px, up to 5 MB)"),
-        end_page: z.object({ call_to_action: z.enum(LEAD_END_PAGE_CTAS), url: z.string() }).strict().optional().describe("What people see after sending the form"),
+        end_page: z.object({ headline: z.string().optional().describe("Thank-you headline (default: Thanks for signing up)"), description: z.string().optional().describe("Thank-you text (default: We will be in touch soon.)"), call_to_action: z.enum(LEAD_END_PAGE_CTAS).optional().describe("Optional button, needs url"), url: z.string().optional() }).strict().optional().describe("What people see after sending the form"),
       },
       repeatGuard: true,
     },

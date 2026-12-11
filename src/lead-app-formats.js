@@ -55,8 +55,17 @@ export function buildLeadForm({ adAccountId, name, title, description, fields, q
     form.legal_disclosures = { title: text("legal title", legal.title, 35), description: text("legal description", legal.description, 80), ...(consent.length ? { consent_form_fields: consent } : {}) };
   }
   if (bannerMediaId) form.banner_media_id = bannerMediaId;
-  if (endPage) form.end_page_properties = { call_to_action: endPage.call_to_action, url: https("end page url", endPage.url) };
-  if (endPage && !LEAD_END_PAGE_CTAS.includes(endPage.call_to_action)) throw new Error(`end page call_to_action must be one of ${LEAD_END_PAGE_CTAS.join(", ")}`);
+  // Snap requires a default end page (headline + description) on every form; the field is `default_end_page` (seen on forms made in Ads Manager).
+  form.default_end_page = {
+    headline: text("end page headline", endPage?.headline ?? "Thanks for signing up", 40),
+    description: text("end page description", endPage?.description ?? "We will be in touch soon.", 200),
+  };
+  // Optional button after submit: `end_page_properties` (call_to_action + url).
+  if (endPage?.call_to_action || endPage?.url) {
+    if (!endPage.call_to_action || !endPage.url) throw new Error("end_page button needs both call_to_action and url");
+    if (!LEAD_END_PAGE_CTAS.includes(endPage.call_to_action)) throw new Error(`end page call_to_action must be one of ${LEAD_END_PAGE_CTAS.join(", ")}`);
+    form.end_page_properties = { call_to_action: endPage.call_to_action, url: https("end page url", endPage.url) };
+  }
   return form;
 }
 
