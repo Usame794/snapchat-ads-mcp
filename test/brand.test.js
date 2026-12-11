@@ -22,3 +22,9 @@ test("brand: the server introduces itself with a title, description, website and
   assert.equal(info.websiteUrl, WEBSITE);
   assert.ok(info.description.length > 40 && info.icons?.length === 1);
 });
+
+test("the PNG icon served by the hosted connector is assets/icon-192.png", async () => {
+  const { ICON_PNG_BASE64 } = await import("../src/brand-png.js");
+  assert.equal(ICON_PNG_BASE64, readFileSync(new URL("../assets/icon-192.png", import.meta.url)).toString("base64"));
+  assert.equal(Buffer.from(ICON_PNG_BASE64, "base64").subarray(1, 4).toString(), "PNG");
+});
