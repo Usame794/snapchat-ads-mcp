@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix: `snap_create_lead_form` now always sends `default_end_page` (headline and description), the field Snap requires; before, Snap refused every form with error E25022. `end_page` takes optional `headline` and `description`, plus the optional button (`call_to_action` and `url`).
+
 ## 0.11.25 (2026-12-10)
 
 - Maintenance: the build and release workflows now use newer versions of `actions/checkout`, `actions/setup-node` and `sigstore/cosign-installer`. No change to the tool itself.

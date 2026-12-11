@@ -301,7 +301,7 @@ This project is unofficial and is not made, endorsed or supported by Snap.
 
 ## Honest status
 
-- Reports, audits, billing checks, dashboards and the basic campaign flows have been used on a real account. App Install, Deep Link and Story ads are built from Snap's reference with mocked tests, and **have not been run on a live account yet**. **Known issue:** creating a lead form was tried live and Snap refused it (error E25022, "Default End Page is required") even though the end page is sent as Snap's guide documents; lead ads are therefore not working yet, see [docs/status.md](docs/status.md). If Snap refuses something, its message says why; please open an issue.
+- Reports, audits, billing checks, dashboards and the basic campaign flows have been used on a real account. App Install, Deep Link and Story ads are built from Snap's reference with mocked tests, and **have not been run on a live account yet**. Lead forms failed on the first live try (error E25022, a missing end page); this is fixed in the code but **not yet run live**, see [docs/status.md](docs/status.md). If Snap refuses something, its message says why; please open an issue.
 - The hosted connector has been tested with **Claude only**. ChatGPT has not been tried yet.
 - Not built: Lens creatives, reach-and-frequency budgets, position-level reports, custom placement lists.
 - It is run by one independent maintainer and has not had an independent security review.
