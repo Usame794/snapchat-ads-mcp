@@ -1,11 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.11.26 (2026-12-11)
 
 - Hosted connector: the logo is now also served as a PNG (`/favicon.ico`, `/icon.png`, `/apple-touch-icon.png`) and linked from the home page, because some apps only show PNG icons.
-
-## Unreleased
-
 - Fix: `snap_create_lead_form` now always sends `default_end_page` (headline and description), the field Snap requires; before, Snap refused every form with error E25022. `end_page` takes optional `headline` and `description`, plus the optional button (`call_to_action` and `url`).
 
 ## 0.11.25 (2026-12-10)
