@@ -1,6 +1,7 @@
 // The shared setup every tool file uses: the safety settings, the approval store, the account and time zone lookups, and the read() and
 // write() helpers that register a tool with its preview, approval and audit steps. createContext() builds it once; each file in
 // src/tools/ then registers its own tools from it. The tool list is identical to the one before the split (same tools, same order).
+import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { activationImpact, scheduleOpensDelivery } from "../activation.js";
 import { ApprovalStore, digest, fingerprintOf, stabilizeState } from "../approval.js";
 import { APP_TOOLS, APP_URIS, uiMeta } from "../apps.js";
@@ -28,6 +29,15 @@ export function createContext(server, client, env, { approvals: injectedApproval
   const policy = loadPolicy(env);
   // SNAP_TOOLSETS hides whole groups of tools (see toolsets.js). Prompts and settings are not affected.
   const registerTool = server.registerTool.bind(server);
+  // The tool list is sent to the AI at the start of every conversation, so every character costs tokens. Before it goes out, drop parts
+  // that tell the AI nothing it needs: the "$schema" line on each schema, the id pattern (ids are still checked when a tool is
+  // called) and "execution": {"taskSupport": "forbidden"}, which is the default. Validation of tool calls is unchanged.
+  const raw = server.server;
+  if (raw && !raw.__slimToolList) {
+    raw.__slimToolList = true;
+    const setHandler = raw.setRequestHandler.bind(raw);
+    raw.setRequestHandler = (schema, handler) => setHandler(schema, schema === ListToolsRequestSchema ? async (...a) => slimToolList(await handler(...a)) : handler);
+  }
   // Every tool gets the same documentation pass: parameters without a description get one from tool-docs.js, and tools whose
   // description has no "use this / not that" pointer get one. Nothing about what a tool does changes.
   // Compact mode (the "lite" tool set, or SNAP_COMPACT=1, which the hosted version uses): the first sentence of each description and
@@ -302,8 +312,8 @@ export function createContext(server, client, env, { approvals: injectedApproval
       }
     });
 
-  const confirmField = z.boolean().default(false).describe("false = preview only (nothing sent). true = apply; needs approval_token from the preview.");
-  const tokenField = z.string().max(200).optional().describe("The approval_token returned by the preview of this exact request. Required with confirm=true.");
+  const confirmField = z.boolean().default(false).describe("false = preview only. true = apply (needs approval_token).");
+  const tokenField = z.string().max(200).optional().describe("From the preview of this exact request; needed with confirm=true.");
 
   // Auto-apply (SNAP_AUTO_APPLY=1; the hosted connector turns it on): a change that adds no spending is applied by the preview call itself,
   // so a plan of ten new paused ads is not ten clicks. Anything that could spend (enabling, a higher budget), delete, undo, send data
@@ -519,5 +529,31 @@ export function createContext(server, client, env, { approvals: injectedApproval
     hosted,
     externalApproval,
     dashboardCache,
+  };
+}
+
+const ID_PATTERN = "^[A-Za-z0-9_-]{1,64}$";
+const slimSchema = (node) => {
+  if (Array.isArray(node)) return node.map(slimSchema);
+  if (!node || typeof node !== "object") return node;
+  const out = {};
+  for (const [k, v] of Object.entries(node)) {
+    if (k === "$schema") continue;
+    if (k === "pattern" && v === ID_PATTERN) continue;
+    out[k] = k === "properties" ? Object.fromEntries(Object.entries(v).map(([p, s]) => [p, slimSchema(s)])) : slimSchema(v);
+  }
+  return out;
+};
+export function slimToolList(result) {
+  if (!result || !Array.isArray(result.tools)) return result;
+  return {
+    ...result,
+    tools: result.tools.map((t) => {
+      const next = { ...t };
+      if (next.inputSchema) next.inputSchema = slimSchema(next.inputSchema);
+      if (next.outputSchema) next.outputSchema = slimSchema(next.outputSchema);
+      if (next.execution && next.execution.taskSupport === "forbidden" && Object.keys(next.execution).length === 1) delete next.execution;
+      return next;
+    }),
   };
 }

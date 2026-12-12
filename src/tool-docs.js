@@ -1,11 +1,11 @@
 // Plain-language documentation added to every tool at registration: a description for each parameter that has none, and a short
 // "use this / not that" pointer for tools whose description lacks one. One place, so wording stays consistent.
-const START = "A day (YYYY-MM-DD: the start of that day in SNAP_REPORT_UTC_OFFSET) or an ISO date-time on the hour with an offset, such as 2026-10-19T00:00:00+03:00 (Snap needs whole hours).";
-const END = "A day (YYYY-MM-DD: the whole day is included, so it means the start of the next day in SNAP_REPORT_UTC_OFFSET) or an ISO date-time on the hour with an offset, such as 2026-10-20T00:00:00+03:00 (Snap needs whole hours).";
+const START = "YYYY-MM-DD (start of that day) or an ISO time on the hour with offset, such as 2026-10-19T00:00:00+03:00.";
+const END = "YYYY-MM-DD (whole day included) or an ISO time on the hour with offset, such as 2026-10-20T00:00:00+03:00.";
 export const PARAM_DOCS = {
   entity: "What to act on: campaign, adsquad or ad (ad squads are Snapchat's ad sets).",
   id: "Id of the item named by entity. Get it from snap_list_campaigns, snap_list_adsquads or snap_list_ads.",
-  ids: "Ids of the items to change, at most 20. Get them from the matching matching list tool.",
+  ids: "Ids of the items to change, at most 20. Get them from the matching list tool.",
   adsquad_id: "Ad squad id. Get it from snap_list_adsquads.",
   adsquad_ids: "Ad squad ids. Get them from snap_list_adsquads.",
   campaign_id: "Campaign id. Get it from snap_list_campaigns.",

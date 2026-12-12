@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Faster, cheaper conversations: the tool list sent to the AI at the start of each conversation is about 11% smaller (hosted: about 30,000 to 26,700 tokens). The `$schema` line, the id pattern and the default `execution` entry are no longer sent (tool calls are still checked in full), the approval and date parameter texts are shorter, and the end date text is no longer cut off in compact mode. No tool was removed and nothing a tool does changed.
+
 ## 0.11.26 (2026-12-12)
 - **Add or remove people in an existing audience (new tools `snap_update_audience_users` and `snap_update_audience`, 94 tools).** Until now a customer list could only be created new. The new tool adds emails or phone numbers to an audience you already have, or removes them, from a local CSV, a pasted list, or (hosted) a public CSV link. Values are normalised and SHA-256 hashed before anything is sent, only counts are shown in the preview, the audience must belong to the ad account, every change is logged without raw values, and it always waits for confirmation (never auto-applied). Removing cannot be undone by `snap_undo`; add the same people again. `snap_update_audience` edits an audience's name, description and retention (only the fields you give), with a before and after preview.
 
