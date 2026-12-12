@@ -12,6 +12,62 @@ A **free, open-source** [MCP](https://modelcontextprotocol.io) server for the Sn
 
 > **Unofficial.** Not affiliated with or endorsed by Snap Inc. This tool can change real ad campaigns that spend real money. You use it at your own risk (see [LICENSE](LICENSE)). Review every preview before approving.
 
+## Get started in 2 minutes
+
+**1. Add the connector.** In your AI app add this address as a custom connector:
+
+```
+https://ads-mcp-remote.ads-mcp.workers.dev/mcp
+```
+
+- **Claude:** Settings, Connectors, **Add custom connector**. Name it `MCP for Snapchat Ads` and paste the address.
+- **ChatGPT:** Settings, Apps, Advanced settings, **Developer mode**, then create a connector with that address and OAuth. [Full steps](docs/chatgpt.md) (not tested yet, so tell us how it goes).
+- **Claude Code:** run this, then type `/mcp` inside Claude Code and choose **Authenticate** to sign in with Snapchat:
+
+  ```bash
+  claude mcp add --transport http snapchat-ads https://ads-mcp-remote.ads-mcp.workers.dev/mcp
+  ```
+
+- **Cursor:** add this to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one project). When Cursor shows **Needs authentication**, click **Connect** and sign in with Snapchat:
+
+  ```json
+  {
+    "mcpServers": {
+      "snapchat-ads": {
+        "url": "https://ads-mcp-remote.ads-mcp.workers.dev/mcp"
+      }
+    }
+  }
+  ```
+
+- **Any other app that supports remote MCP servers with sign-in** uses the same address. Only Claude has been tested so far.
+
+**2. Sign in with Snapchat.** Press **Connect** and use the Snapchat login you use for Ads Manager. "Allow changes" is **ticked by default**, so you can launch and edit from the start. Untick it if you only want to look: that choice is fixed for the connection, and to change it you remove the connector and sign in again.
+
+**3. Say:** `Use snap_start_here`. Pick your ad account by name, then ask anything from the lists below.
+
+Prefer to keep everything on your own computer? See [running it locally](docs/local-setup.md): a Claude Desktop file (no terminal) or `npx -y ads-mcp-for-snapchat setup`.
+
+| | Hosted | On your computer |
+|---|---|---|
+| Install | none | one file or one command |
+| Where your login token lives | encrypted on the maintainer's Cloudflare account | only on your computer |
+| Works with ChatGPT and other remote-only apps | yes in design, [not tested yet](docs/chatgpt.md) | no |
+| Interactive cards in Claude | yes | not in the Claude Desktop extension |
+| All 94 tools | yes | yes |
+| Spending caps | none: you decide, your AI app's prompt is the approval | yes, limits you set |
+| Pictures, videos, customer lists | from a public link or pasted values | from files in `~/SnapAds` |
+
+## Let your AI set it up
+
+Paste this into Claude Code, Cursor, Codex or any assistant that can read web pages and edit files:
+
+```text
+Set up MCP for Snapchat Ads for me by following https://raw.githubusercontent.com/Usame794/snapchat-ads-mcp/main/skills/ads-mcp-for-snapchat/SKILL.md
+```
+
+It checks whether you are already connected, asks whether you want the hosted connector or your own computer, adds the server to your app without touching your other servers, and checks that it works. It never asks you to paste a secret into the chat: signing in happens in your browser, and secrets are typed into the setup command in your own terminal. The same file is an [Agent Skill](https://agentskills.io), so your assistant can keep it as a guide to using the tools well.
+
 ## What you can ask
 
 - **"How is my account doing this week?"** A dashboard of spend, ROAS and purchases, with pacing for the month.
@@ -216,62 +272,6 @@ Turn creators' ad codes into paused ads, and test Conversions API events.
 | `snap_influencer_ad` | the whole influencer flow in one step: claim, wait for media, creative, paused ad |
 
 More detail (ad formats step by step, playbooks, interactive cards) is in [docs/tools.md](docs/tools.md).
-
-## Get started in 2 minutes
-
-**1. Add the connector.** In your AI app add this address as a custom connector:
-
-```
-https://ads-mcp-remote.ads-mcp.workers.dev/mcp
-```
-
-- **Claude:** Settings, Connectors, **Add custom connector**. Name it `MCP for Snapchat Ads` and paste the address.
-- **ChatGPT:** Settings, Apps, Advanced settings, **Developer mode**, then create a connector with that address and OAuth. [Full steps](docs/chatgpt.md) (not tested yet, so tell us how it goes).
-- **Claude Code:** run this, then type `/mcp` inside Claude Code and choose **Authenticate** to sign in with Snapchat:
-
-  ```bash
-  claude mcp add --transport http snapchat-ads https://ads-mcp-remote.ads-mcp.workers.dev/mcp
-  ```
-
-- **Cursor:** add this to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one project). When Cursor shows **Needs authentication**, click **Connect** and sign in with Snapchat:
-
-  ```json
-  {
-    "mcpServers": {
-      "snapchat-ads": {
-        "url": "https://ads-mcp-remote.ads-mcp.workers.dev/mcp"
-      }
-    }
-  }
-  ```
-
-- **Any other app that supports remote MCP servers with sign-in** uses the same address. Only Claude has been tested so far.
-
-**2. Sign in with Snapchat.** Press **Connect** and use the Snapchat login you use for Ads Manager. "Allow changes" is **ticked by default**, so you can launch and edit from the start. Untick it if you only want to look: that choice is fixed for the connection, and to change it you remove the connector and sign in again.
-
-**3. Say:** `Use snap_start_here`. Pick your ad account by name, then ask anything from the lists above.
-
-Prefer to keep everything on your own computer? See [running it locally](docs/local-setup.md): a Claude Desktop file (no terminal) or `npx -y ads-mcp-for-snapchat setup`.
-
-| | Hosted | On your computer |
-|---|---|---|
-| Install | none | one file or one command |
-| Where your login token lives | encrypted on the maintainer's Cloudflare account | only on your computer |
-| Works with ChatGPT and other remote-only apps | yes in design, [not tested yet](docs/chatgpt.md) | no |
-| Interactive cards in Claude | yes | not in the Claude Desktop extension |
-| All 94 tools | yes | yes |
-| Spending caps | none: you decide, your AI app's prompt is the approval | yes, limits you set |
-| Pictures, videos, customer lists | from a public link or pasted values | from files in `~/SnapAds` |
-
-## Let your AI set it up
-
-Paste this into Claude Code, Cursor, Codex or any assistant that can read web pages and edit files:
-
-```text
-Set up MCP for Snapchat Ads for me by following https://raw.githubusercontent.com/Usame794/snapchat-ads-mcp/main/skills/ads-mcp-for-snapchat/SKILL.md
-```
-
-It checks whether you are already connected, asks whether you want the hosted connector or your own computer, adds the server to your app without touching your other servers, and checks that it works. It never asks you to paste a secret into the chat: signing in happens in your browser, and secrets are typed into the setup command in your own terminal. The same file is an [Agent Skill](https://agentskills.io), so your assistant can keep it as a guide to using the tools well.
 
 ## How safe is it?
 
