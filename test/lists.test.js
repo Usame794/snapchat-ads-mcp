@@ -19,7 +19,7 @@ test("a campaign beyond the first page is found, and the status filter sees ever
   assert.equal(active.content.length, 1, "complete list, nothing to warn about");
   const all = await t.raw("snap_list_campaigns", { limit: 500 });
   assert.equal(JSON.parse(all.content[0].text).length, 230);
-  assert.equal(t.calls.filter((c) => c.path.endsWith("/campaigns")).length, 3 + 3, "3 pages each, nothing re-read from cache");
+  assert.equal(t.calls.filter((c) => c.path.endsWith("/campaigns")).length, 3, "3 pages; the second list is answered from the short read cache");
   await t.close();
 });
 
@@ -98,5 +98,36 @@ test("name_contains works on ad squads and creatives as well", async () => {
   assert.deepEqual(JSON.parse((await t.raw("snap_list_adsquads", { campaign_id: "c1", name_contains: "s2" })).content[0].text).map((s) => s.id), ["s2"]);
   assert.deepEqual(JSON.parse((await t.raw("snap_list_creatives", { name_contains: "ONE" })).content[0].text).map((c) => c.id), ["cr1"]);
   assert.deepEqual(JSON.parse((await t.raw("snap_list_creatives", { name_contains: "zzz" })).content[0].text), []);
+  await t.close();
+});
+
+test("the short read cache: a repeated read is not sent again, a change empties it, and it can be turned off", async () => {
+  const t = await setup({ world: manyCampaigns(5) });
+  const count = () => t.calls.filter((c) => c.path.endsWith("/campaigns") && (c.method ?? "GET") === "GET").length;
+  await t.raw("snap_list_campaigns", {});
+  await t.raw("snap_list_campaigns", {});
+  assert.equal(count(), 1, "the second read came from the cache");
+  const { applied } = await t.twoStep("snap_rename", { entity: "campaign", id: "c1", new_name: "Renamed" });
+  assert.equal(applied.error, undefined, applied.error);
+  const after = JSON.parse((await t.raw("snap_list_campaigns", {})).content[0].text);
+  assert.equal(after.find((c) => c.id === "c1").name, "Renamed", "a change empties the cache, so the next read is fresh");
+  await t.close();
+
+  const off = await setup({ world: manyCampaigns(5), env: { SNAP_READ_CACHE_SECONDS: "0" } });
+  await off.raw("snap_list_campaigns", {});
+  await off.raw("snap_list_campaigns", {});
+  assert.equal(off.calls.filter((c) => c.path.endsWith("/campaigns")).length, 2, "SNAP_READ_CACHE_SECONDS=0 turns it off");
+  await off.close();
+});
+
+test("a tool that changes something never reads from the cache, so its safety checks see Snap as it is now", async () => {
+  const t = await setup({ world: manyCampaigns(5) });
+  const reads = () => t.calls.filter((c) => c.path.endsWith("/campaigns/c1") && (c.method ?? "GET") === "GET").length;
+  await t.raw("snap_get_entity", { entity: "campaign", id: "c1" });
+  await t.raw("snap_get_entity", { entity: "campaign", id: "c1" });
+  const cached = reads();
+  assert.equal(cached, 1, "read tools share the cache");
+  await t.raw("snap_set_status", { entity: "campaign", id: "c1", status: "PAUSED" });
+  assert.ok(reads() > cached, "the change preview read the campaign fresh from Snap");
   await t.close();
 });

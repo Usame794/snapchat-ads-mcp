@@ -8,7 +8,10 @@ const store = new AsyncLocalStorage();
 // A tool call runs inside runWithZone; the first time it learns the account's zone it records it in that call's own holder, which every
 // later step of the same call (even after awaits) reads. Calls that overlap in time each have their own holder.
 // `signal` is the MCP client's cancellation signal for this call (the person pressed stop): requests to Snap stop when it fires.
-export const runWithZone = (fn, signal = null) => store.run({ zone: null, signal }, fn);
+// `readCache` is true only inside a read-only tool: then SnapClient may answer a repeated GET from its short cache. Tools that change
+// something, and every check they make before sending, always read fresh from Snap.
+export const runWithZone = (fn, signal = null, { readCache = false } = {}) => store.run({ zone: null, signal, readCache }, fn);
+export const readCacheAllowed = () => store.getStore()?.readCache === true;
 export const currentSignal = () => store.getStore()?.signal ?? null;
 export const useZone = (zone) => {
   const holder = store.getStore();
