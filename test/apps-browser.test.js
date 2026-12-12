@@ -197,3 +197,33 @@ test("preview card: a warning sits above the money line in its own coloured box;
   await p2.shot("b");
   await p2.page.close();
 });
+
+const REPORT_DAILY = { window: { start_time: "2026-11-01T00:00:00+03:00", end_time: "2026-11-08T00:00:00+03:00" }, days: 7, total_spend: 700, total_purchases: 35, total_roas: 2.4, total_cpa: 20,
+  rows: [120, 90, 100, 80, 130, 110, 70].map((s, i) => ({ date: `2026-11-0${i + 1}`, spend: s, purchases: 5, purchase_value: s * 2.4, roas: 2.4, cpa: s / 5, impressions: 1000 })) };
+const REPORT_COMPARE = { current: { start_time: "2026-11-08T00:00:00+03:00", end_time: "2026-11-15T00:00:00+03:00" }, previous: { start_time: "2026-11-01T00:00:00+03:00", end_time: "2026-11-08T00:00:00+03:00" },
+  rows: [
+    { id: "c1", name: "total", spend: { now: 800, before: 700, change_pct: 14.3 }, purchases: { now: 30, before: 35, change_pct: -14.3 }, roas: { now: 2.1, before: 2.4, change: -0.3 }, cpa: { now: 26.7, before: 20, change: 6.7 } },
+    { id: "s1", name: "<img src=x onerror=alert(1)> Squad A", spend: { now: 500, before: 300, change_pct: 66.7 }, purchases: { now: 20, before: 15, change_pct: 33.3 }, roas: { now: 2.5, before: 2.2, change: 0.3 }, cpa: { now: 25, before: 20, change: 5 } },
+  ] };
+
+test("report card: day by day draws one bar per day and the metric switch redraws it", { skip }, async () => {
+  const { page, frame, shot } = await open(pageFor("report.html"), { tool: "snap_report", input: { view: "daily" }, result: { content: [{ type: "text", text: JSON.stringify(REPORT_DAILY) }], structuredContent: REPORT_DAILY } }, async () => ({}), "report-daily");
+  await frame.locator("#title").filter({ hasText: "Day by day" }).waitFor();
+  assert.equal(await frame.locator("#chart rect.bar").count(), 7);
+  assert.match(await frame.locator("#kpis").innerText(), /700/);
+  await shot("spend");
+  await frame.getByRole("button", { name: "Purchases" }).click();
+  assert.match(await frame.locator("#chartTitle").innerText(), /purchases by day/i);
+  await page.close();
+});
+
+test("report card: compare shows this period against the one before, with names as plain text", { skip }, async () => {
+  const { page, frame, shot } = await open(pageFor("report.html"), { tool: "snap_report", input: { view: "compare" }, result: { content: [{ type: "text", text: JSON.stringify(REPORT_COMPARE) }], structuredContent: REPORT_COMPARE } }, async () => ({}), "report-compare", "dark");
+  await frame.locator("#title").filter({ hasText: "the one before" }).waitFor();
+  assert.equal(await frame.locator("#chart .row").count(), 2);
+  assert.match(await frame.locator("#chart").innerText(), /<img src=x onerror=alert\(1\)> Squad A/, "a name that looks like code is shown as text");
+  assert.equal(await frame.locator("#chart img").count(), 0);
+  assert.match(await frame.locator("#kpis").innerText(), /\+14\.3%/);
+  await shot("dark");
+  await page.close();
+});

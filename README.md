@@ -43,7 +43,7 @@ In Claude, some answers come as interactive cards instead of plain text. Every c
 - **Every change is previewed first.** You see what will change, then confirm. Nothing is sent before that.
 - **Everything new is created paused.** Enabling is a separate step, and the preview shows what would really start spending.
 - **Undo and an audit log.** Every change is recorded with before and after values.
-- **Short, plain answers** in your language, with interactive cards in Claude (a dashboard, a board of campaigns, a preview you can confirm).
+- **Short, plain answers** in your language, with interactive cards in Claude (a dashboard, a board of campaigns, reports as charts, a preview you can confirm).
 - **Each account's own time zone,** including clock changes, so "yesterday" means yesterday where the account is.
 - **Open source (MIT) and tested:** over 600 automated tests that never touch a real account.
 
