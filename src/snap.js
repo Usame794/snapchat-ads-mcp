@@ -1,7 +1,7 @@
 // Thin client for the Snapchat Marketing API (https://adsapi.snapchat.com/v1).
 import { brokerUrlFrom, refreshViaBroker } from "./broker.js";
 import { fixFor } from "./snap-errors.js";
-import { currentSignal, runWithZone } from "./zone.js";
+import { currentSignal, readCacheAllowed, runWithZone } from "./zone.js";
 const API = "https://adsapi.snapchat.com/v1";
 const TOKEN_URL = "https://accounts.snapchat.com/login/oauth2/access_token";
 const TR = "https://tr.snapchat.com"; // Conversions API test-event tools
@@ -157,6 +157,15 @@ export class SnapClient {
     this.fetch = fetchImpl;
     this.token = null;
     this.tokenExpiry = 0;
+    // Short cache for reads made by read-only tools (see readCacheAllowed): a follow-up question about the same campaigns does not
+    // ask Snap again. Any change sent through this client empties it. SNAP_READ_CACHE_SECONDS=0 turns it off.
+    const secs = Number(env.SNAP_READ_CACHE_SECONDS ?? 30);
+    this.readCacheMs = Number.isFinite(secs) && secs > 0 ? Math.min(secs, 300) * 1000 : 0;
+    this.readCache = new Map();
+  }
+
+  clearReadCache() {
+    this.readCache.clear();
   }
 
   // Calls to Snap's Conversions API host (test-event tools only). Snap's test tools take the token as an `access_token` parameter
@@ -280,7 +289,27 @@ export class SnapClient {
     return this.token;
   }
 
-  async request(method, path, { query, body, business = false } = {}) {
+  async request(method, path, options = {}) {
+    if (method !== "GET") {
+      this.clearReadCache();
+      try {
+        return await this.requestFresh(method, path, options);
+      } finally {
+        this.clearReadCache();
+      }
+    }
+    if (!this.readCacheMs || !readCacheAllowed()) return this.requestFresh(method, path, options);
+    const key = JSON.stringify([path, options.query ?? {}, Boolean(options.business)]);
+    const hit = this.readCache.get(key);
+    if (hit && Date.now() - hit.at < this.readCacheMs) return structuredClone(hit.data);
+    const data = await this.requestFresh(method, path, options);
+    this.readCache.delete(key);
+    this.readCache.set(key, { at: Date.now(), data: structuredClone(data) });
+    while (this.readCache.size > 200) this.readCache.delete(this.readCache.keys().next().value);
+    return data;
+  }
+
+  async requestFresh(method, path, { query, body, business = false } = {}) {
     if (business && method !== "GET") throw new Error("The business API host is read-only here.");
     const url = new URL((business ? BUSINESS : API) + path);
     for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
@@ -321,6 +350,7 @@ export class SnapClient {
   // multipart/form-data upload (used for media files). The boundary header is set by fetch.
   // `path` is relative to /v1, unless `absolute` is true (Snap returns some chunk paths like /us/v1/... relative to the host).
   async upload(path, formData, { absolute = false } = {}) {
+    this.clearReadCache();
     const token = await this.accessToken();
     // Chunk paths come from an API response: they must stay on the API host, or the bearer token would go elsewhere.
     if (absolute && (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//"))) throw new Error("Upload path returned by Snap is not a plain path; refusing to send credentials to it.");

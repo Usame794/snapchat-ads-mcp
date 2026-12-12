@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Faster follow-up questions: read-only tools keep Snap's answers for 30 seconds (`SNAP_READ_CACHE_SECONDS`, `0` turns it off), so asking again about the same campaigns does not call Snap again. Tools that change something, and every safety check before a change, always read fresh, and any change empties the cache.
 - Faster, cheaper conversations: the tool list sent to the AI at the start of each conversation is about 11% smaller (hosted: about 30,000 to 26,700 tokens). The `$schema` line, the id pattern and the default `execution` entry are no longer sent (tool calls are still checked in full), the approval and date parameter texts are shorter, and the end date text is no longer cut off in compact mode. No tool was removed and nothing a tool does changed.
 
 ## 0.11.26 (2026-12-12)
