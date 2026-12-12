@@ -3,7 +3,7 @@
 [Back to the README](../README.md)
 
 ## Tools
-The full table of all 92 tools is in the [README](../README.md#what-it-can-do-all-92-tools), grouped by purpose.
+The full table of all 94 tools is in the [README](../README.md#what-it-can-do-all-94-tools), grouped by purpose.
 
 ## Ad formats
 - **Goals**: `snap_create_adsquad` takes `goal`: purchase, add to cart, page view or sign-up (need a pixel), traffic (SWIPES), awareness (IMPRESSIONS), video views, landing page views, story opens, app installs (`APP_INSTALLS`) and lead form submissions (`LEAD_FORM_SUBMISSIONS`). It also takes `ad_type` (REMOTE_WEBPAGE, SNAP_AD, STORY, COLLECTION, APP_INSTALL, DEEP_LINK or LEAD_GENERATION): a Story, Collection, App Install, Deep Link or Lead ad only fits a squad made for its type, and Snap's goal and ad type table is checked before anything is sent. `circles` targets people around places (latitude, longitude, radius).

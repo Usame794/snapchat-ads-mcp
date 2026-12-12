@@ -39,7 +39,7 @@ In Claude, some answers come as interactive cards instead of plain text. Every c
 ## Why this one
 
 - **Free and open source.** MIT licensed, no subscription, and you can read every line of the code that touches your ad account.
-- **It can launch and change campaigns, not just read them.** Campaigns, ad squads, creatives, ads, budgets, bids, schedules, targeting, audiences and catalogs. 92 tools.
+- **It can launch and change campaigns, not just read them.** Campaigns, ad squads, creatives, ads, budgets, bids, schedules, targeting, audiences and catalogs. 94 tools.
 - **Every change is previewed first.** You see what will change, then confirm. Nothing is sent before that.
 - **Everything new is created paused.** Enabling is a separate step, and the preview shows what would really start spending.
 - **Undo and an audit log.** Every change is recorded with before and after values.
@@ -69,7 +69,7 @@ All money is in the ad account's own currency, with no conversion. Purchases are
 | The funnel: impressions, swipes, views, add to cart, checkout, purchases, with the weakest step | `snap_funnel` |
 | Very large reports | `snap_report_async_start`, `snap_report_async_status`, `snap_report_async_download` |
 
-## What it can do: all 92 tools
+## What it can do: all 94 tools
 
 Everything here works on both the hosted connector and your own computer. Anything that changes something is **previewed first and created paused**, and needs your confirmation. The first rows are the ones people ask about most: launching campaigns and every ad format.
 
@@ -107,6 +107,8 @@ Estimate reach, then build pixel, lookalike and customer-list audiences and keep
 | `snap_create_lookalike` | create a lookalike audience from a customer-list seed |
 | `snap_create_pixel_audience` | audience of people who fired pixel events (e.g. ADD_CART) |
 | `snap_upload_customer_list` | customer-list audience from a local CSV; hashed locally, only hashes uploaded |
+| `snap_update_audience_users` | add or remove emails or phone numbers in an existing customer-list audience; hashed locally, only hashes sent |
+| `snap_update_audience` | edit an existing audience: name, description, retention days |
 
 ### Media, copy and clone
 Upload pictures and videos from your computer or a public link, and duplicate what works.
@@ -257,7 +259,7 @@ Prefer to keep everything on your own computer? See [running it locally](docs/lo
 | Where your login token lives | encrypted on the maintainer's Cloudflare account | only on your computer |
 | Works with ChatGPT and other remote-only apps | yes in design, [not tested yet](docs/chatgpt.md) | no |
 | Interactive cards in Claude | yes | not in the Claude Desktop extension |
-| All 92 tools | yes | yes |
+| All 94 tools | yes | yes |
 | Spending caps | none: you decide, your AI app's prompt is the approval | yes, limits you set |
 | Pictures, videos, customer lists | from a public link or pasted values | from files in `~/SnapAds` |
 

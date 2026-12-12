@@ -1,6 +1,6 @@
 # Texts for MCP directory listings
 
-Ready to paste when submitting the server to a directory. Facts match the README: 92 tools, free and open source (MIT), hosted connector or local install, every change previewed first and everything created paused, unofficial (not affiliated with Snap Inc.).
+Ready to paste when submitting the server to a directory. Facts match the README: 94 tools, free and open source (MIT), hosted connector or local install, every change previewed first and everything created paused, unofficial (not affiliated with Snap Inc.).
 
 Common details (use the ones each form asks for):
 
@@ -37,7 +37,7 @@ Run your Snapchat ads from your AI assistant: reports, audits and previewed, pau
 
 ## Short description (about 300 characters)
 
-A free, open-source MCP server for the Snapchat Marketing API. Ask in plain words how your ads are doing, why a campaign is not spending, or to launch a campaign. 92 tools. Every change is previewed first and everything new is created paused. Use the hosted connector (nothing to install) or run it locally.
+A free, open-source MCP server for the Snapchat Marketing API. Ask in plain words how your ads are doing, why a campaign is not spending, or to launch a campaign. 94 tools. Every change is previewed first and everything new is created paused. Use the hosted connector (nothing to install) or run it locally.
 
 ## Long description
 

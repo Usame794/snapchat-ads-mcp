@@ -308,7 +308,7 @@ export function createContext(server, client, env, { approvals: injectedApproval
   // Auto-apply (SNAP_AUTO_APPLY=1; the hosted connector turns it on): a change that adds no spending is applied by the preview call itself,
   // so a plan of ten new paused ads is not ten clicks. Anything that could spend (enabling, a higher budget), delete, undo, send data
   // outside the ad account, or that waits for a person's approval on a page, still stops at the preview.
-  const AUTO_NEVER = new Set(["snap_delete", "snap_undo", "snap_upload_customer_list", "snap_capi_test_event"]);
+  const AUTO_NEVER = new Set(["snap_delete", "snap_undo", "snap_upload_customer_list", "snap_update_audience_users", "snap_capi_test_event"]);
   const autoApply = env.SNAP_AUTO_APPLY === "1" && !externalApproval && policy.humanApproval !== "elicit";
 
   // Every mutating tool goes through this one path:
