@@ -1,12 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.11.26 (2026-12-12)
 - **Add or remove people in an existing audience (new tools `snap_update_audience_users` and `snap_update_audience`, 94 tools).** Until now a customer list could only be created new. The new tool adds emails or phone numbers to an audience you already have, or removes them, from a local CSV, a pasted list, or (hosted) a public CSV link. Values are normalised and SHA-256 hashed before anything is sent, only counts are shown in the preview, the audience must belong to the ad account, every change is logged without raw values, and it always waits for confirmation (never auto-applied). Removing cannot be undone by `snap_undo`; add the same people again. `snap_update_audience` edits an audience's name, description and retention (only the fields you give), with a before and after preview.
 
 - Hosted connector: the logo is now also served as a PNG (`/favicon.ico`, `/icon.png`, `/apple-touch-icon.png`) and linked from the home page, because some apps only show PNG icons.
-
-## Unreleased
-
 - Fix: `snap_create_lead_form` now always sends `default_end_page` (headline and description), the field Snap requires; before, Snap refused every form with error E25022. `end_page` takes optional `headline` and `description`, plus the optional button (`call_to_action` and `url`).
 
 ## 0.11.25 (2026-12-10)
