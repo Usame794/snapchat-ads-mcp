@@ -16,7 +16,7 @@ async function setup({ hosted = true } = {}) {
   const calls = [];
   const logFile = join(mkdtempSync(join(tmpdir(), "ht-")), "log.jsonl");
   const fake = {
-    request: async (m, path, o) => { calls.push({ m, path, body: o?.body }); return { request_status: "SUCCESS" }; },
+    request: async (m, path, o) => { calls.push({ m, path, body: o?.body }); if (m === "GET" && path === "/adaccounts/acc1/segments") return { segments: [{ segment: { id: "seg1", name: "Existing", source_type: "FIRST_PARTY" } }] }; return { request_status: "SUCCESS" }; },
     createEntity: async (entity, obj) => { calls.push({ create: entity, obj }); return { id: "seg1", name: obj.name }; },
   };
   const server = new McpServer({ name: "t", version: "1" });
@@ -104,4 +104,51 @@ test("hosted async report: the rows come back in the answer, cut to a size limit
   const small = await downloadAsyncReport(client, { entity: "campaign", id: "c1", report_run_id: "r1", fetchImpl: async () => new Response("a,b\n1,2\n"), dir, inline: true });
   assert.deepEqual(small.csv_rows, ["1,2"]);
   assert.equal(small.note, undefined);
+});
+
+test("update audience users: add and remove send hashes to the existing audience, previews show only counts, nothing raw is sent or logged", async () => {
+  for (const [action, method] of [["add", "POST"], ["remove", "DELETE"]]) {
+    const t = await setup();
+    const args = { segment_id: "seg1", action, values: ["Ann@Example.com", "ann@example.com", "bob@example.com", "nope"], kind: "email" };
+    const prev = await t.call("snap_update_audience_users", args);
+    const body = JSON.parse(prev.content[0].text);
+    assert.equal(body.applied, false);
+    assert.equal(body[`would_${action}`].valid_unique, 2);
+    assert.equal(body[`would_${action}`].invalid_skipped, 1);
+    assert.ok(!JSON.stringify(prev).includes("example.com"), "no raw value in the preview");
+    assert.equal(t.calls.filter((c) => c.m && c.m !== "GET").length, 0, "the preview sent nothing");
+    const done = await t.call("snap_update_audience_users", { ...args, confirm: true, approval_token: body.approval_token });
+    assert.ok(!done.isError, JSON.stringify(done).slice(0, 300));
+    const sentCalls = t.calls.filter((c) => c.m === method && /\/segments\/seg1\/users$/.test(c.path));
+    assert.equal(sentCalls.length, 1, `${method} sent once`);
+    assert.match(JSON.stringify(sentCalls[0].body), /EMAIL_SHA256/);
+    assert.equal(sentCalls[0].body.users[0].data.length, 2);
+    assert.ok(!/example\.com/i.test(JSON.stringify(sentCalls[0].body)), "only hashes were sent");
+    assert.ok(!t.calls.some((c) => c.create), "no new audience was created");
+    const log = JSON.stringify(readLogStrict(t.logFile));
+    assert.ok(!/example\.com|ann@|bob@/i.test(log), "no raw value in the log");
+    assert.match(log, action === "add" ? /added 2 hashed email/ : /removed 2 hashed email/);
+  }
+});
+
+test("update audience users: a changed list needs a new preview, one source is required, and it is never auto-applied", async () => {
+  const t = await setup();
+  const prev = JSON.parse((await t.call("snap_update_audience_users", { segment_id: "seg1", action: "add", values: ["a@b.com"], kind: "email" })).content[0].text);
+  const other = await t.call("snap_update_audience_users", { segment_id: "seg1", action: "add", values: ["a@b.com", "c@d.com"], kind: "email", confirm: true, approval_token: prev.approval_token });
+  assert.ok(other.isError);
+  const both = await t.call("snap_update_audience_users", { segment_id: "seg1", action: "add", values: ["a@b.com"], csv_url: "https://cdn.example.com/a.csv", kind: "email" });
+  assert.ok(both.isError);
+  assert.match(both.content[0].text, /either values/);
+  const none = await t.call("snap_update_audience_users", { segment_id: "seg1", action: "remove", kind: "email" });
+  assert.ok(none.isError);
+  const noValid = await t.call("snap_update_audience_users", { segment_id: "seg1", action: "remove", values: ["nope"], kind: "email" });
+  assert.match(noValid.content[0].text, /No valid email/);
+});
+
+test("update audience users: an audience that is not in this ad account is refused and nothing is sent", async () => {
+  const t = await setup();
+  const r = await t.call("snap_update_audience_users", { segment_id: "999", action: "remove", values: ["a@b.com"], kind: "email" });
+  assert.ok(r.isError);
+  assert.match(r.content[0].text, /not one of this ad account's audiences/);
+  assert.equal(t.calls.filter((c) => c.m && c.m !== "GET").length, 0);
 });

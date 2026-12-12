@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Add or remove people in an existing audience (new tool `snap_update_audience_users`, 93 tools).** Until now a customer list could only be created new. The new tool adds emails or phone numbers to an audience you already have, or removes them, from a local CSV, a pasted list, or (hosted) a public CSV link. Values are normalised and SHA-256 hashed before anything is sent, only counts are shown in the preview, the audience must belong to the ad account, every change is logged without raw values, and it always waits for confirmation (never auto-applied). Removing cannot be undone by `snap_undo`; add the same people again.
 
 - Hosted connector: the logo is now also served as a PNG (`/favicon.ico`, `/icon.png`, `/apple-touch-icon.png`) and linked from the home page, because some apps only show PNG icons.
 

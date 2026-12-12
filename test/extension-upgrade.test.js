@@ -33,6 +33,6 @@ test("the extension's environment starts the server in every state of the Tool s
   assert.equal(await toolCount({ ...base, SNAP_TOOLSETS: "" }), CORE_TOOLS.length, "empty: core");
   assert.equal(await toolCount({ ...base }), CORE_TOOLS.length, "missing: core");
   assert.equal(await toolCount({ ...base, SNAP_TOOLSETS: "core" }), CORE_TOOLS.length);
-  assert.equal(await toolCount({ ...base, SNAP_TOOLSETS: "all" }), 92, "a real value wins over the default");
+  assert.equal(await toolCount({ ...base, SNAP_TOOLSETS: "all" }), 93, "a real value wins over the default");
   assert.equal(await toolCount({ ...base, SNAP_TOOLSETS: "core,reports" }) > CORE_TOOLS.length, true);
 });

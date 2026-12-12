@@ -120,3 +120,23 @@ export async function uploadCustomerList({ client, segmentId, hashes, kind, logF
   logChange({ entity: "customer_list", id: segmentId, change: `uploaded ${sent} hashed ${kind} identifiers` }, logFile);
   return sent;
 }
+
+// Adds (POST) or removes (DELETE) hashed identifiers in an audience that already exists, in the same batches as a new upload.
+export async function updateSegmentUsers({ client, segmentId, hashes, kind, action, logFile }) {
+  if (!["add", "remove"].includes(action)) throw new Error("action must be add or remove");
+  const method = action === "add" ? "POST" : "DELETE";
+  const done = action === "add" ? "added" : "removed";
+  let sent = 0;
+  try {
+    for (let i = 0; i < hashes.length; i += BATCH) {
+      const chunk = hashes.slice(i, i + BATCH);
+      await client.request(method, `/segments/${segmentId}/users`, { body: { users: [{ schema: [SCHEMAS[kind]], data: chunk.map((h) => [h]) }] } });
+      sent += chunk.length;
+    }
+  } catch (e) {
+    logChange({ entity: "customer_list", id: segmentId, change: `${action} FAILED after ${sent}: ${e.message}` }, logFile);
+    throw new Error(`${e.message}. ${sent} identifiers were ${done} before the failure (segment ${segmentId}).`);
+  }
+  logChange({ entity: "customer_list", id: segmentId, change: `${done} ${sent} hashed ${kind} identifiers` }, logFile);
+  return sent;
+}

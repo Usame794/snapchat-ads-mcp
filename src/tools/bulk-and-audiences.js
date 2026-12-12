@@ -5,7 +5,7 @@ import { digest } from "../approval.js";
 import { executeBulkEdit, plans, prepareBulkEdit } from "../bulk-edit.js";
 import { planUndo, undoableEntries } from "../changes.js";
 import { createWithAutoStrip, planCloneCreative } from "../creative-tools.js";
-import { buildCustomerSegment, identifiersFromCsvText, identifiersFromValues, readIdentifiers, uploadCustomerList } from "../customer-list.js";
+import { buildCustomerSegment, identifiersFromCsvText, identifiersFromValues, readIdentifiers, updateSegmentUsers, uploadCustomerList } from "../customer-list.js";
 import { checkBatch, runBatch } from "../influencer-batch.js";
 import { buildCreative } from "../influencer.js";
 import { assertFileAllowed } from "../media-dir.js";
@@ -211,6 +211,69 @@ export function registerBulkAndAudiences(ctx) {
           const segment = await client.createEntity("segment", buildCustomerSegment({ adAccountId, name, description: hosted ? "Customer list uploaded through the hosted connector (hashed)" : undefined }));
           const sent = await uploadCustomerList({ client, segmentId: segment.id, hashes: data.hashes, kind, logFile });
           return { applied: true, segment_id: segment.id, uploaded: sent, ...summary, note: "Snap needs a while to match the list before it shows a size." };
+        },
+      };
+    },
+  );
+
+  write(
+    "snap_update_audience_users",
+    hosted
+      ? {
+          description:
+            "Add people to, or remove people from, a customer-list audience that already exists (see snap_list_segments), using emails or phone numbers. Give them as `values` (a list; up to 5000) or as `csv_url` (a public https link to a CSV with a header row, up to 20 MB). They are normalised and SHA-256 hashed in memory; only hashes go to Snapchat, and the raw values are never stored, logged or shown. Previews (counts only) unless confirm=true. Removing is not undone by snap_undo: add the same people again to reverse it. Local phone numbers need default_country_code, otherwise they are counted as invalid.",
+          shape: {
+            segment_id: id().describe("The existing customer-list audience (from snap_list_segments)"),
+            action: z.enum(["add", "remove"]).describe("add = put these people into the audience; remove = take them out"),
+            values: z.array(z.string().max(200)).max(5000).optional().describe("Emails or phone numbers, one per item (up to 5000). For more, use csv_url."),
+            csv_url: z.string().max(2000).optional().describe("Public https link to a .csv with a header row"),
+            kind: z.enum(["email", "phone"]),
+            column: z.string().optional().describe("With csv_url: header of the column to use; found automatically when omitted"),
+            default_country_code: COUNTRY_CODE,
+          },
+          destructive: true,
+          repeatGuard: true,
+        }
+      : {
+          description:
+            "Add people to, or remove people from, a customer-list audience that already exists (see snap_list_segments), using a local CSV of emails or phone numbers, or a short list of `values`. Values are normalised and SHA-256 hashed on this machine; only hashes are sent and no raw value is ever shown or logged. Previews (counts only) unless confirm=true. Removing is not undone by snap_undo: add the same people again to reverse it. Local phone numbers get default_country_code (or SNAP_DEFAULT_PHONE_CODE); without either they are counted as invalid.",
+          shape: {
+            segment_id: id().describe("The existing customer-list audience (from snap_list_segments)"),
+            action: z.enum(["add", "remove"]).describe("add = put these people into the audience; remove = take them out"),
+            file_path: z.string().optional().describe("Absolute path to a .csv with a header row"),
+            values: z.array(z.string().max(200)).max(5000).optional().describe("Emails or phone numbers, one per item (up to 5000), instead of a file"),
+            kind: z.enum(["email", "phone"]),
+            column: z.string().optional().describe("Header of the column to use; found automatically when omitted"),
+            default_country_code: COUNTRY_CODE,
+          },
+          destructive: true,
+          repeatGuard: true,
+        },
+    async ({ segment_id, action, file_path, values, csv_url, kind, column, default_country_code }) => {
+      const cc = default_country_code ?? policy.defaultPhoneCode ?? undefined;
+      const given = (values?.length ? 1 : 0) + (csv_url ? 1 : 0) + (file_path ? 1 : 0);
+      if (given !== 1) throw new Error(hosted ? "Give either values (a list) or csv_url (a link to a CSV), not both and not neither." : "Give either file_path (a CSV) or values (a list), not both and not neither.");
+      await assertSegments([segment_id]);
+      let data;
+      let source;
+      if (file_path) {
+        assertFileAllowed(file_path, policy.mediaDir);
+        data = readIdentifiers(file_path, { kind, column, defaultCountryCode: cc });
+        source = { file: fileState(file_path) };
+      } else {
+        data = csv_url ? identifiersFromCsvText(await downloadCsvText(csv_url), { kind, column, defaultCountryCode: cc }) : identifiersFromValues(values, { kind, defaultCountryCode: cc });
+        // What the approval is bound to: the hashed content, so a list that changes between preview and confirm is refused.
+        source = { content: digest([...data.hashes].sort()) };
+      }
+      const summary = { column_used: data.column, rows: data.rows, valid_unique: data.valid, invalid_skipped: data.invalid, duplicates_removed: data.duplicates };
+      if (!data.valid) throw new Error(`No valid ${kind} values found. ${JSON.stringify(summary)}`);
+      const verb = action === "add" ? "add" : "remove";
+      return {
+        state: { ...source, summary, segment_id, action },
+        preview: { applied: false, dry_run: true, [`would_${verb}`]: summary, segment_id, note: `Only SHA-256 hashes would be sent. Nothing was changed. Re-run with confirm=true.` },
+        execute: async () => {
+          const sent = await updateSegmentUsers({ client, segmentId: segment_id, hashes: data.hashes, kind, action, logFile });
+          return { applied: true, segment_id, action, [action === "add" ? "added" : "removed"]: sent, ...summary, note: "Snap needs a while to re-match the list before the audience size changes." };
         },
       };
     },

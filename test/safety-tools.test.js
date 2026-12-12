@@ -335,6 +335,7 @@ const WRITE_CALLS = (csv, img) => ({
   snap_upload_media: { file_path: img },
   snap_upload_media_from_url: { url: "https://cdn.example.com/pic.png" },
   snap_upload_customer_list: { file_path: csv, kind: "email", name: "Customers" },
+  snap_update_audience_users: { segment_id: "111", action: "add", file_path: csv, kind: "email" },
   snap_delete: { entity: "adsquad", id: "s2", confirm_name: "Squad s2" },
   snap_undo: {},
 });
@@ -358,7 +359,7 @@ test("every mutating tool previews with an approval token, refuses confirm=true 
   const { tools } = await listing.client.listTools();
   const writeTools = tools.filter((x) => x.annotations?.readOnlyHint === false && x.inputSchema.properties.confirm).map((x) => x.name).sort();
   assert.deepEqual(writeTools, [...new Set(Object.keys(calls).map((k) => MERGED_TOOL[k] ?? k))].sort(), "the table above covers every mutating tool");
-  assert.equal(tools.length, 92);
+  assert.equal(tools.length, 93);
   for (const tool of tools) {
     assert.equal(tool.inputSchema.additionalProperties, false, `${tool.name} rejects unknown arguments`);
     assert.equal(typeof tool.annotations?.readOnlyHint, "boolean", `${tool.name} is annotated`);
