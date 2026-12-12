@@ -74,7 +74,7 @@ const dummy = (schema = {}, key = "") => {
   if (schema.enum) return schema.enum[0];
   if (schema.anyOf) return dummy(schema.anyOf.find((s) => s.type !== "null") ?? schema.anyOf[0], key);
   switch (schema.type) {
-    case "string": return schema.pattern ? ID : schema.format === "uri" ? "https://example.com" : /date/.test(key) ? "2026-11-01" : "test name";
+    case "string": return schema.pattern || /(^|_)ids?$/.test(key) ? ID : schema.format === "uri" ? "https://example.com" : /date/.test(key) ? "2026-11-01" : "test name";
     case "integer": case "number": return schema.minimum ?? (schema.exclusiveMinimum != null ? schema.exclusiveMinimum + 1 : 1);
     case "boolean": return false;
     case "array": return schema.minItems ? [dummy(schema.items ?? { type: "string" }, key)] : [];
