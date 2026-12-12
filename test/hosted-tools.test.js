@@ -17,6 +17,8 @@ async function setup({ hosted = true } = {}) {
   const logFile = join(mkdtempSync(join(tmpdir(), "ht-")), "log.jsonl");
   const fake = {
     request: async (m, path, o) => { calls.push({ m, path, body: o?.body }); if (m === "GET" && path === "/adaccounts/acc1/segments") return { segments: [{ segment: { id: "seg1", name: "Existing", source_type: "FIRST_PARTY" } }] }; return { request_status: "SUCCESS" }; },
+    getEntity: async (e, id) => ({ id, name: "Existing", description: "old", retention_in_days: 30, ad_account_id: "acc1", source_type: "FIRST_PARTY" }),
+    updateEntity: async (e, obj) => { calls.push({ update: e, obj }); return obj; },
     createEntity: async (entity, obj) => { calls.push({ create: entity, obj }); return { id: "seg1", name: obj.name }; },
   };
   const server = new McpServer({ name: "t", version: "1" });
@@ -151,4 +153,20 @@ test("update audience users: an audience that is not in this ad account is refus
   assert.ok(r.isError);
   assert.match(r.content[0].text, /not one of this ad account's audiences/);
   assert.equal(t.calls.filter((c) => c.m && c.m !== "GET").length, 0);
+});
+
+test("update audience: only the given fields change, the preview shows before and after, and a no-op or empty edit is refused", async () => {
+  const t = await setup();
+  const args = { segment_id: "seg1", name: "Renamed audience", retention_days: 90 };
+  const prev = JSON.parse((await t.call("snap_update_audience", args)).content[0].text);
+  assert.deepEqual(prev.would_change, { name: { from: "Existing", to: "Renamed audience" }, retention_in_days: { from: 30, to: 90 } });
+  assert.equal(t.calls.filter((c) => c.update).length, 0, "the preview changed nothing");
+  const done = await t.call("snap_update_audience", { ...args, confirm: true, approval_token: prev.approval_token });
+  assert.ok(!done.isError, JSON.stringify(done).slice(0, 300));
+  const up = t.calls.find((c) => c.update === "segment");
+  assert.deepEqual([up.obj.name, up.obj.retention_in_days, up.obj.description], ["Renamed audience", 90, "old"]);
+  assert.match(JSON.stringify(readLogStrict(t.logFile)), /edited name, retention_in_days/);
+  assert.ok((await t.call("snap_update_audience", { segment_id: "seg1" })).isError, "nothing given");
+  assert.match((await t.call("snap_update_audience", { segment_id: "seg1", name: "Existing" })).content[0].text, /Nothing to change/);
+  assert.match((await t.call("snap_update_audience", { segment_id: "999", name: "Whatever" })).content[0].text, /not one of this ad account's audiences/);
 });

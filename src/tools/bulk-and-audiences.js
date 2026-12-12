@@ -3,7 +3,7 @@
 import { activationImpact, scheduleOpensDelivery } from "../activation.js";
 import { digest } from "../approval.js";
 import { executeBulkEdit, plans, prepareBulkEdit } from "../bulk-edit.js";
-import { planUndo, undoableEntries } from "../changes.js";
+import { logChange, planUndo, undoableEntries } from "../changes.js";
 import { createWithAutoStrip, planCloneCreative } from "../creative-tools.js";
 import { buildCustomerSegment, identifiersFromCsvText, identifiersFromValues, readIdentifiers, updateSegmentUsers, uploadCustomerList } from "../customer-list.js";
 import { checkBatch, runBatch } from "../influencer-batch.js";
@@ -274,6 +274,42 @@ export function registerBulkAndAudiences(ctx) {
         execute: async () => {
           const sent = await updateSegmentUsers({ client, segmentId: segment_id, hashes: data.hashes, kind, action, logFile });
           return { applied: true, segment_id, action, [action === "add" ? "added" : "removed"]: sent, ...summary, note: "Snap needs a while to re-match the list before the audience size changes." };
+        },
+      };
+    },
+  );
+
+  write(
+    "snap_update_audience",
+    {
+      description: "Edit an existing audience (see snap_list_segments): change its name, description and/or how long people stay in it (retention_days). Only the fields you give are changed. Nothing is delivered and the people in the audience are not touched (for that, see snap_update_audience_users). Previews the before and after unless confirm=true.",
+      shape: {
+        segment_id: id().describe("The audience to edit (from snap_list_segments)"),
+        name: z.string().min(3).max(375).optional().describe("New audience name"),
+        description: z.string().max(1000).optional().describe("New description"),
+        retention_days: z.number().int().min(1).max(9999).optional().describe("How many days people stay in the audience (1-9999)"),
+      },
+      repeatGuard: true,
+    },
+    async ({ segment_id, name, description, retention_days }) => {
+      const patch = {};
+      if (name !== undefined) patch.name = name.trim();
+      if (description !== undefined) patch.description = description;
+      if (retention_days !== undefined) patch.retention_in_days = retention_days;
+      if (!Object.keys(patch).length) throw new Error("Give at least one of name, description or retention_days.");
+      if (patch.name !== undefined && patch.name.length < 3) throw new Error("name must be at least 3 characters");
+      await assertSegments([segment_id]);
+      const cur = await client.getEntity("segment", segment_id);
+      const before = Object.fromEntries(Object.keys(patch).map((k) => [k, cur[k] ?? null]));
+      const changed = Object.keys(patch).filter((k) => patch[k] !== (cur[k] ?? null));
+      if (!changed.length) throw new Error("Nothing to change: the audience already has those values.");
+      return {
+        state: { segment_id, before },
+        preview: { applied: false, dry_run: true, segment_id, name: cur.name, would_change: Object.fromEntries(changed.map((k) => [k, { from: before[k], to: patch[k] }])), note: "Nothing was changed. Re-run with confirm=true." },
+        execute: async () => {
+          await client.updateEntity("segment", { ...cur, ad_account_id: cur.ad_account_id ?? account(), ...patch });
+          logChange({ entity: "audience", id: segment_id, name: patch.name ?? cur.name, change: `edited ${changed.join(", ")}`, before, after: Object.fromEntries(changed.map((k) => [k, patch[k]])) }, logFile);
+          return { applied: true, segment_id, changed };
         },
       };
     },
