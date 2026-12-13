@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.27 (2026-12-13)
 
 - New card: `snap_report` now shows its answer as a chart in Claude. Day by day and hour of day as bars (switch between spend, purchases and ROAS), this period against the one before as paired bars with the change in each figure, and spend by ad squad, ad or audience as a ranked list. Apps without cards get the same data as before.
 - Faster follow-up questions: read-only tools keep Snap's answers for 30 seconds (`SNAP_READ_CACHE_SECONDS`, `0` turns it off), so asking again about the same campaigns does not call Snap again. Tools that change something, and every safety check before a change, always read fresh, and any change empties the cache.
