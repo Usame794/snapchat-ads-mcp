@@ -17,9 +17,10 @@ export const APP_URIS = {
   setup: uri("setup"),
   advice: uri("advice"),
   start: uri("start"),
+  report: uri("report"),
 };
 // Which tool shows which card. Every tool that previews a change (it has `confirm`) shows the preview card.
-export const APP_TOOLS = { snap_dashboard: APP_URIS.dashboard, snap_campaign_board: APP_URIS.board, snap_change_history: APP_URIS.history, snap_setup_check: APP_URIS.setup, snap_budget_advice: APP_URIS.advice, snap_start_here: APP_URIS.start };
+export const APP_TOOLS = { snap_report: APP_URIS.report, snap_dashboard: APP_URIS.dashboard, snap_campaign_board: APP_URIS.board, snap_change_history: APP_URIS.history, snap_setup_check: APP_URIS.setup, snap_budget_advice: APP_URIS.advice, snap_start_here: APP_URIS.start };
 
 // The card pages come from the apps/ folder. A hosted build has no folder: it hands the same pages over as text with useAssets().
 let assets = null;
@@ -61,6 +62,7 @@ export function registerApps(server) {
     ["snap-ads-history", APP_URIS.history, "history.html", "Change history with before and after values and Undo buttons that go through the usual preview and approval."],
     ["snap-ads-setup", APP_URIS.setup, "setup.html", "Connection and safety checklist with how to fix anything missing."],
     ["snap-ads-advice", APP_URIS.advice, "advice.html", "Budget suggestions to tick and apply together; each still previews and uses its approval token."],
+    ["snap-ads-report", APP_URIS.report, "report.html", "Report as a chart: day by day, hour of day, this period against the one before, or spend by ad squad, ad or audience."],
     ["snap-ads-start", APP_URIS.start, "start.html", "First-run guide: connection, ad account, and one-tap first wins with a progress bar."],
   ];
   for (const [name, uri, file, description] of pages) {

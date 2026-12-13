@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report</title>
+<style>
+:root{--fb-bg:#fff;--fb-bg2:#f4f5f7;--fb-text:#14171c;--fb-muted:#5b6270;--fb-border:#d9dce2;--fb-good:#1a8a5a;--fb-bad:#c92a2a;--fb-warn:#9a5b00;--accent:#3b5bdb}
+@media (prefers-color-scheme:dark){:root{--fb-bg:#1b1d22;--fb-bg2:#252830;--fb-text:#eceef2;--fb-muted:#9aa1ad;--fb-border:#3a3e48;--fb-good:#4cd38e;--fb-bad:#ff7b7b;--fb-warn:#ffc15a;--accent:#8aa0ff}}
+:root[data-theme=light]{--fb-bg:#fff;--fb-bg2:#f4f5f7;--fb-text:#14171c;--fb-muted:#5b6270;--fb-border:#d9dce2;--fb-good:#1a8a5a;--fb-bad:#c92a2a;--fb-warn:#9a5b00;--accent:#3b5bdb}
+:root[data-theme=dark]{--fb-bg:#1b1d22;--fb-bg2:#252830;--fb-text:#eceef2;--fb-muted:#9aa1ad;--fb-border:#3a3e48;--fb-good:#4cd38e;--fb-bad:#ff7b7b;--fb-warn:#ffc15a;--accent:#8aa0ff}
+:root{--bg:var(--color-background-primary,var(--fb-bg));--bg2:var(--color-background-secondary,var(--fb-bg2));--text:var(--color-text-primary,var(--fb-text));--muted:var(--color-text-secondary,var(--fb-muted));--border:var(--color-border-primary,var(--fb-border));--good:var(--color-text-success,var(--fb-good));--bad:var(--color-text-danger,var(--fb-bad));--warn:var(--color-text-warning,var(--fb-warn))}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--bg);color:var(--text);font:14px/1.45 var(--font-sans,system-ui,-apple-system,"Segoe UI",sans-serif)}
+h1{font-size:18px;margin:0}h2{font-size:14px;margin:0 0 8px;color:var(--muted);font-weight:600}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.sub{color:var(--muted);font-size:12px}
+.seg{display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.seg button{min-height:44px;min-width:56px;padding:0 14px;border:0;background:var(--bg);color:var(--text);font:inherit;cursor:pointer}
+.seg button+button{border-left:1px solid var(--border)}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.tile,.card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:12px}
+.tile .label{color:var(--muted);font-size:12px}.tile .value{font-size:22px;font-weight:650;margin-top:2px}
+.card{margin-bottom:12px}
+.bar{fill:var(--accent)}.axis{fill:var(--muted);font-size:10px}
+.track{height:12px;border-radius:6px;background:var(--border);overflow:hidden;position:relative}
+.fill{height:100%;background:var(--accent)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;color:var(--muted);font-size:12px;margin-top:6px}
+.warn{color:var(--warn);font-size:12px;margin:8px 0 0}
+.skeleton{background:linear-gradient(90deg,var(--bg2),var(--border),var(--bg2));background-size:200% 100%;animation:sk 1.2s linear infinite;border-radius:8px;min-height:64px}
+@keyframes sk{to{background-position:-200% 0}}
+.err{color:var(--bad)}
+.alert{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--warn);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.alert.critical{border-color:var(--bad)}
+.alert .x{min-height:44px;min-width:44px;border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.skeleton{animation:none}}
+.line{fill:none;stroke:var(--good);stroke-width:2}
+.dot{fill:var(--good)}
+.rows{display:grid;gap:8px}
+.row .top{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.row .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pair{display:grid;gap:3px;margin-top:4px}
+.fill.before{background:var(--muted);opacity:.55}
+.chg{font-weight:650;white-space:nowrap}
+.up{color:var(--good)}.down{color:var(--bad)}.flat{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1 id="title">Report</h1><div class="sub" id="sub">Loading...</div></div>
+    <div class="seg" role="group" aria-label="What to show" id="seg" hidden></div>
+  </header>
+  <section class="tiles" id="kpis" aria-live="polite"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></section>
+  <section class="card" id="chartCard"><h2 id="chartTitle">By day</h2><div id="chart"><div class="skeleton"></div></div></section>
+  <p class="warn" id="warn" hidden></p>
+</main>
+<!--BRIDGE-->
+<script>
+(function () {
+  const { el, num } = window.snapApp;
+  const $ = (id) => document.getElementById(id);
+  const ns = "http://www.w3.org/2000/svg";
+  const svgEl = (tag, attrs) => { const n = document.createElementNS(ns, tag); for (const k in attrs) n.setAttribute(k, String(attrs[k])); return n; };
+  const METRICS = { spend: "Spend", purchases: "Purchases", roas: "ROAS" };
+  const state = { data: null, metric: "spend" };
+
+  function tile(label, value, tone) {
+    const v = el("div", { class: "value" }, value);
+    if (tone) v.style.color = "var(--" + tone + ")";
+    return el("div", { class: "tile" }, el("div", { class: "label" }, label), v);
+  }
+  function tiles(list) {
+    const k = $("kpis");
+    k.textContent = "";
+    k.hidden = !list.length;
+    for (const t of list) k.append(tile(t[0], t[1], t[2]));
+  }
+  const roasTone = (r) => (r === null || r === undefined ? "" : r >= 1 ? "good" : "bad");
+  const totalsTiles = (d) => [["Spend", num(d.total_spend)], ["Purchases", num(d.total_purchases, 0)], ["ROAS", num(d.total_roas), roasTone(d.total_roas)], ["Cost per purchase", num(d.total_cpa)]];
+  const day = (iso) => (iso ? String(iso).slice(0, 10) : "");
+  // Snap's end time is the start of the day after the last one, so the last day shown is the day before it.
+  const lastDay = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})T00:00:00/.exec(String(iso || "")); if (!m) return day(iso); const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] - 1)); return d.toISOString().slice(0, 10); };
+  const windowText = (w) => (w && w.start_time ? day(w.start_time) + " to " + lastDay(w.end_time) : "");
+
+  function metricButtons(show) {
+    const seg = $("seg");
+    seg.hidden = !show;
+    seg.textContent = "";
+    if (!show) return;
+    for (const m of Object.keys(METRICS)) seg.append(el("button", { type: "button", "aria-pressed": String(state.metric === m), onclick: () => { state.metric = m; render(state.data); } }, METRICS[m]));
+  }
+
+  // Vertical bars, one per point (a day or an hour). Values that Snap did not report (null) are drawn as an empty slot.
+  function bars(points, label, describe) {
+    const box = $("chart");
+    box.textContent = "";
+    if (!points.length) { box.append(el("div", { class: "sub" }, "No data for this period.")); return; }
+    const W = 600, H = 160, padB = 18;
+    const vals = points.map((p) => (typeof p.value === "number" ? p.value : 0));
+    const max = Math.max.apply(null, vals) || 1;
+    const bw = W / points.length;
+    const svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": label });
+    svg.style.width = "100%"; svg.style.height = "auto";
+    points.forEach((p, i) => {
+      const h = Math.max(typeof p.value === "number" && p.value > 0 ? 1 : 0, ((H - padB) * vals[i]) / max);
+      const r = svgEl("rect", { class: "bar", x: i * bw + bw * 0.12, y: H - padB - h, width: bw * 0.76, height: h, rx: 2 });
+      const t = svgEl("title", {}); t.textContent = describe(p); r.append(t);
+      svg.append(r);
+    });
+    [0, points.length - 1].forEach((i, k) => {
+      const tx = svgEl("text", { class: "axis", x: k === 0 ? 0 : W, y: H - 4, "text-anchor": k === 0 ? "start" : "end" });
+      tx.textContent = points[i].label;
+      svg.append(tx);
+    });
+    box.append(svg, el("div", { class: "legend" }, el("span", null, "Highest: " + num(max, state.metric === "purchases" ? 0 : 2)), el("span", null, "Hover or tap a bar for its numbers")));
+  }
+
+  // Horizontal bars for rows with a name (ad squads, ads, countries, ages...), largest spend first.
+  function rowBars(rows, nameOf) {
+    const box = $("chart");
+    box.textContent = "";
+    if (!rows.length) { box.append(el("div", { class: "sub" }, "No rows with spend in this period.")); return; }
+    const top = Math.max.apply(null, rows.map((r) => r.spend || 0)) || 1;
+    const list = el("div", { class: "rows" });
+    for (const r of rows.slice(0, 25)) {
+      const f = el("div", { class: "fill" });
+      f.style.width = Math.min(100, ((r.spend || 0) / top) * 100) + "%";
+      list.append(el("div", { class: "row" },
+        el("div", { class: "top" }, el("span", { class: "name", title: nameOf(r) }, nameOf(r)), el("span", { class: "sub" }, "spend " + num(r.spend) + " | purchases " + num(r.purchases, 0) + " | ROAS " + num(r.roas))),
+        el("div", { class: "track" }, f)));
+    }
+    box.append(list);
+    if (rows.length > 25) box.append(el("div", { class: "legend" }, el("span", null, "Showing the 25 rows with the most spend of " + rows.length)));
+  }
+
+  // lowerIsBetter: true (cost per purchase), false (purchases, ROAS) or null (spend: more is neither good nor bad).
+  function change(now, before, pct, lowerIsBetter) {
+    if (pct === null || pct === undefined) {
+      if (typeof now === "number" && typeof before === "number" && before !== now) pct = before ? ((now - before) / Math.abs(before)) * 100 : null;
+    }
+    if (pct === null || pct === undefined || !isFinite(pct)) return el("span", { class: "chg flat" }, "n/a");
+    const good = lowerIsBetter ? pct < 0 : pct > 0;
+    const cls = Math.abs(pct) < 0.5 || lowerIsBetter === null ? "flat" : good ? "up" : "down";
+    return el("span", { class: "chg " + cls }, (pct > 0 ? "+" : "") + num(pct, 1) + "%");
+  }
+
+  // Compare: each row shows this period against the one before, as two bars and a change.
+  function compareRows(rows) {
+    const box = $("chart");
+    box.textContent = "";
+    if (!rows.length) { box.append(el("div", { class: "sub" }, "Nothing to compare.")); return; }
+    const m = state.metric;
+    const get = (r, k) => (r[m] ? r[m][k] : null);
+    const top = Math.max.apply(null, rows.flatMap((r) => [get(r, "now") || 0, get(r, "before") || 0])) || 1;
+    const list = el("div", { class: "rows" });
+    for (const r of rows.slice(0, 25)) {
+      const now = get(r, "now"), before = get(r, "before");
+      const bar = (v, cls, label) => { const f = el("div", { class: "fill" + (cls ? " " + cls : "") }); f.style.width = Math.min(100, ((v || 0) / top) * 100) + "%"; return el("div", { title: label + ": " + num(v) }, el("div", { class: "track" }, f)); };
+      const name = r.name === "total" ? "Total" : r.name || r.id || "";
+      list.append(el("div", { class: "row" },
+        el("div", { class: "top" }, el("span", { class: "name", title: name }, name), el("span", null, el("span", { class: "sub" }, num(before, m === "purchases" ? 0 : 2) + " → " + num(now, m === "purchases" ? 0 : 2) + "  "), change(now, before, r[m] ? (m === "roas" ? null : r[m].change_pct) : null, m === "spend" ? null : false))),
+        el("div", { class: "pair" }, bar(now, "", "This period"), bar(before, "before", "Period before"))));
+    }
+    box.append(list, el("div", { class: "legend" }, el("span", null, "Top bar: this period"), el("span", null, "Lighter bar: the period before")));
+  }
+
+  function render(d) {
+    state.data = d;
+    const w = $("warn");
+    w.hidden = true;
+    if (!d || typeof d !== "object") { $("sub").textContent = "No data."; tiles([]); $("chart").textContent = ""; return; }
+    const warnings = [d.warning].concat(d.warnings || []).filter(Boolean);
+    if (warnings.length) { w.hidden = false; w.textContent = warnings.join(" "); }
+
+    if (d.current && d.previous && Array.isArray(d.rows)) {
+      $("title").textContent = "This period vs the one before";
+      $("sub").textContent = "Now: " + windowText(d.current) + " | Before: " + windowText(d.previous);
+      const total = d.rows.find((r) => r.name === "total") || d.rows[0];
+      tiles(total ? [["Spend", num(total.spend && total.spend.now)], ["Purchases", num(total.purchases && total.purchases.now, 0)], ["ROAS", num(total.roas && total.roas.now), roasTone(total.roas && total.roas.now)], ["Cost per purchase", num(total.cpa && total.cpa.now)]] : []);
+      if (total) {
+        const k = $("kpis").children;
+        const add = (i, c) => { if (k[i]) k[i].append(el("div", { class: "sub" }, "vs " + num(c && c.before, i === 1 ? 0 : 2) + " "), change(c && c.now, c && c.before, c && c.change_pct, i === 0 ? null : i === 3)); };
+        add(0, total.spend); add(1, total.purchases); add(2, total.roas); add(3, total.cpa);
+      }
+      metricButtons(true);
+      $("chartTitle").textContent = METRICS[state.metric] + ": this period and the one before";
+      compareRows(d.rows);
+    } else if (Array.isArray(d.by_hour)) {
+      $("title").textContent = "Hour of day";
+      $("sub").textContent = (d.best_hours && d.best_hours.length ? "Best hours: " + d.best_hours.join(", ") : "Not enough spend to name the best hours") + (d.coverage_pct != null ? " | covers " + num(d.coverage_pct, 0) + "% of spend" : "");
+      tiles([["Spend", num(d.total_spend)]]);
+      metricButtons(true);
+      $("chartTitle").textContent = METRICS[state.metric] + " by hour (local time)";
+      bars(d.by_hour.map((h) => ({ label: h.hour + ":00", value: h[state.metric], raw: h })), METRICS[state.metric] + " by hour", (p) => p.label + ": spend " + num(p.raw.spend) + ", purchases " + num(p.raw.purchases, 0) + ", ROAS " + num(p.raw.roas));
+    } else if (Array.isArray(d.rows) && d.days !== undefined) {
+      $("title").textContent = "Day by day";
+      $("sub").textContent = windowText(d.window) + (d.days !== undefined ? " | " + d.days + " days with data" : "");
+      tiles(totalsTiles(d));
+      metricButtons(true);
+      $("chartTitle").textContent = METRICS[state.metric] + " by day";
+      bars(d.rows.map((r) => ({ label: r.date, value: r[state.metric], raw: r })), METRICS[state.metric] + " by day", (p) => p.label + ": spend " + num(p.raw.spend) + ", purchases " + num(p.raw.purchases, 0) + ", ROAS " + num(p.raw.roas));
+    } else if (Array.isArray(d.rows)) {
+      const dim = d.dimension;
+      $("title").textContent = dim ? "By " + dim : d.breakdown ? "By " + (d.breakdown === "adsquad" ? "ad squad" : d.breakdown) : "Report";
+      $("sub").textContent = windowText(d.window);
+      tiles(totalsTiles(d));
+      metricButtons(false);
+      $("chartTitle").textContent = "Spend, largest first";
+      rowBars(d.rows, (r) => String(dim ? r[dim] ?? "unknown" : r.name || r.id || ""));
+    } else {
+      $("title").textContent = "Report";
+      $("sub").textContent = "This report has no chart. The numbers are in the chat answer.";
+      tiles([]);
+      metricButtons(false);
+      $("chartCard").hidden = true;
+    }
+    window.snapApp.resize();
+  }
+
+  window.snapApp.connect({
+    "ui/notifications/tool-result": (r) => { if (r && !r.isError) render(window.snapApp.dataOf(r)); else if (r) { $("sub").textContent = window.snapApp.textOf(r); $("sub").className = "sub err"; tiles([]); $("chart").textContent = ""; } },
+    error: (e) => { $("sub").textContent = "Not connected to the chat app: " + e.message; },
+  });
+})();
+</script>
+</body>
+</html>
