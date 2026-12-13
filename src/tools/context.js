@@ -76,14 +76,14 @@ export function createContext(server, client, env, { approvals: injectedApproval
   const END_KEYS = ["end_time", "current_end", "previous_end"];
   const PLAIN_DATE = /^\d{4}-\d{2}-\d{2}$/;
   const dayOffset = (ymd, fallback) => { const [y, m, d] = ymd.split("-").map(Number); return offsetAtMidnight(currentZone(), y, m, d) ?? fallback; };
-  const withDates = (handler) => (args, ...more) => runWithZone(async () => {
+  const withDates = (handler, readCache = false) => (args, ...more) => runWithZone(async () => {
     let next = args;
     const hasPlain = [...START_KEYS, ...END_KEYS].some((k) => typeof next?.[k] === "string" && PLAIN_DATE.test(next[k]));
     const o = hasPlain ? await off() : null;
     for (const k of START_KEYS) if (typeof next?.[k] === "string" && PLAIN_DATE.test(next[k])) next = { ...next, [k]: `${next[k]}T00:00:00${dayOffset(next[k], o)}` };
     for (const k of END_KEYS) if (typeof next?.[k] === "string" && PLAIN_DATE.test(next[k])) next = { ...next, [k]: shiftIso(`${next[k]}T00:00:00${dayOffset(next[k], o)}`, 86_400_000) };
     return handler(next, ...more);
-  }, more[0]?.signal ?? null);
+  }, more[0]?.signal ?? null, { readCache });
   const LIST_OUTPUT = z.object({
     items: z.array(z.record(z.string(), z.unknown())),
     returned: z.number().optional(),
@@ -97,7 +97,7 @@ export function createContext(server, client, env, { approvals: injectedApproval
     if (!toolAllowed(policy.toolsets, name)) return undefined;
     const doc = documented(name, config);
     if (name.startsWith("snap_list_")) doc.outputSchema = LIST_OUTPUT;
-    return registerTool(name, doc, typeof handler === "function" ? withDates(handler) : handler, ...rest);
+    return registerTool(name, doc, typeof handler === "function" ? withDates(handler, doc.annotations?.readOnlyHint === true) : handler, ...rest);
   };
 
   // ---- Merged tools. Pairs and families of tools that did the same job (one item / many items; several report views) are offered
