@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.28 (2026-12-14)
 
 - Compact tool list (hosted): descriptions are no longer cut in the middle. Before, a text was cut at "e.g." ("2-letter codes, e.g.") and 7 long first sentences ended in "…" (`snap_account_details`, `snap_start_here`, `snap_set_bid_strategy`, `snap_set_placement`, and `ad_type` and `dpa_mode` of `snap_create_adsquad`). No tool was removed and nothing a tool does changed.
 - Live checks (14 December 2026, all paused): lead creative and lead ad, App Install and Deep Link creatives and an app ad, Story creative and Story ad, and the audience tools (create, add, remove, rename) all worked on a real account. The Story tile image text now says it must be 3:5 portrait.
