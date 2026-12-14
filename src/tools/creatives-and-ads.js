@@ -103,7 +103,7 @@ export function registerCreativesAndAds(ctx) {
         name: z.string(),
         headline: z.string().describe("Max 34 characters"),
         creative_ids: z.array(id()).min(1).max(20).describe("The Snaps of the Story, in order"),
-        preview: z.object({ preview_media_id: id(), preview_headline: z.string().describe("Max 55 characters"), logo_media_id: id().optional() }).strict().optional(),
+        preview: z.object({ preview_media_id: id().describe("Tile image: must be 3:5 portrait, such as 360x600 px (Snap refuses other shapes)"), preview_headline: z.string().describe("Max 55 characters"), logo_media_id: id().optional() }).strict().optional(),
         profile_id: id().optional(),
       },
       repeatGuard: true,
