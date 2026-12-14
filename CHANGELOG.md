@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Compact tool list (hosted): descriptions are no longer cut in the middle. Before, a text was cut at "e.g." ("2-letter codes, e.g.") and 7 long first sentences ended in "…" (`snap_account_details`, `snap_start_here`, `snap_set_bid_strategy`, `snap_set_placement`, and `ad_type` and `dpa_mode` of `snap_create_adsquad`). No tool was removed and nothing a tool does changed.
+
 ## 0.11.27 (2026-12-13)
 
 - New card: `snap_report` now shows its answer as a chart in Claude. Day by day and hour of day as bars (switch between spend, purchases and ROAS), this period against the one before as paired bars with the change in each figure, and spend by ad squad, ad or audience as a ranked list. Apps without cards get the same data as before.

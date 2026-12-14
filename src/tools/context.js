@@ -45,8 +45,13 @@ export function createContext(server, client, env, { approvals: injectedApproval
   const compact = isCompact(policy.toolsets) || env.SNAP_COMPACT === "1";
   const firstSentence = (text, max) => {
     const t = String(text ?? "").replace(/\s+/g, " ").trim();
-    const m = /^(.+?[.!?])(\s|$)/.exec(t);
-    const one = m ? m[1] : t;
+    // A sentence ends at . ! or ? followed by a space or the end, but not at "e.g." "i.e." or "vs." (they never end a sentence here).
+    let one = t;
+    for (const m of t.matchAll(/[.!?](?=\s|$)/g)) {
+      if (/(\be\.g|\bi\.e|\bvs)\.$/i.test(t.slice(0, m.index + 1))) continue;
+      one = t.slice(0, m.index + 1);
+      break;
+    }
     return one.length > max ? `${one.slice(0, max - 1).trimEnd()}…` : one;
   };
   const documented = (name, config) => {

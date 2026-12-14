@@ -295,8 +295,8 @@ export function registerInsights(ctx) {
   read(
     "snap_account_details",
     {
-      description: "More lists from the ad account and its organization (read-only): invoices, transactions, lead forms, a lead count, mobile apps, event details, interaction zones, offer disclaimers, phone numbers (masked), sponsored content, organizations, organization pixels, media stats, catalog products. Pick one with `what`. Contact details are masked.",
-      shape: { what: z.enum(Object.keys(WHAT)).describe("Which list: " + Object.entries(WHAT).map(([k, v]) => `${k} (${v.about})`).join("; ")), id: id().optional().describe("Needed for media_stats (media id) and catalog_products (catalog id)"), limit: z.number().int().min(1).max(200).default(50), offset: z.number().int().min(0).default(0).describe("Skip this many rows (the newest come first when the rows have dates).") },
+      description: "More read-only lists from the ad account and its organization, such as invoices, lead forms, mobile apps and catalog products; pick one with `what`. Full list: invoices, transactions, lead forms, a lead count, mobile apps, event details, interaction zones, offer disclaimers, phone numbers (masked), sponsored content, organizations, organization pixels, media stats, catalog products. Pick one with `what`. Contact details are masked.",
+      shape: { what: z.enum(Object.keys(WHAT)).describe("Which list to show. " + Object.entries(WHAT).map(([k, v]) => `${k} (${v.about})`).join("; ")), id: id().optional().describe("Needed for media_stats (media id) and catalog_products (catalog id)"), limit: z.number().int().min(1).max(200).default(50), offset: z.number().int().min(0).default(0).describe("Skip this many rows (the newest come first when the rows have dates).") },
     },
     ({ what, id: itemId, limit, offset }) => accountDetails(client, { adAccountId: account(), what, id: itemId, limit, offset }),
   );
@@ -382,7 +382,7 @@ export function registerInsights(ctx) {
   read(
     "snap_start_here",
     {
-      description: "Start here when someone has just connected, or asks what this can do: who is connected (masked), whether changes are allowed, the safety limits, which ad account is active (or the list to choose from), a quick count of campaigns and ad squads, a warning when active ad squads sit under paused campaigns, and a short list of things to say next. Read-only.",
+      description: "Start here when someone has just connected or asks what this can do: a read-only overview of the account, the safety settings and what to say next. It shows who is connected (masked), whether changes are allowed, the safety limits, which ad account is active (or the list to choose from), a quick count of campaigns and ad squads, a warning when active ad squads sit under paused campaigns, and a short list of things to say next. Read-only.",
       shape: {},
     },
     () => startHere(client, { cfg, policy: describePolicy(policy), listAdAccounts }),
