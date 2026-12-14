@@ -39,3 +39,14 @@ test("an id with the wrong characters is still refused when the tool is called",
   assert.equal(r.isError, true);
   assert.match(JSON.stringify(r.content), /pattern|Invalid|invalid/);
 });
+
+test("compact descriptions are whole sentences: never cut at e.g. and never cut short with …", async () => {
+  const client = await connect({ SNAP_COMPACT: "1", SNAP_TOOLSETS: "all" });
+  const { tools } = await client.listTools();
+  const cut = [];
+  for (const t of tools) {
+    const texts = [[t.name, t.description], ...Object.entries(t.inputSchema.properties ?? {}).map(([k, p]) => [`${t.name}.${k}`, p.description])];
+    for (const [where, d] of texts) if (d && (d.includes("…") || /\b(e\.g|i\.e)\.$/.test(d))) cut.push(`${where}: ${d}`);
+  }
+  assert.deepEqual(cut, []);
+});

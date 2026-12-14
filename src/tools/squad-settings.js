@@ -51,7 +51,7 @@ export function registerSquadSettings(ctx) {
   write(
     "snap_set_bid_strategy",
     {
-      description: "Switch an ad squad between all three bid strategies: max bid (LOWEST_COST_WITH_MAX_BID: Snap bids at or below your bid), target cost (TARGET_COST: Snap aims for your average cost per result) and auto-bid (AUTO_BID: no bid, Snap decides; this removes the bid cap, which the preview says). Max bid and target cost need a bid in account currency, which follows the same limits as snap_set_bid; auto-bid takes none. Snap allows each strategy only for some goals, and the tool says which. Previews unless confirm=true.",
+      description: "Switch an ad squad's bid strategy between max bid, target cost and auto-bid. They are: max bid (LOWEST_COST_WITH_MAX_BID: Snap bids at or below your bid), target cost (TARGET_COST: Snap aims for your average cost per result) and auto-bid (AUTO_BID: no bid, Snap decides; this removes the bid cap, which the preview says). Max bid and target cost need a bid in account currency, which follows the same limits as snap_set_bid; auto-bid takes none. Snap allows each strategy only for some goals, and the tool says which. Previews unless confirm=true.",
       shape: { adsquad_id: id(), strategy: z.enum(BID_STRATEGIES), bid: z.number().positive().optional().describe("Account currency: the max bid, or the target cost. Leave out for AUTO_BID.") },
       destructive: true,
     },
@@ -62,7 +62,7 @@ export function registerSquadSettings(ctx) {
     "snap_set_placement",
     {
       destructive: true,
-      description: `Choose where on Snapchat an ad squad's ads may appear: automatic (everywhere) or custom positions (${PLACEMENT_POSITIONS.join(", ")}; CHAT_FEED must come with INTERSTITIAL_CONTENT or INTERSTITIAL_USER). Fewer placements usually mean less reach and a higher cost. Refused on ad squads that use content inclusion or exclusion lists. Undo works when a placement was set before. Previews unless confirm=true.`,
+      description: `Choose where on Snapchat an ad squad's ads may appear: automatic (everywhere) or only the positions you pick. Positions: ${PLACEMENT_POSITIONS.join(", ")}. CHAT_FEED must come with INTERSTITIAL_CONTENT or INTERSTITIAL_USER. Fewer placements usually mean less reach and a higher cost. Refused on ad squads that use content inclusion or exclusion lists. Undo works when a placement was set before. Previews unless confirm=true.`,
       shape: { adsquad_id: id(), mode: z.enum(["automatic", "custom"]), positions: z.array(z.enum(PLACEMENT_POSITIONS)).max(7).optional() },
     },
     ({ adsquad_id, mode, positions }) => change("adsquad", adsquad_id, (cur) => planPlacement(cur, { mode, positions })),
