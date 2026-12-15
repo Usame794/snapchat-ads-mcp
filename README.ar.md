@@ -64,7 +64,7 @@ https://ads-mcp-remote.ads-mcp.workers.dev/mcp
 
 ## وثائق أخرى
 
-- [كل الأدوات (95 أداة)](docs/tools.md)
+- [كل الأدوات (96 أداة)](docs/tools.md)
 - [الاستضافة](docs/hosted.md)
 - [التشغيل المحلي](docs/local-setup.md)
 - [Changelog](CHANGELOG.md)
