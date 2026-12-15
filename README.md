@@ -39,7 +39,7 @@ In Claude, some answers come as interactive cards instead of plain text. Every c
 ## Why this one
 
 - **Free and open source.** MIT licensed, no subscription, and you can read every line of the code that touches your ad account.
-- **It can launch and change campaigns, not just read them.** Campaigns, ad squads, creatives, ads, budgets, bids, schedules, targeting, audiences and catalogs. 94 tools.
+- **It can launch and change campaigns, not just read them.** Campaigns, ad squads, creatives, ads, budgets, bids, schedules, targeting, audiences and catalogs. 95 tools.
 - **Every change is previewed first.** You see what will change, then confirm. Nothing is sent before that.
 - **Everything new is created paused.** Enabling is a separate step, and the preview shows what would really start spending.
 - **Undo and an audit log.** Every change is recorded with before and after values.
@@ -69,7 +69,7 @@ All money is in the ad account's own currency, with no conversion. Purchases are
 | The funnel: impressions, swipes, views, add to cart, checkout, purchases, with the weakest step | `snap_funnel` |
 | Very large reports | `snap_report_async_start`, `snap_report_async_status`, `snap_report_async_download` |
 
-## What it can do: all 94 tools
+## What it can do: all 95 tools
 
 Everything here works on both the hosted connector and your own computer. Anything that changes something is **previewed first and created paused**, and needs your confirmation. The first rows are the ones people ask about most: launching campaigns and every ad format.
 
@@ -166,6 +166,7 @@ Why something is not spending, rejected ads, odd spikes, worn-out creatives, bro
 | `snap_unused_media` | read: uploaded images and videos no creative uses (never deletes) |
 | `snap_audience_health` | read: audiences that are not targetable, tiny, stale, or unused by active ad squads |
 | `snap_catalog_feed_status` | read: for each catalog feed, the last completed upload, the latest upload's status and issues |
+| `snap_optimization_score` | read: one score from 0 to 100 for the whole ad account (this server's own health score, not Snap's), with the points each area lost (ads can deliver, conversion tracking, ROAS, buyers excluded, frequency, more than one ad per squad, swipes), the ad squads that cost them and the tool that fixes each; shows a card in apps that support cards |
 | `snap_health_check` | read: audits every active squad for missing buyer exclusion, high frequency, low swipe rate, low ROAS, spend with no purchases, paused parents |
 | `snap_review_issues` | read: rejected / pending ads with Snap's reasons |
 | `snap_delivery_check` | read: why an active ad squad is not spending: paused campaign, schedule not started or ended, no ads or none approved, no budget, missing pixel, inactive account; passes Snap's own delivery status through |
@@ -259,7 +260,7 @@ Prefer to keep everything on your own computer? See [running it locally](docs/lo
 | Where your login token lives | encrypted on the maintainer's Cloudflare account | only on your computer |
 | Works with ChatGPT and other remote-only apps | yes in design, [not tested yet](docs/chatgpt.md) | no |
 | Interactive cards in Claude | yes | not in the Claude Desktop extension |
-| All 94 tools | yes | yes |
+| All 95 tools | yes | yes |
 | Spending caps | none: you decide, your AI app's prompt is the approval | yes, limits you set |
 | Pictures, videos, customer lists | from a public link or pasted values | from files in `~/SnapAds` |
 

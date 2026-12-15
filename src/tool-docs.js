@@ -107,6 +107,7 @@ export const PARAM_DOCS = {
 
 // A short "use this / not that" pointer added to tools whose description lacks one.
 export const TOOL_HINTS = {
+  snap_optimization_score: "Use for one number that sums up how healthy the account is and what to fix first. Not for the detail of one problem: use snap_health_check, snap_delivery_check or snap_pixel_health.",
   snap_ping: "Use first to check the connection and see which ad account is active. Not for reports: use snap_health_check or snap_report.",
   snap_connect: "Use once, to connect a Snapchat login and choose the ad account. Not for daily use; use snap_ping to check an existing connection.",
   snap_create_product_set: "Use for catalog (dynamic product) ads, after snap_list_catalogs. Not for ordinary ads: use snap_create_creative and snap_create_ad.",
