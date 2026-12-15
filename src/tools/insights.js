@@ -16,6 +16,7 @@ import { listAdAccounts } from "../oauth.js";
 import { describePolicy } from "../policy.js";
 import { parsePortfolioFiles, portfolioSummary } from "../portfolio.js";
 import { listProfiles } from "../profiles.js";
+import { changeImpact } from "../impact.js";
 import { optimizationScore } from "../score.js";
 import { registerPrompts } from "../prompts.js";
 import { TARGETING_KINDS, targetingOptions } from "../readers.js";
@@ -83,6 +84,24 @@ export function registerInsights(ctx) {
       },
     },
     async ({ days, min_roas, max_frequency }) => optimizationScore(client, { adAccountId: account(), offset: await off(), days, thresholds: { minRoas: min_roas, maxFrequency: max_frequency } }),
+  );
+
+  read(
+    "snap_change_impact",
+    {
+      description:
+        "Did a change help? (read-only) Compares the days after a change with the same number of days before it (the change day is left out): spend a day, ROAS, cost per purchase, swipe rate. Says better, worse, no clear change or not enough data, and lists other changes in the same period. With no id it measures the latest changes this server made; for a change made in Ads Manager give its id and changed_on. A before and after comparison, not proof.",
+      shape: {
+        id: id().optional().describe("Only changes to this campaign, ad squad or ad"),
+        entity: z.enum(["campaign", "adsquad", "ad"]).default("adsquad").describe("What the id is (only needed with changed_on)"),
+        changed_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("The day you changed it in Ads Manager, like 2026-12-10 (needs id)"),
+        what: z.string().max(200).optional().describe("What you changed, in a few words (shown in the answer)"),
+        days: z.number().int().min(1).max(14).default(3).describe("Days to compare on each side (default 3)"),
+        limit: z.number().int().min(1).max(6).default(4).describe("How many of the latest logged changes to measure"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ id: entityId, entity, changed_on, what, days, limit }) => changeImpact(client, { logFile, offset: await off(), id: entityId ?? null, entity, changed_on: changed_on ?? null, what: what ?? null, days, limit }),
   );
 
   read(
