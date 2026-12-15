@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.29 (2026-12-15)
 
 - New tool `snap_optimization_score` (95 tools now): scores the ad account from 0 to 100 (read-only). It judges up to 7 areas (ads can deliver, conversion tracking, return on spend, buyers excluded, frequency, ad variety, engagement), shows the points each area lost, names the ad squads that cost them, and points to the tool that fixes each one. Ad squads under paused campaigns are not counted, and areas that do not apply are left out, with a note when the score is rough. It is a health score from this server's own checks, not a score from Snap. New card shows the number, the grade, "Do this first" and each area. Cards have a new address (revision 8).
 - Clearer preview card before every change. What changes now has its own box, with the old value next to the new one ("10 → 12 +20%", "PAUSED → ACTIVE", a new name, a new end date), per item when several change. New items get a "What will be created" box with their settings and a PAUSED tag, and skipped items are listed in one line. The order is: what changes, then anything to check, then what it does to spending. Anything the card cannot read is shown as before. Cards have a new address (revision 7), so apps load the new version.
