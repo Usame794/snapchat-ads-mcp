@@ -37,6 +37,17 @@ button.chip{min-height:36px;border-radius:999px;padding:0 12px}
 button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
 button:disabled{opacity:.55;cursor:default}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.box{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:10px 0}
+.box h2{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+.chg{padding:6px 0;border-top:1px solid var(--border)}.chg:first-of-type{border-top:0;padding-top:0}
+.chg .what{font-size:12px;color:var(--muted)}
+.chg .vals{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-top:1px}
+.chg .from{color:var(--muted);overflow-wrap:anywhere}.chg .arrow{color:var(--muted)}.chg .to{font-weight:700;font-size:15px;overflow-wrap:anywhere}
+.chg .plain{overflow-wrap:anywhere}
+.note{display:inline-block;font-size:11px;padding:0 8px;border-radius:999px;border:1px solid var(--border);color:var(--muted)}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:3px 12px}.kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere}
+.target{font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.skip{color:var(--muted);font-size:12px;margin-top:6px}
 .row{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px}
 .row.open{border-color:var(--accent)}
 .top{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
@@ -61,7 +72,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
   const app = document.getElementById("app");
   // Single-item edits that snap_undo can revert right after they are applied.
   const UNDOABLE = new Set(["snap_set_status", "snap_set_daily_budget", "snap_set_bid", "snap_set_targeting", "snap_set_schedule", "snap_rename", "snap_exclude_segments", "snap_set_frequency_cap", "snap_set_ad_schedule", "snap_set_bid_strategy", "snap_set_placement"]);
-  const HIDE = new Set(["approval_token", "approval_expires_in_seconds", "applied", "dry_run", "ad_account", "read_only", "budget_warning", "duplicate_warning", "type_warning", "heads_up", "warnings", "warning", "caution", "spend_impact", "impact_line", "note", "activation", "audit_event_id"]);
+  const HIDE = new Set(["entity", "target_status", "daily_budget_that_would_start_delivering", "target", "change", "will_change", "would_change", "would_create", "skipped", "approval_token", "approval_expires_in_seconds", "applied", "dry_run", "ad_account", "read_only", "budget_warning", "duplicate_warning", "type_warning", "heads_up", "warnings", "warning", "caution", "spend_impact", "impact_line", "note", "activation", "audit_event_id"]);
   const state = { input: null, tool: null, result: null, phase: "preview", secs: null, message: null, details: false, undo: null, typed: "" };
   let timer = null;
   const show = (v) => (v !== null && typeof v === "object" ? JSON.stringify(v, null, 1) : String(v));
@@ -145,16 +156,80 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     return isDelete() ? base && !blockersOf().length && nameMatches() : base;
   }
 
+  // Plain title from the tool name: "snap_set_daily_budget" -> "Set daily budget".
+  const WORDS = { adsquad: "ad squad", adsquads: "ad squads", capi: "Conversions API", roas: "ROAS", api: "API", url: "URL", csv: "CSV", ids: "IDs", id: "ID" };
+  const titleOf = (tool) => { const t = String(tool || "change").replace(/^snap_/, "").split("_").map((w) => WORDS[w] || w).join(" "); return t.charAt(0).toUpperCase() + t.slice(1); };
+  // The server writes what changes as text like "daily budget 10 -> 12 (+20%)", "rename \"A\" -> \"B\"" or
+  // "schedule: start_time X -> Y; end_time - -> Z". Split it into what / before / after so the card can show them side by side.
+  // Anything that does not fit is shown as it is.
+  const LABELS = ["bid strategy", "daily budget", "lifetime budget", "max bid", "target cost", "frequency cap", "ad schedule", "placement", "schedule", "status", "rename", "name", "bid"];
+  function splitChange(text) {
+    let s = String(text || "").trim();
+    if (!s.includes(" -> ")) return [{ plain: s }];
+    let head = null;
+    const colon = /^([a-z][a-z ]{1,30}):\s+/i.exec(s);
+    if (colon) { head = colon[1]; s = s.slice(colon[0].length); }
+    return s.split(/;\s+/).map((part) => {
+      const at = part.indexOf(" -> ");
+      if (at < 0) return { plain: part };
+      let left = part.slice(0, at).trim(), right = part.slice(at + 4).trim(), note = null;
+      const n = /\s+\(([^()]*)\)$/.exec(right);
+      if (n && /^([+-]?\d+% ?(lower|higher)?|no bid)$/.test(n[1])) { note = n[1]; right = right.slice(0, n.index).trim(); }
+      let label = head;
+      const known = LABELS.find((l) => left.toLowerCase() === l || left.toLowerCase().startsWith(l + " "));
+      if (known) { label = (head ? head + ": " : "") + known; left = left.slice(known.length).trim(); }
+      else { const w = /^([a-z]+_[a-z_]+)\s+/.exec(left); if (w) { label = (head ? head + ": " : "") + w[1].replace(/_/g, " "); left = left.slice(w[0].length); } }
+      if (label === "rename") label = "name";
+      return { label, from: !left || left === "-" ? "none" : left, to: right, note };
+    });
+  }
+  function changeRows(text, who) {
+    return splitChange(text).map((c) => el("div", { class: "chg" },
+      who || c.label ? el("div", { class: "what", dir: "auto" }, [who, c.label].filter(Boolean).join(" · ")) : null,
+      c.plain !== undefined ? el("div", { class: "plain", dir: "auto" }, c.plain)
+        : el("div", { class: "vals" }, el("span", { class: "from", dir: "auto" }, c.from), el("span", { class: "arrow", "aria-label": "becomes" }, "→"), el("span", { class: "to", dir: "auto" }, c.to), c.note ? el("span", { class: "note" }, c.note) : null)));
+  }
+  // Nested previews (some tools put the details under "preview") are read like top-level ones.
+  const flat = (r) => (r && r.preview && typeof r.preview === "object" && !Array.isArray(r.preview) && !isDelete() ? Object.assign({}, r.preview, r, { preview: undefined }) : r);
+  function changesBox(r) {
+    const rows = [];
+    if (typeof r.change === "string") rows.push(...changeRows(r.change));
+    if (Array.isArray(r.will_change)) for (const x of r.will_change) {
+      if (x && typeof x.change === "string") rows.push(...changeRows(x.change, x.name || x.id));
+      else if (x && "to" in x) rows.push(...changeRows((r.target_status ? "status " : "") + (x.from == null ? "none" : x.from) + " -> " + x.to, x.name || x.id));
+    }
+    if (r.would_change && typeof r.would_change === "object") for (const [k, v] of Object.entries(r.would_change)) if (v && typeof v === "object" && "to" in v) rows.push(el("div", { class: "chg" }, el("div", { class: "what" }, k.replace(/_/g, " ")), el("div", { class: "vals" }, el("span", { class: "from", dir: "auto" }, v.from === undefined || v.from === null ? "none" : show(v.from)), el("span", { class: "arrow" }, "→"), el("span", { class: "to", dir: "auto" }, show(v.to)))));
+    if (!rows.length) return null;
+    return el("div", { class: "box" }, el("h2", null, "What changes"), ...rows);
+  }
+  function createBox(r) {
+    const w = r.would_create;
+    if (!w || typeof w !== "object" || Array.isArray(w)) return null;
+    const pairs = Object.entries(w).filter(([, v]) => v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && !v.length));
+    const simple = pairs.filter(([, v]) => typeof v !== "object");
+    const more = pairs.filter(([, v]) => typeof v === "object");
+    return el("div", { class: "box" }, el("h2", null, "What will be created"),
+      el("dl", { class: "kv" }, simple.map(([k, v]) => [el("dt", null, k.replace(/_/g, " ")), el("dd", { dir: "auto" }, k === "status" ? el("span", { class: "pill" + (v === "PAUSED" ? "" : " flag") }, String(v)) : String(v))])),
+      more.length ? el("div", { class: "sub", style: "margin-top:6px" }, "Also set: " + more.map(([k]) => k.replace(/_/g, " ")).join(", ") + " (see details)") : null);
+  }
+  function skippedLine(r) {
+    if (!Array.isArray(r.skipped) || !r.skipped.length) return null;
+    return el("div", { class: "skip", dir: "auto" }, "Skipped: " + r.skipped.map((x) => (x && typeof x === "object" ? (x.name || x.id || "") + (x.reason ? " (" + x.reason + ")" : "") : String(x))).join(", "));
+  }
+
   function render() {
     app.textContent = "";
-    const r = state.result;
-    if (!r) return;
-    const name = isDelete() ? "Delete " + (ENTITY_LABEL[state.result.preview.entity] || "item") : (state.tool || "change").replace(/^snap_/, "").replace(/_/g, " ");
+    if (!state.result) return;
+    const r = flat(state.result);
+    const name = isDelete() ? "Delete " + (ENTITY_LABEL[state.result.preview.entity] || "item") : titleOf(state.tool);
     const done = r.applied === true || state.phase === "applied";
     const card = el("div", { class: "card" });
     const badge = state.phase === "cancelled" ? el("span", { class: "badge off" }, "Cancelled") : done ? el("span", { class: "badge done" }, "Applied") : el("span", { class: "badge" + (isDelete() ? " perm" : "") }, isDelete() ? "Permanent: cannot be undone. Nothing deleted yet" : "Preview: nothing has changed yet");
     card.append(el("div", { style: "display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center" }, el("h1", null, name), badge));
+    if (typeof r.target === "string") card.append(el("div", { class: "target", dir: "auto" }, r.target));
     if (r.ad_account) card.append(el("div", { class: "sub" }, "Ad account " + r.ad_account));
+    // What changes comes first, then anything to check, then what it means for spending.
+    if (!isDelete()) { const c = changesBox(r); if (c) card.append(c); const w = createBox(r); if (w) card.append(w); const sk = skippedLine(r); if (sk) card.append(sk); }
     if (!done) { const a = alertBlock(r); if (a) card.append(a); }
     if (!done) card.append(...moneyBlock(r));
     if (!done && isDelete()) card.append(deleteBlock(r.preview));
@@ -162,7 +237,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     // A list of {name, change} (what happens to each item) reads best as lines; other objects go under "Show details".
     const lines = (v) => Array.isArray(v) && v.every((x) => x && typeof x === "object" && typeof x.change === "string");
     const simple = rows.filter(([, v]) => typeof v !== "object" || lines(v));
-    const complex = rows.filter(([, v]) => typeof v === "object" && !lines(v));
+    const complex = rows.filter(([, v]) => typeof v === "object" && !lines(v)).concat(r.would_create && typeof r.would_create === "object" && Object.values(r.would_create).some((v) => v && typeof v === "object") ? [["would_create", r.would_create]] : []);
     const value = (v) => (lines(v) ? el("div", null, v.map((x) => el("div", { dir: "auto" }, (x.name ? x.name + ": " : "") + x.change))) : show(v));
     if (simple.length) card.append(el("dl", null, simple.map(([k, v]) => [el("dt", null, k.replace(/_/g, " ")), el("dd", { dir: "auto" }, value(v))])));
     if (complex.length) {

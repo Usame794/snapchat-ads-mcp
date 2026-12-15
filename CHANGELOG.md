@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Clearer preview card before every change. What changes now has its own box, with the old value next to the new one ("10 → 12 +20%", "PAUSED → ACTIVE", a new name, a new end date), per item when several change. New items get a "What will be created" box with their settings and a PAUSED tag, and skipped items are listed in one line. The order is: what changes, then anything to check, then what it does to spending. Anything the card cannot read is shown as before. Cards have a new address (revision 7), so apps load the new version.
+
 ## 0.11.28 (2026-12-14)
 
 - Compact tool list (hosted): descriptions are no longer cut in the middle. Before, a text was cut at "e.g." ("2-letter codes, e.g.") and 7 long first sentences ended in "…" (`snap_account_details`, `snap_start_here`, `snap_set_bid_strategy`, `snap_set_placement`, and `ad_type` and `dpa_mode` of `snap_create_adsquad`). No tool was removed and nothing a tool does changed.
