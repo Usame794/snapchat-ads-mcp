@@ -16,6 +16,7 @@ import { listAdAccounts } from "../oauth.js";
 import { describePolicy } from "../policy.js";
 import { parsePortfolioFiles, portfolioSummary } from "../portfolio.js";
 import { listProfiles } from "../profiles.js";
+import { optimizationScore } from "../score.js";
 import { registerPrompts } from "../prompts.js";
 import { TARGETING_KINDS, targetingOptions } from "../readers.js";
 import { DIMENSIONS, dailyReport, dimensionReport } from "../report.js";
@@ -68,6 +69,20 @@ export function registerInsights(ctx) {
     },
     ({ start_time, end_time, max_frequency, min_swipe_rate_pct, min_spend, min_roas }) =>
       healthCheck(client, { adAccountId: account(), start_time, end_time, thresholds: { maxFrequency: max_frequency, minSwipeRatePct: min_swipe_rate_pct, minSpend: min_spend, minRoas: min_roas } }),
+  );
+
+  read(
+    "snap_optimization_score",
+    {
+      description:
+        "Score the ad account's setup and performance from 0 to 100 (read-only), with the points each area lost, the ad squads that cost them and the tool that fixes each. Areas: ads can deliver, conversion tracking, ROAS, buyers excluded, frequency, more than one ad per squad, swipes. An area that does not apply to the account is left out. This is this server's own health score, not a score from Snap. Shows a card in apps that support cards.",
+      shape: {
+        days: z.number().int().min(1).max(30).default(7).describe("How many full days of numbers to judge (default 7)"),
+        min_roas: z.number().positive().default(3).describe("ROAS you want purchase ad squads to reach"),
+        max_frequency: z.number().positive().default(5).describe("Times one person may see the ads before it counts as too many"),
+      },
+    },
+    async ({ days, min_roas, max_frequency }) => optimizationScore(client, { adAccountId: account(), offset: await off(), days, thresholds: { minRoas: min_roas, maxFrequency: max_frequency } }),
   );
 
   read(

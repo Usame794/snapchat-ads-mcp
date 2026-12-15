@@ -16,7 +16,7 @@ async function pages(client, path, entity, { limit = 200, maxPages = 12 } = {}) 
   return out;
 }
 
-const hasBuyerExclusion = (squad) =>
+export const hasBuyerExclusion = (squad) =>
   (squad.targeting?.segments ?? []).some((s) => s.operation === "EXCLUDE" && (s.segment_id ?? []).length) || (squad.targeting?.product_audiences ?? []).length > 0;
 
 export function judgeSquad({ squad, campaign, row, thresholds }) {

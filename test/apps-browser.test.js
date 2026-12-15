@@ -248,3 +248,37 @@ test("preview card: a status change, a new item and a rename are shown in plain 
     await page.close();
   }
 });
+
+test("score card: big number, one row per area, squads and the fix open on demand, dark mode, names shown as text", { skip }, async () => {
+  const data = {
+    score: 62, grade: "Needs work", summary: "Score 62 of 100.", areas_judged: 5, areas_total: 7, window: { days: 7 }, ignored_under_paused_campaigns: 2,
+    note: "This is a health score computed by this server from its own checks. It is not a score from Snap, and it only judges what the checks can see.",
+    categories: [
+      { key: "delivery", name: "Ads can deliver", status: "good", max: 30, points: 30, detail: "All 4 active ad squads can deliver" },
+      { key: "exclusion", name: "Buyers excluded", status: "needs_attention", max: 15, points: 3.8, detail: "3 of 4 spending conversion ad squads do not exclude buyers", squads: [{ id: "s1", name: "<b>Ramadan</b> KSA", why: "120 spent, no excluded audience" }], fix: { text: "Exclude the audience of people who already bought.", tools: ["snap_list_segments", "snap_exclude_segments"] } },
+      { key: "tracking", name: "Conversion tracking", status: "not_applicable", max: 0, points: 0, detail: "No ad squad optimizes for a pixel event" },
+    ],
+    top_actions: [{ category: "Buyers excluded", points_to_gain: 11.2, why: "3 of 4 spending conversion ad squads do not exclude buyers", do: "Exclude the audience of people who already bought.", tools: ["snap_exclude_segments"] }],
+  };
+  for (const theme of ["light", "dark"]) {
+    const { page, frame, shot } = await open(pageFor("score.html"), { tool: "snap_optimization_score", input: {}, result: { structuredContent: data, content: [{ type: "text", text: JSON.stringify(data) }] } }, async () => ({}), "score", theme);
+    await frame.getByText("Needs work").first().waitFor({ timeout: 15000 });
+    const card = await frame.locator("main").innerText();
+    assert.match(card, /62\s+out of 100/);
+    assert.match(card, /Do this first: Buyers excluded[\s\S]*\+11\.2 points/);
+    assert.match(card, /3\.8 \/ 15/);
+    assert.match(card, /Not judged/);
+    assert.match(card, /2 ad squad\(s\) sit under paused campaigns/);
+    assert.match(card, /not a score from Snap/);
+    assert.equal(await frame.locator(".fill.needs_attention").count(), 1);
+    assert.equal(await frame.locator("li").count(), 0, "squads are hidden until asked for");
+    await shot("closed-" + theme);
+    await frame.getByRole("button", { name: /Show the ad squads and the fix/ }).click();
+    await frame.locator("li").waitFor({ timeout: 5000 });
+    assert.match(await frame.locator("li").innerText(), /<b>Ramadan<\/b> KSA – 120 spent/);
+    assert.equal(await frame.locator("li b", { hasText: "Ramadan" }).count() >= 1, true);
+    assert.equal(await frame.locator("li b").first().innerText(), "<b>Ramadan</b> KSA", "an HTML-looking name is shown as plain text");
+    await shot("open-" + theme);
+    await page.close();
+  }
+});

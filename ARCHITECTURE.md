@@ -1,6 +1,6 @@
 # Architecture and design notes
 
-For contributors. Unofficial MCP server (Node ESM) for the Snapchat Marketing API: 94 tools (62 in the default core set), all tests mocked (`npm test`). It runs locally over stdio, and the same tool code also runs as a private-test hosted Worker (`remote/`, see below). Read `README.md` first for setup and the tool table.
+For contributors. Unofficial MCP server (Node ESM) for the Snapchat Marketing API: 95 tools (63 in the default core set), all tests mocked (`npm test`). It runs locally over stdio, and the same tool code also runs as a private-test hosted Worker (`remote/`, see below). Read `README.md` first for setup and the tool table.
 
 ## Architecture (src/)
 - `tools.js` and `tools/`: how the tools are registered. `tools.js` builds the shared setup and then calls one `register...` function per file, in the order the tools are listed. `tools/context.js` is the shared setup (safety settings, approval store, account and time zone lookups, and the `read()` and `write()` helpers every tool goes through); `tools/shared.js` holds the small shared helpers (the answer wrapper, list results, errors). One file per area: `connect.js` (login and account choice), `lookup.js` (lists and single items), `catalogs.js`, `insights.js` (reports and audits, read-only), `status-and-budget.js`, `copy-and-clone.js`, `creatives-and-ads.js`, `squad-settings.js`, `launch.js`, `bulk-and-audiences.js`, `lead-and-app-ads.js`, `remove.js` (delete) and `cards.js` (interactive cards). To add a tool, put it in the file for its area; a test fails if a file in `tools/` is not registered from `tools.js`.
@@ -8,7 +8,7 @@ For contributors. Unofficial MCP server (Node ESM) for the Snapchat Marketing AP
 - `hygiene.js`: billing, unused media, audience health, funnel, catalog feed status (read-only). `toolsets.js`: tool groups for SNAP_TOOLSETS (a test fails when a new tool is not in a group).
 - `controls.js`: frequency cap and ad schedule planners. `advice.js`: hourly report, creative comparison and budget advice (read-only suggestions).
 - `intel.js`: Audience Insights, the public Ads Gallery, Conversions API test events (the token goes only to tr.snapchat.com; the real events endpoint is never called).
-- `checks.js`: landing page checker (https only, public addresses only, redirects followed by hand), anomaly check, blended ROAS (read-only).
+- `score.js`: the optimization score (read-only, built from the same checks as the audits). `checks.js`: landing page checker (https only, public addresses only, redirects followed by hand), anomaly check, blended ROAS (read-only).
 - `catalog-ads.js`: product set filter rules, dynamic template / creative builders and DPA audiences (Snap's Dynamic Product Ads guide).
 - `insights.js`: audience size, spend pacing, ad preview (read-only). `prompts.js`: the playbooks (MCP prompts).
 - `setup.js`: the guided `setup` command; `oauth.js`: authorization link, code exchange and ad-account list (used by `setup` and the `snap_connect` tool). `manifest.json` + `scripts/build-mcpb.js`: the Claude Desktop extension (`npm run pack:mcpb`).
