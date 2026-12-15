@@ -97,7 +97,8 @@ test("preview card: Apply uses the token from the preview and the same arguments
   const card = await frame.locator(".card").innerText();
   assert.doesNotMatch(card, /\[object/, "every value is shown as text");
   assert.match(card, /set daily budget/i);
-  assert.match(card, /Squad s1: daily budget 10 -> 12/, "what would change is shown as a line, not as raw data");
+  assert.match(card, /What changes/i, "what would change has its own box");
+  assert.match(card, /Squad s1 · daily budget\s+10\s+→\s+12\s+\+20%/, "each change is shown as before → after, not as raw data");
   assert.doesNotMatch(card, /\bnull\b/);
   await shot("before");
   assert.equal(t.writes().length, 0);
@@ -226,4 +227,24 @@ test("report card: compare shows this period against the one before, with names 
   assert.match(await frame.locator("#kpis").innerText(), /\+14\.3%/);
   await shot("dark");
   await page.close();
+});
+
+test("preview card: a status change, a new item and a rename are shown in plain boxes (before -> after, what will be created)", { skip }, async () => {
+  const t = await setup();
+  const cases = [
+    ["snap_set_status", { entity: "adsquad", ids: ["s2", "s1"], status: "ACTIVE" }, [/What changes/i, /Squad s2 · status\s+PAUSED\s+→\s+ACTIVE/, /Skipped: Squad s1 \(already ACTIVE\)/]],
+    ["snap_create_campaign", { name: "Ramadan <b>KSA</b>", objective: "SALES" }, [/What will be created/i, /name\s+Ramadan <b>KSA<\/b>/, /status\s+PAUSED/]],
+    ["snap_rename", { entity: "campaign", id: "c1", new_name: "New one" }, [/name\s+"Campaign c1"\s+→\s+"New one"/]],
+    ["snap_set_schedule", { entity: "campaign", id: "c1", end_time: "2027-01-31" }, [/end time\s+none\s+→/]],
+  ];
+  for (const [tool, input, want] of cases) {
+    const result = await t.raw(tool, input);
+    const { page, frame } = await open(pageFor("preview.html"), { tool, input, result }, (n, a) => t.raw(n, a), "plain-" + tool);
+    await frame.getByText("Preview: nothing has changed yet").waitFor({ timeout: 15000 });
+    const card = await frame.locator(".card").innerText();
+    for (const re of want) assert.match(card, re, tool);
+    assert.doesNotMatch(card, /\[object|\bnull\b|target status|dry run/i, tool);
+    assert.equal(await frame.locator(".card b", { hasText: "KSA" }).count(), 0, "names are shown as text, never as HTML");
+    await page.close();
+  }
 });
