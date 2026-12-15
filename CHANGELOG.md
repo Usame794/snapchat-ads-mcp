@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.30 (2026-12-15)
+
+- New tool `snap_change_impact` (96 tools now): did a change help? It compares the days after a change with the same number of days before it (the change day is left out) for spend a day, ROAS, cost per purchase and swipe rate, and says better, worse, no clear change or not enough data. It uses one stats call per change, lists other changes made to the same item in the same period, and says plainly that it is a before and after comparison, not proof. With no id it measures the latest changes this server made; for a change made in Ads Manager, give the id and the date (`changed_on`). A change with less than one full day after it is reported as too early, with the day to check again. Read-only.
+
 ## 0.11.29 (2026-12-15)
 
 - New tool `snap_optimization_score` (95 tools now): scores the ad account from 0 to 100 (read-only). It judges up to 7 areas (ads can deliver, conversion tracking, return on spend, buyers excluded, frequency, ad variety, engagement), shows the points each area lost, names the ad squads that cost them, and points to the tool that fixes each one. Ad squads under paused campaigns are not counted, and areas that do not apply are left out, with a note when the score is rough. It is a health score from this server's own checks, not a score from Snap. New card shows the number, the grade, "Do this first" and each area. Cards have a new address (revision 8).
