@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Change impact</title>
+<style>
+:root{--fb-bg:#fff;--fb-bg2:#f4f5f7;--fb-text:#14171c;--fb-muted:#5b6270;--fb-border:#d9dce2;--fb-good:#1a8a5a;--fb-bad:#c92a2a;--fb-warn:#9a5b00;--accent:#3b5bdb}
+@media (prefers-color-scheme:dark){:root{--fb-bg:#1b1d22;--fb-bg2:#252830;--fb-text:#eceef2;--fb-muted:#9aa1ad;--fb-border:#3a3e48;--fb-good:#4cd38e;--fb-bad:#ff7b7b;--fb-warn:#ffc15a;--accent:#8aa0ff}}
+:root[data-theme=light]{--fb-bg:#fff;--fb-bg2:#f4f5f7;--fb-text:#14171c;--fb-muted:#5b6270;--fb-border:#d9dce2;--fb-good:#1a8a5a;--fb-bad:#c92a2a;--fb-warn:#9a5b00;--accent:#3b5bdb}
+:root[data-theme=dark]{--fb-bg:#1b1d22;--fb-bg2:#252830;--fb-text:#eceef2;--fb-muted:#9aa1ad;--fb-border:#3a3e48;--fb-good:#4cd38e;--fb-bad:#ff7b7b;--fb-warn:#ffc15a;--accent:#8aa0ff}
+:root{--bg:var(--color-background-primary,var(--fb-bg));--bg2:var(--color-background-secondary,var(--fb-bg2));--text:var(--color-text-primary,var(--fb-text));--muted:var(--color-text-secondary,var(--fb-muted));--border:var(--color-border-primary,var(--fb-border));--good:var(--color-text-success,var(--fb-good));--bad:var(--color-text-danger,var(--fb-bad));--warn:var(--color-text-warning,var(--fb-warn))}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--bg);color:var(--text);font:14px/1.45 var(--font-sans,system-ui,-apple-system,"Segoe UI",sans-serif)}
+h1{font-size:17px;margin:0}.sub{color:var(--muted);font-size:12px}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px}
+.item{border-top:1px solid var(--border);padding:12px 0}.item:first-of-type{border-top:0;padding-top:0}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.nm{font-weight:650;overflow-wrap:anywhere}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:650;border:1px solid currentColor;white-space:nowrap}
+.better{color:var(--good)}.worse{color:var(--bad)}.neutral{color:var(--muted)}.warnc{color:var(--warn)}
+.head{margin:6px 0 8px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
+th,td{text-align:right;padding:4px 6px;border-bottom:1px solid var(--border)}th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600;font-size:12px}
+.sub{color:var(--muted);font-size:12px}.note{color:var(--muted);font-size:12px}
+.warnbox{margin-top:8px;border-left:3px solid var(--warn);padding:2px 10px;font-size:13px}
+ul{margin:4px 0 0;padding-left:18px}li{overflow-wrap:anywhere}
+button{min-height:44px;min-width:44px;padding:0 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.err{color:var(--bad)}
+.skeleton{background:linear-gradient(90deg,var(--bg2),var(--border),var(--bg2));background-size:200% 100%;animation:sk 1.2s linear infinite;border-radius:12px;min-height:120px}
+@keyframes sk{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.skeleton{animation:none}}
+</style>
+</head>
+<body>
+<main id="app"><div class="skeleton"></div></main>
+<!--BRIDGE-->
+<script>
+(function () {
+  const { el, num } = window.snapApp;
+  const app = document.getElementById("app");
+  let data = null;
+  const VERDICT = { better: ["Better", "better"], worse: ["Worse", "worse"], no_clear_change: ["No clear change", "neutral"], not_enough_data: ["Not enough data", "neutral"], too_early: ["Too early", "warnc"], paused: ["Paused", "neutral"], stopped: ["Stopped spending", "worse"], no_before_data: ["Nothing to compare", "neutral"], no_data: ["No spend", "neutral"] };
+  const sign = (p) => (p === null || p === undefined ? "–" : (p > 0 ? "+" : "") + num(p, 1) + "%");
+  const money = (v) => (v === null || v === undefined ? "–" : num(v, 2));
+  // direction: 1 = up is good, -1 = down is good, 0 = neutral
+  const ROWS = [["Spend a day", "spend_per_day", "spend_per_day_pct", 0, money], ["ROAS", "roas", "roas_pct", 1, money], ["Cost per purchase", "cpa", "cpa_pct", -1, money], ["Swipe rate", "swipe_rate_pct", "swipe_rate_pct", 1, (v) => (v === null || v === undefined ? "–" : num(v, 2) + "%")]];
+  const tone = (d, dir) => (d === null || d === undefined || dir === 0 || Math.abs(d) < 15 ? "" : (d > 0) === (dir > 0) ? "better" : "worse");
+
+  function item(i) {
+    const box = el("div", { class: "item" });
+    const v = VERDICT[i.verdict] || [i.verdict, "neutral"];
+    box.append(el("div", { class: "top" }, el("div", null, el("div", { class: "nm", dir: "auto" }, i.name || i.id), el("div", { class: "sub", dir: "auto" }, i.change + " · " + i.changed_on)), el("span", { class: "pill " + v[1] }, v[0])));
+    box.append(el("div", { class: "head", dir: "auto" }, i.headline));
+    if (i.before && i.after) {
+      const w = i.windows || {};
+      const tbl = el("table", { "aria-label": "Before and after" });
+      tbl.append(el("tr", null, el("th", null, ""), el("th", null, "Before" + (w.before ? " (" + w.before.from.slice(5) + " to " + w.before.to.slice(5) + ")" : "")), el("th", null, "After" + (w.after ? " (" + w.after.from.slice(5) + " to " + w.after.to.slice(5) + ")" : "")), el("th", null, "Change")));
+      for (const [label, key, dkey, dir, fmt] of ROWS) {
+        const d = i.deltas ? i.deltas[dkey] : null;
+        tbl.append(el("tr", null, el("td", null, label), el("td", null, fmt(i.before[key])), el("td", null, fmt(i.after[key])), el("td", { class: tone(d, dir) }, sign(d))));
+      }
+      box.append(tbl);
+      box.append(el("div", { class: "note" }, (w.days || 0) + " full day(s) on each side; " + (w.left_out || "the change day") + " is left out."));
+    }
+    if (i.warning) {
+      const wb = el("div", { class: "warnbox", dir: "auto" }, i.warning);
+      if (i.other_changes && i.other_changes.length) wb.append(el("ul", null, i.other_changes.map((o) => el("li", { dir: "auto" }, o.date + ": " + o.change))));
+      box.append(wb);
+    }
+    return box;
+  }
+
+  function render() {
+    app.textContent = "";
+    if (!data) return;
+    const items = data.items || [];
+    const card = el("div", { class: "card" }, el("h1", { style: "margin-bottom:4px" }, "Did the change help?"), el("div", { class: "sub", dir: "auto", style: "margin-bottom:10px" }, data.summary || ""));
+    if (!items.length) card.append(el("p", { dir: "auto" }, "Nothing to measure yet."));
+    card.append(...items.map(item));
+    app.append(card, el("div", { class: "note", dir: "auto" }, data.note || ""));
+    window.snapApp.resize();
+  }
+
+  window.snapApp.connect({
+    ready: () => render(),
+    "ui/notifications/tool-result": (r) => {
+      if (r && r.isError) { app.textContent = ""; app.append(el("div", { class: "card err" }, window.snapApp.textOf(r))); window.snapApp.resize(); return; }
+      data = window.snapApp.dataOf(r); render();
+    },
+    error: (e) => { app.textContent = ""; app.append(el("div", { class: "card err" }, "Not connected to the chat app: " + e.message)); },
+  });
+})();
+</script>
+</body>
+</html>

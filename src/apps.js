@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 export const UI_MIME = "text/html;profile=mcp-app";
 // Chat apps keep a card page by its address, so a card that was redesigned but kept its address can go on showing the old page. Raise
 // CARD_REVISION whenever a card page, the shared theme or the bridge changes, and every card gets a new address.
-export const CARD_REVISION = 8;
+export const CARD_REVISION = 9;
 const uri = (name) => `ui://snap-ads/${name}-r${CARD_REVISION}`;
 export const APP_URIS = {
   dashboard: uri("dashboard"),
@@ -19,9 +19,10 @@ export const APP_URIS = {
   start: uri("start"),
   report: uri("report"),
   score: uri("score"),
+  impact: uri("impact"),
 };
 // Which tool shows which card. Every tool that previews a change (it has `confirm`) shows the preview card.
-export const APP_TOOLS = { snap_report: APP_URIS.report, snap_optimization_score: APP_URIS.score, snap_dashboard: APP_URIS.dashboard, snap_campaign_board: APP_URIS.board, snap_change_history: APP_URIS.history, snap_setup_check: APP_URIS.setup, snap_budget_advice: APP_URIS.advice, snap_start_here: APP_URIS.start };
+export const APP_TOOLS = { snap_report: APP_URIS.report, snap_optimization_score: APP_URIS.score, snap_change_impact: APP_URIS.impact, snap_dashboard: APP_URIS.dashboard, snap_campaign_board: APP_URIS.board, snap_change_history: APP_URIS.history, snap_setup_check: APP_URIS.setup, snap_budget_advice: APP_URIS.advice, snap_start_here: APP_URIS.start };
 
 // The card pages come from the apps/ folder. A hosted build has no folder: it hands the same pages over as text with useAssets().
 let assets = null;
@@ -65,6 +66,7 @@ export function registerApps(server) {
     ["snap-ads-advice", APP_URIS.advice, "advice.html", "Budget suggestions to tick and apply together; each still previews and uses its approval token."],
     ["snap-ads-report", APP_URIS.report, "report.html", "Report as a chart: day by day, hour of day, this period against the one before, or spend by ad squad, ad or audience."],
     ["snap-ads-score", APP_URIS.score, "score.html", "Optimization score from 0 to 100 with the points each area lost, the ad squads that cost them and the tool that fixes each."],
+    ["snap-ads-impact", APP_URIS.impact, "impact.html", "Did a change help? The days after a change against the days before, with the verdict, the numbers and any other changes in the same period."],
     ["snap-ads-start", APP_URIS.start, "start.html", "First-run guide: connection, ad account, and one-tap first wins with a progress bar."],
   ];
   for (const [name, uri, file, description] of pages) {

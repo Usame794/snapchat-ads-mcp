@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New card for `snap_change_impact`: in Claude it now shows each measured change with a verdict tag (better, worse, no clear change, too early), a before and after table (spend a day, ROAS, cost per purchase, swipe rate) with the change in each, and the other changes made in the same period. Names are shown as plain text. Cards have a new address (revision 9). Apps without cards get the same data as before.
+
 ## 0.11.30 (2026-12-15)
 
 - New tool `snap_change_impact` (96 tools now): did a change help? It compares the days after a change with the same number of days before it (the change day is left out) for spend a day, ROAS, cost per purchase and swipe rate, and says better, worse, no clear change or not enough data. It uses one stats call per change, lists other changes made to the same item in the same period, and says plainly that it is a before and after comparison, not proof. With no id it measures the latest changes this server made; for a change made in Ads Manager, give the id and the date (`changed_on`). A change with less than one full day after it is reported as too early, with the day to check again. Read-only.

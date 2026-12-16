@@ -282,3 +282,32 @@ test("score card: big number, one row per area, squads and the fix open on deman
     await page.close();
   }
 });
+
+test("impact card: verdict, before and after table, other changes, names shown as text, dark mode", { skip }, async () => {
+  const m = (o) => ({ days: 3, spend: 90, spend_per_day: 30, purchases: 9, roas: 3, cpa: 10, impressions: 30000, swipe_rate_pct: 0.5, ...o });
+  const data = {
+    summary: "3 changes measured: 1 better, 1 no clear change, 1 too early.",
+    note: "This compares the days after a change with the same number of days before it. It does not prove the change caused the move.",
+    items: [
+      { entity: "adsquad", id: "s1", name: "<b>Ramadan</b> KSA", change: "daily budget 10 -> 20 (+100%)", changed_on: "2026-12-10", verdict: "better", headline: "ROAS rose 66.7%.", windows: { before: { from: "2026-12-07", to: "2026-12-09" }, after: { from: "2026-12-11", to: "2026-12-13" }, days: 3, left_out: "2026-12-10" }, before: m(), after: m({ spend_per_day: 60, roas: 5, cpa: 6, swipe_rate_pct: 0.7 }), deltas: { spend_per_day_pct: 100, roas_pct: 66.7, cpa_pct: -40, swipe_rate_pct: 40 }, other_changes: [{ date: "2026-12-12", change: "bid 5 -> 6" }], warning: "Other changes landed in the same period, so you cannot tell which one moved the numbers." },
+      { entity: "adsquad", id: "s2", name: "Squad Two", change: "bid 5 -> 6", changed_on: "2026-12-11", verdict: "no_clear_change", headline: "ROAS barely moved (+3.1%).", windows: { before: { from: "2026-12-09", to: "2026-12-10" }, after: { from: "2026-12-12", to: "2026-12-13" }, days: 2, left_out: "2026-12-11" }, before: m(), after: m({ roas: 3.1 }), deltas: { spend_per_day_pct: 0, roas_pct: 3.1, cpa_pct: 0, swipe_rate_pct: 0 } },
+      { entity: "adsquad", id: "s3", name: "Squad Three", change: "status ACTIVE -> PAUSED", changed_on: "2026-12-15", verdict: "too_early", headline: "Too early. Check again on 2026-12-17, when one full day after the change is in.", check_again_on: "2026-12-17" },
+    ],
+  };
+  for (const theme of ["light", "dark"]) {
+    const { page, frame, shot } = await open(pageFor("impact.html"), { tool: "snap_change_impact", input: {}, result: { structuredContent: data, content: [{ type: "text", text: JSON.stringify(data) }] } }, async () => ({}), "impact", theme);
+    await frame.getByText("Did the change help?").first().waitFor({ timeout: 15000 });
+    const card = await frame.locator("main").innerText();
+    assert.match(card, /<b>Ramadan<\/b> KSA/, "an HTML-looking name is shown as plain text");
+    assert.match(card, /ROAS rose 66\.7%/);
+    assert.match(card, /\+66\.7%/);
+    assert.match(card, /-40%/);
+    assert.match(card, /2026-12-12: bid 5 -> 6/);
+    assert.match(card, /Too early/);
+    assert.match(card, /does not prove/);
+    assert.equal(await frame.locator("b", { hasText: "Ramadan" }).count(), 0, "no real bold element was made from the name");
+    assert.equal(await frame.locator(".pill.better").count(), 1);
+    await shot("impact-" + theme);
+    await page.close();
+  }
+});
