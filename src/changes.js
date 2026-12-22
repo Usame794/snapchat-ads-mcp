@@ -46,6 +46,22 @@ export function planBudget(current, dailyBudget, env = process.env, { history } 
   };
 }
 
+// A lifetime budget: the total an ad squad (lifetime_budget_micro) or campaign (lifetime_spend_cap_micro) may spend. Snap lets it go up
+// freely and, on a campaign, down only to 1.1 times what was already spent, so a cut can be refused by Snap itself.
+export function planLifetimeBudget(current, value) {
+  const field = current.lifetime_budget_micro != null ? "lifetime_budget_micro" : current.lifetime_spend_cap_micro != null ? "lifetime_spend_cap_micro" : null;
+  if (!field) throw new Error("This entity has no lifetime budget. Use daily_budget for one with a daily budget.");
+  if (!(value > 0)) throw new Error("lifetime_budget must be greater than 0");
+  const before = unmicro(current[field]);
+  if (value === before) throw new Error("Lifetime budget is already that value");
+  const incPct = ((value - before) / before) * 100;
+  return {
+    patch: { [field]: micro(value) },
+    summary: `lifetime budget ${before} -> ${value} (${incPct >= 0 ? "+" : ""}${incPct.toFixed(0)}%)`,
+    note: value < before ? "Snap accepts a lower lifetime limit only if it is at least 1.1 times what the item has already spent; otherwise Snap refuses the change." : undefined,
+  };
+}
+
 export function planExcludeSegments(current, segmentIds) {
   if (!segmentIds.length) throw new Error("Provide at least one segment id");
   const targeting = structuredClone(current.targeting ?? {});

@@ -75,3 +75,24 @@ test("measurement_spec: app ids go on the campaign and are checked", async () =>
   assert.throws(() => buildMeasurementSpec({ iosAppId: "abc" }), /digits only/);
   assert.throws(() => buildMeasurementSpec({ androidAppUrl: "not a package" }), /package name/);
 });
+
+test("lifetime budget: squad or campaign field, same value rejected, no lifetime budget rejected", async () => {
+  const { planLifetimeBudget, planBudget } = await import("../src/changes.js");
+  assert.deepEqual(planLifetimeBudget({ id: "s", lifetime_budget_micro: 100e6 }, 150).patch, { lifetime_budget_micro: 150e6 });
+  assert.deepEqual(planLifetimeBudget({ id: "c", lifetime_spend_cap_micro: 500e6 }, 400).patch, { lifetime_spend_cap_micro: 400e6 });
+  assert.match(planLifetimeBudget({ id: "c", lifetime_spend_cap_micro: 500e6 }, 400).note, /1\.1 times/);
+  assert.throws(() => planLifetimeBudget({ id: "s", lifetime_budget_micro: 100e6 }, 100), /already/);
+  assert.throws(() => planLifetimeBudget({ id: "s", daily_budget_micro: 10e6 }, 100), /no lifetime budget/);
+  assert.deepEqual(planBudget({ id: "c", daily_budget_micro: 50e6, pacing_level: "CAMPAIGN" }, 60, {}).patch, { daily_budget_micro: 60e6 });
+});
+
+test("a squad with a lifetime budget needs an end time and sets LIFETIME_BUDGET", () => {
+  const s = buildAdSquad({ ...base, bid: 1, optimizationGoal: "SWIPES", lifetimeBudget: 300, endTime: "2099-01-01T00:00:00Z", now: "2098-12-01T00:00:00Z" });
+  assert.equal(s.delivery_constraint, "LIFETIME_BUDGET");
+  assert.equal(s.lifetime_budget_micro, 300e6);
+  assert.equal(s.daily_budget_micro, undefined);
+  assert.equal(s.end_time, "2099-01-01T00:00:00.000Z");
+  assert.throws(() => buildAdSquad({ ...base, bid: 1, optimizationGoal: "SWIPES", lifetimeBudget: 300 }), /end_time/);
+  assert.throws(() => buildAdSquad({ ...base, bid: 1, optimizationGoal: "SWIPES", lifetimeBudget: 300, dailyBudget: 20, endTime: "2099-01-01T00:00:00Z" }), /not both/);
+  assert.throws(() => buildAdSquad({ ...base, bid: 1, optimizationGoal: "SWIPES", lifetimeBudget: 300, endTime: "2000-01-01T00:00:00Z" }), /after the start/);
+});

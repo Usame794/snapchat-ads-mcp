@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `snap_set_daily_budget` also sets a lifetime budget (`lifetime_budget`) on an ad squad or a campaign that has one. Give one of the two. Snap accepts a lower lifetime limit on a campaign only down to 1.1 times what it already spent. A campaign with its own budget (Smart Budgets) is changed with the same tool on the campaign.
+- `snap_create_adsquad` takes `lifetime_budget` with `end_time` instead of `daily_budget`.
+
 ## 0.11.33 (2026-12-22)
 
 - App campaigns: `snap_create_campaign` takes `ios_app_id` (App Store id) and `android_app_url` (Google Play package name), which Snap needs to track installs and in-app events (its `measurement_spec`).

@@ -2,7 +2,7 @@
 // Registered from registerTools() in ../tools.js, in the same order the tools had before the split.
 import { activationImpact } from "../activation.js";
 import { executeBulkStatus, loadBulkItems, planBulkStatus } from "../bulk.js";
-import { planBudget, planExcludeSegments, planStatus } from "../changes.js";
+import { planBudget, planExcludeSegments, planLifetimeBudget, planStatus } from "../changes.js";
 import { z } from "zod";
 import { id } from "./shared.js";
 
@@ -51,11 +51,14 @@ export function registerStatusAndBudget(ctx) {
     "snap_set_daily_budget",
     {
       description:
-        "Set the daily budget (in account currency, e.g. USD) on a campaign or ad squad. Refused above the absolute limit (SNAP_MAX_DAILY_BUDGET), above the allowed increase per step and per 24 hours (default +100%), and below the minimum. Previews unless confirm=true.",
-      shape: { entity: z.enum(["campaign", "adsquad"]), id: id(), daily_budget: z.number().positive() },
+        "Set the daily budget (in account currency, e.g. USD), or the lifetime budget with lifetime_budget, on a campaign or ad squad (give one of the two; a campaign with its own budget keeps it at campaign level). Daily changes are refused above the absolute limit (SNAP_MAX_DAILY_BUDGET), above the allowed increase per step and per 24 hours (default +100%), and below the minimum. Previews unless confirm=true.",
+      shape: { entity: z.enum(["campaign", "adsquad"]), id: id(), daily_budget: z.number().positive().optional(), lifetime_budget: z.number().positive().optional().describe("Instead of daily_budget: the total to spend over the whole run, for an item that has a lifetime budget") },
       destructive: true,
     },
-    ({ entity, id: entityId, daily_budget }) => change(entity, entityId, (cur) => planBudget(cur, daily_budget, policy, { history })),
+    ({ entity, id: entityId, daily_budget, lifetime_budget }) => {
+      if ((daily_budget == null) === (lifetime_budget == null)) throw new Error("Give exactly one of daily_budget or lifetime_budget");
+      return change(entity, entityId, (cur) => (lifetime_budget != null ? planLifetimeBudget(cur, lifetime_budget) : planBudget(cur, daily_budget, policy, { history })));
+    },
   );
 
   write(
