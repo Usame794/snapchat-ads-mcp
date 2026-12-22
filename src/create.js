@@ -9,7 +9,53 @@ import { productAudiences } from "./catalog-ads.js";
 const OBJECTIVES = ["SALES", "TRAFFIC", "AWARENESS", "ENGAGEMENT", "LEADS", "APP_PROMOTION"];
 const startIn = (minutes) => new Date(Date.now() + minutes * 60_000).toISOString();
 
-export function buildCampaign({ adAccountId, name, objective = "SALES", catalogId, now = startIn(10) }) {
+// Smart Budgets (Snap's name for campaign budget optimization): the budget sits on the campaign and Snap spreads it over the ad squads.
+// Snap: "currently not with Dynamic Ads", a campaign daily budget of at least 20 (account currency), and the goal, bid strategy and
+// conversion window are set once on the campaign and mirrored by every ad squad in it.
+export const SMART_BUDGET_MIN_DAILY = 20;
+const SHARED_BID = { LOWEST_COST_WITH_MAX_BID: "LOWEST_COST_WITH_MAX_BID", TARGET_COST: "TARGET_COST", AUTO_BID: "AUTOBID" };
+const SQUAD_BID = { LOWEST_COST_WITH_MAX_BID: "LOWEST_COST_WITH_MAX_BID", TARGET_COST: "TARGET_COST", AUTOBID: "AUTO_BID", AUTO_BID: "AUTO_BID" };
+export const isSmartBudget = (campaign) => campaign?.pacing_level === "CAMPAIGN";
+
+function buildSmartBudget({ dailyBudget, goal, bidStrategy = "LOWEST_COST_WITH_MAX_BID", pixelId, conversionWindow, targetCost, snapAppId, catalogId, env }) {
+  if (catalogId) throw new Error("Snap does not offer a campaign budget (Smart Budgets) on catalog (Dynamic Product Ads) campaigns. Give each ad squad its own budget instead.");
+  if (!(dailyBudget >= SMART_BUDGET_MIN_DAILY)) throw new Error(`A campaign budget must be at least ${SMART_BUDGET_MIN_DAILY} a day (account currency)`);
+  checkDailyBudget(loadPolicy(env), { value: dailyBudget, what: "campaign daily_budget" });
+  if (!goal) throw new Error("goal is required with a campaign budget: every ad squad in the campaign uses it (for example PIXEL_PURCHASE, APP_INSTALLS, SWIPES)");
+  if (!AD_SQUAD_GOALS.includes(goal)) throw new Error(`goal must be one of ${AD_SQUAD_GOALS.join(", ")}`);
+  if (!SHARED_BID[bidStrategy]) throw new Error("bid_strategy must be LOWEST_COST_WITH_MAX_BID, TARGET_COST or AUTO_BID");
+  checkStrategyGoal(bidStrategy, goal);
+  if (goal.startsWith("PIXEL_") && !pixelId) throw new Error(`pixel_id is required for the goal ${goal} (or set SNAP_PIXEL_ID)`);
+  if (bidStrategy === "TARGET_COST" && !(targetCost > 0)) throw new Error("target_cost is required with TARGET_COST: the cost per result you aim for, in account currency");
+  if (bidStrategy !== "TARGET_COST" && targetCost != null) throw new Error("target_cost is only used with TARGET_COST");
+  if (conversionWindow && !["SWIPE_7DAY", "SWIPE_28DAY_VIEW_1DAY"].includes(conversionWindow)) throw new Error("conversion_window must be SWIPE_7DAY or SWIPE_28DAY_VIEW_1DAY");
+  return {
+    daily_budget_micro: Math.round(dailyBudget * 1_000_000),
+    pacing_level: "CAMPAIGN",
+    shared_properties: {
+      shared_optimization_goal: goal,
+      shared_ad_squad_bid_strategy: SHARED_BID[bidStrategy],
+      ...(pixelId && goal.startsWith("PIXEL_") ? { shared_pixel_id: pixelId } : {}),
+      ...(conversionWindow && (goal.startsWith("PIXEL_") || /^APP_(PURCHASE|REENGAGE)/.test(goal)) ? { shared_conversion_window: conversionWindow } : {}),
+      ...(bidStrategy === "TARGET_COST" ? { target_cost_in_micro: Math.round(targetCost * 1_000_000) } : {}),
+    },
+  };
+}
+
+// What a Smart Budgets campaign hands to every ad squad in it (read back from the campaign Snap holds).
+export function smartBudgetSettings(campaign) {
+  const sp = campaign.shared_properties ?? {};
+  return {
+    goal: sp.shared_optimization_goal,
+    bidStrategy: SQUAD_BID[sp.shared_ad_squad_bid_strategy],
+    pixelId: sp.shared_pixel_id,
+    conversionWindow: sp.shared_conversion_window,
+    targetCost: sp.target_cost_in_micro != null ? sp.target_cost_in_micro / 1_000_000 : undefined,
+    dailyBudget: campaign.daily_budget_micro != null ? campaign.daily_budget_micro / 1_000_000 : undefined,
+  };
+}
+
+export function buildCampaign({ adAccountId, name, objective = "SALES", catalogId, smartBudget, now = startIn(10), env = process.env }) {
   const n = String(name ?? "").trim();
   if (n.length < 3) throw new Error("name must be at least 3 characters");
   if (!OBJECTIVES.includes(objective)) throw new Error(`objective must be one of ${OBJECTIVES.join(", ")}`);
@@ -23,6 +69,7 @@ export function buildCampaign({ adAccountId, name, objective = "SALES", catalogI
     buy_model: "AUCTION",
     objective_v2_properties: { objective_v2_type: objective },
     ...(catalogId ? { product_properties: { catalog_id: catalogId } } : {}),
+    ...(smartBudget ? buildSmartBudget({ ...smartBudget, catalogId, env }) : {}),
   };
 }
 
@@ -109,7 +156,7 @@ export async function uploadMedia({ client, adAccountId, filePath, name, logFile
 }
 
 // The targeting part of an ad squad. Shared by buildAdSquad and the audience-size check, so both apply the same rules.
-export function buildTargeting({ countries, minAge, maxAge, gender, interests, osType, excludeSegmentIds, includeSegmentIds, productSetId, dpaMode, audienceDays, circles }) {
+export function buildTargeting({ countries, minAge, maxAge, gender, interests, osType, excludeSegmentIds, includeSegmentIds, productSetId, dpaMode, audienceDays, circles, appInstallState, snapAppId }) {
   if (!Array.isArray(countries) || !countries.length) throw new Error("countries is required: give 2-letter codes such as [\"us\"], or set SNAP_DEFAULT_COUNTRY");
   const geos = countries.map((c) => String(c).trim().toLowerCase());
   if (!geos.length || geos.some((c) => !/^[a-z]{2}$/.test(c))) throw new Error("countries must be 2-letter codes");
@@ -150,6 +197,8 @@ export function buildTargeting({ countries, minAge, maxAge, gender, interests, o
     });
     targeting.locations = [{ circles: list, operation: "INCLUDE" }];
   }
+  // Snap: App Install State targeting is required for the re-engagement goals (people who have the app).
+  if (appInstallState) targeting.app_install_states = [{ state: appInstallState, snap_app_ids: [snapAppId] }];
   const segments = [];
   if (includeSegmentIds?.length) segments.push({ segment_id: includeSegmentIds, operation: "INCLUDE" });
   if (excludeSegmentIds?.length) segments.push({ segment_id: excludeSegmentIds, operation: "EXCLUDE" });
@@ -158,7 +207,7 @@ export function buildTargeting({ countries, minAge, maxAge, gender, interests, o
 }
 
 // Goals this builder supports, all for web (link) ads: sales-type goals need a pixel; reach, traffic and video-view goals do not.
-export const AD_SQUAD_GOALS = ["PIXEL_PURCHASE", "PIXEL_ADD_TO_CART", "PIXEL_PAGE_VIEW", "PIXEL_SIGNUP", "SWIPES", "IMPRESSIONS", "VIDEO_VIEWS", "VIDEO_VIEWS_15_SEC", "LANDING_PAGE_VIEW", "STORY_OPENS", "LEAD_FORM_SUBMISSIONS", "APP_INSTALLS"];
+export const AD_SQUAD_GOALS = ["PIXEL_PURCHASE", "PIXEL_ADD_TO_CART", "PIXEL_PAGE_VIEW", "PIXEL_SIGNUP", "SWIPES", "IMPRESSIONS", "VIDEO_VIEWS", "VIDEO_VIEWS_15_SEC", "LANDING_PAGE_VIEW", "STORY_OPENS", "LEAD_FORM_SUBMISSIONS", "APP_INSTALLS", "APP_PURCHASE", "APP_REENGAGE_OPEN", "APP_REENGAGE_PURCHASE"];
 
 // The ad types an ad squad can hold (Snap's child_ad_type) and, for each goal, the ones Snap allows (Snap's "Squad Optimization Goal Per Ad
 // Type" table). A Story, Collection, App Install, Deep Link or Lead Generation ad can only go into a squad made for that type.
@@ -176,18 +225,37 @@ export const GOAL_AD_TYPES = {
   PIXEL_SIGNUP: ["COLLECTION", "DEEP_LINK", "REMOTE_WEBPAGE", "STORY"],
   LANDING_PAGE_VIEW: ["COLLECTION", "DEEP_LINK", "REMOTE_WEBPAGE", "STORY"],
   LEAD_FORM_SUBMISSIONS: ["LEAD_GENERATION"],
+  // Snap's table: the app goals. Re-engagement ads open the app, so they are deep link, collection or (tileless) story ads.
+  APP_PURCHASE: ["APP_INSTALL", "COLLECTION", "DEEP_LINK", "STORY"],
+  APP_REENGAGE_OPEN: ["DEEP_LINK", "COLLECTION", "STORY"],
+  APP_REENGAGE_PURCHASE: ["DEEP_LINK", "COLLECTION", "STORY"],
 };
 // The ad type a squad gets when none is asked for: the one its goal implies, else a web link ad (what this builder always made before).
-const DEFAULT_AD_TYPE = { LEAD_FORM_SUBMISSIONS: "LEAD_GENERATION", APP_INSTALLS: "APP_INSTALL", STORY_OPENS: "STORY" };
+const DEFAULT_AD_TYPE = { LEAD_FORM_SUBMISSIONS: "LEAD_GENERATION", APP_INSTALLS: "APP_INSTALL", STORY_OPENS: "STORY", APP_PURCHASE: "APP_INSTALL", APP_REENGAGE_OPEN: "DEEP_LINK", APP_REENGAGE_PURCHASE: "DEEP_LINK" };
+export const REENGAGE_GOALS = ["APP_REENGAGE_OPEN", "APP_REENGAGE_PURCHASE"];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const defaultAdType = (goal) => DEFAULT_AD_TYPE[goal] ?? "REMOTE_WEBPAGE";
 
 // A new ad squad from a few choices. Always PAUSED. Defaults suit web purchase squads.
-export function buildAdSquad({ campaignId, name, dailyBudget, bid, bidStrategy = "LOWEST_COST_WITH_MAX_BID", pixelId, countries, minAge, maxAge, gender, interests, osType, excludeSegmentIds, includeSegmentIds, conversionWindow = "SWIPE_7DAY", optimizationGoal = "PIXEL_PURCHASE", childAdType, circles, productSetId, dpaMode, audienceDays, now = startIn(10), env = process.env }) {
+export function buildAdSquad({ campaignId, name, dailyBudget, bid, bidStrategy = "LOWEST_COST_WITH_MAX_BID", pixelId, countries, minAge, maxAge, gender, interests, osType, excludeSegmentIds, includeSegmentIds, conversionWindow = "SWIPE_7DAY", optimizationGoal = "PIXEL_PURCHASE", childAdType, circles, productSetId, dpaMode, audienceDays, snapAppId, appInstallState, smartBudgetCampaign, now = startIn(10), env = process.env }) {
   const policy = loadPolicy(env);
   const n = String(name ?? "").trim();
   if (n.length < 3) throw new Error("name must be at least 3 characters");
-  if (!(dailyBudget >= policy.minDailyBudget)) throw new Error(`daily_budget must be at least ${policy.minDailyBudget} (account currency)`);
-  checkDailyBudget(policy, { value: dailyBudget, what: "daily_budget" });
+  // In a campaign with a campaign budget (Smart Budgets) the goal, bid strategy, conversion window and pixel come from the campaign and
+  // Snap sets the squad's budget, so none of those are taken from the caller.
+  const smart = smartBudgetCampaign ? smartBudgetSettings(smartBudgetCampaign) : null;
+  if (smart) {
+    if (dailyBudget != null) throw new Error("This campaign has its own budget (Smart Budgets), so an ad squad in it takes no daily_budget. Leave it out.");
+    optimizationGoal = smart.goal;
+    bidStrategy = smart.bidStrategy ?? bidStrategy;
+    conversionWindow = smart.conversionWindow ?? conversionWindow;
+    pixelId = smart.pixelId ?? pixelId;
+    if (bidStrategy === "TARGET_COST" && bid == null) bid = smart.targetCost;
+    if (productSetId) throw new Error("Snap does not offer a campaign budget (Smart Budgets) with catalog ads");
+  } else {
+    if (!(dailyBudget >= policy.minDailyBudget)) throw new Error(`daily_budget must be at least ${policy.minDailyBudget} (account currency)`);
+    checkDailyBudget(policy, { value: dailyBudget, what: "daily_budget" });
+  }
   if (!["LOWEST_COST_WITH_MAX_BID", "AUTO_BID", "TARGET_COST"].includes(bidStrategy)) throw new Error("bid_strategy must be LOWEST_COST_WITH_MAX_BID (a max bid), TARGET_COST (a target cost per result) or AUTO_BID (no bid)");
   const carriesBid = bidStrategy !== "AUTO_BID";
   if (carriesBid && !(bid > 0)) throw new Error(`bid must be greater than 0 for ${bidStrategy === "TARGET_COST" ? "a target-cost" : "a max-bid"} squad`);
@@ -199,10 +267,17 @@ export function buildAdSquad({ campaignId, name, dailyBudget, bid, bidStrategy =
   if (!SQUAD_AD_TYPES.includes(adType)) throw new Error(`ad_type must be one of ${SQUAD_AD_TYPES.join(", ")}`);
   if (!GOAL_AD_TYPES[optimizationGoal]?.includes(adType)) throw new Error(`The goal ${optimizationGoal} cannot be used with ${adType} ads. Snap allows it for: ${GOAL_AD_TYPES[optimizationGoal].join(", ")}.`);
   const needsPixel = optimizationGoal.startsWith("PIXEL_");
+  const isReengage = REENGAGE_GOALS.includes(optimizationGoal);
+  const isAppEventGoal = isReengage || optimizationGoal === "APP_PURCHASE";
   if (needsPixel && !pixelId) throw new Error(`pixel_id is required for the goal ${optimizationGoal} (or set SNAP_PIXEL_ID)`);
-  if (productSetId && !needsPixel) throw new Error("A catalog ad squad needs a pixel goal such as PIXEL_PURCHASE");
+  if (snapAppId != null && !UUID.test(snapAppId)) throw new Error("snap_app_id must be the Snap App ID (a UUID like 85a0bfd4-2f0c-4797-bceb-b0a8375c5828), from Ads Manager, Business Details, Snap App ID");
+  if (isReengage && !snapAppId) throw new Error(`snap_app_id is required for the goal ${optimizationGoal}: it says which app the people already have`);
+  if (appInstallState && !isReengage) throw new Error("app_install_state is only used with the goals APP_REENGAGE_OPEN and APP_REENGAGE_PURCHASE");
+  if (appInstallState && !["INSTALLED", "NOT_INSTALLED", "ALL"].includes(appInstallState)) throw new Error("app_install_state must be INSTALLED, NOT_INSTALLED or ALL");
+  if (productSetId && !needsPixel && !(isAppEventGoal && snapAppId)) throw new Error("A catalog ad squad needs a pixel goal such as PIXEL_PURCHASE, or an app goal (APP_PURCHASE, APP_REENGAGE_PURCHASE, APP_REENGAGE_OPEN) with snap_app_id");
+  if (productSetId && !pixelId && !snapAppId) throw new Error("A catalog ad squad needs a pixel_id or a snap_app_id to track events");
   if (!["SWIPE_7DAY", "SWIPE_28DAY_VIEW_1DAY"].includes(conversionWindow)) throw new Error("conversion_window must be SWIPE_7DAY or SWIPE_28DAY_VIEW_1DAY");
-  const targeting = buildTargeting({ countries, minAge, maxAge, gender, interests, osType, excludeSegmentIds, includeSegmentIds, productSetId, dpaMode, audienceDays, circles });
+  const targeting = buildTargeting({ countries, minAge, maxAge, gender, interests, osType, excludeSegmentIds, includeSegmentIds, productSetId, dpaMode, audienceDays, circles, appInstallState: isReengage ? appInstallState ?? "INSTALLED" : undefined, snapAppId });
   const squad = {
     campaign_id: campaignId,
     name: n,
@@ -214,12 +289,12 @@ export function buildAdSquad({ campaignId, name, dailyBudget, bid, bidStrategy =
     billing_event: "IMPRESSION",
     optimization_goal: optimizationGoal,
     ...(pixelId ? { pixel_id: pixelId } : {}),
+    ...(snapAppId ? { event_sources: { MOBILE_APP: [snapAppId] } } : {}),
     ...(productSetId ? { product_properties: { product_set_id: productSetId } } : {}),
-    ...(needsPixel ? { conversion_window: conversionWindow } : {}),
+    ...(needsPixel || isAppEventGoal ? { conversion_window: conversionWindow } : {}),
     bid_strategy: bidStrategy,
-    delivery_constraint: "DAILY_BUDGET",
-    daily_budget_micro: Math.round(dailyBudget * 1_000_000),
     start_time: now,
+    ...(smart ? {} : { delivery_constraint: "DAILY_BUDGET", daily_budget_micro: Math.round(dailyBudget * 1_000_000) }),
   };
   if (carriesBid) squad.bid_micro = Math.round(bid * 1_000_000);
   return squad;

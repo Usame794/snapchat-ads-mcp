@@ -6,6 +6,8 @@
 The full table of all 96 tools is in the [README](../README.md#what-it-can-do-all-96-tools), grouped by purpose.
 
 ## Ad formats
+- **Campaign budget**: `snap_create_campaign` with `daily_budget` and `goal` gives the campaign one budget that Snap spreads over its ad squads (Snap's Smart Budgets, like CBO). Ad squads in it take no `daily_budget`; they use the campaign's goal and bid strategy. Not available for catalog campaigns.
+- **App goals**: `APP_PURCHASE`, `APP_REENGAGE_OPEN` and `APP_REENGAGE_PURCHASE` need `snap_app_id` (the Snap App ID from Ads Manager, Business Details). Re-engagement reaches people who have the app (`app_install_state`, default INSTALLED) and uses Deep Link, Collection or Story ads. A catalog ad squad can use an app goal with `snap_app_id` in place of a pixel.
 - **Goals**: `snap_create_adsquad` takes `goal`: purchase, add to cart, page view or sign-up (need a pixel), traffic (SWIPES), awareness (IMPRESSIONS), video views, landing page views, story opens, app installs (`APP_INSTALLS`) and lead form submissions (`LEAD_FORM_SUBMISSIONS`). It also takes `ad_type` (REMOTE_WEBPAGE, SNAP_AD, STORY, COLLECTION, APP_INSTALL, DEEP_LINK or LEAD_GENERATION): a Story, Collection, App Install, Deep Link or Lead ad only fits a squad made for its type, and Snap's goal and ad type table is checked before anything is sent. `circles` targets people around places (latitude, longitude, radius).
 - **Single Snap with a link** (WEB_VIEW): `snap_create_creative`, then `snap_create_ad`.
 - **Single Snap, no link** (image or video): `snap_create_creative` with `creative_type: "SNAP_AD"`.

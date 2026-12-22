@@ -78,8 +78,8 @@ Build a campaign from scratch, always created paused. Squads target by country, 
 
 | Tool | What it does |
 |---|---|
-| `snap_create_campaign` | create a new empty campaign, paused |
-| `snap_create_adsquad` | create a new purchase-optimized web ad squad (max bid, target cost or auto-bid, interests, device OS, buyer exclusions), paused |
+| `snap_create_campaign` | create a new empty campaign, paused (optionally with one campaign budget shared by its ad squads) |
+| `snap_create_adsquad` | create a new ad squad (web purchase, app install, app re-engagement or catalog; max bid, target cost or auto-bid, interests, device OS, buyer exclusions), paused |
 | `snap_create_creative`, `snap_create_ad` | creative from an image or video: WEB_VIEW (swipe-up link) or SNAP_AD (the Snap only); ad from a creative, its type taken from the creative (paused) |
 
 ### Every ad format

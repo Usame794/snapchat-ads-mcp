@@ -2,7 +2,7 @@
 // Registered from registerTools() in ../tools.js, in the same order the tools had before the split.
 import { planSchedule, planTargeting } from "../changes.js";
 import { executeCopySquad, planCopySquad } from "../copy.js";
-import { AD_SQUAD_GOALS, SQUAD_AD_TYPES, buildAdSquad, buildCampaign, createAdSquad, createCampaign, inspectMediaFile, uploadMedia } from "../create.js";
+import { AD_SQUAD_GOALS, SQUAD_AD_TYPES, buildAdSquad, buildCampaign, isSmartBudget, createAdSquad, createCampaign, inspectMediaFile, uploadMedia } from "../create.js";
 import { assertFileAllowed } from "../media-dir.js";
 import { describeMediaUrl, uploadMediaFromUrl } from "../media-url.js";
 import { buildLookalike, listProductSets } from "../readers.js";
@@ -39,18 +39,32 @@ export function registerLaunch(ctx) {
   write(
     "snap_create_campaign",
     {
-      description: "Create a new, empty campaign (always PAUSED, starting shortly after you enable it). Add ad squads with snap_create_adsquad or snap_copy_adsquad. Give catalog_id (objective SALES) for a catalog (Dynamic Product Ads) campaign. Previews unless confirm=true.",
-      shape: { name: z.string().min(3), objective: z.enum(["SALES", "TRAFFIC", "AWARENESS", "ENGAGEMENT", "LEADS", "APP_PROMOTION"]).default("SALES"), catalog_id: id().optional().describe("Makes it a catalog campaign; the catalog must belong to the ad account's organization") },
+      description: "Create a new, empty campaign (always PAUSED, starting shortly after you enable it). Add ad squads with snap_create_adsquad or snap_copy_adsquad. Give catalog_id (objective SALES) for a catalog (Dynamic Product Ads) campaign. Give daily_budget for a campaign budget that Snap shares across the ad squads (Snap's Smart Budgets; not for catalog campaigns). Previews unless confirm=true.",
+      shape: {
+        name: z.string().min(3),
+        objective: z.enum(["SALES", "TRAFFIC", "AWARENESS", "ENGAGEMENT", "LEADS", "APP_PROMOTION"]).default("SALES"),
+        catalog_id: id().optional().describe("Makes it a catalog campaign; the catalog must belong to the ad account's organization"),
+        daily_budget: z.number().positive().optional().describe("Campaign budget a day (account currency, at least 20): Snap spreads it over the ad squads. Then give goal too; the ad squads take no budget of their own. Not for catalog campaigns."),
+        goal: z.enum(AD_SQUAD_GOALS).optional().describe("With daily_budget: the goal every ad squad in the campaign optimizes for"),
+        bid_strategy: z.enum(["LOWEST_COST_WITH_MAX_BID", "TARGET_COST", "AUTO_BID"]).optional().describe("With daily_budget: the bid strategy for every ad squad. Default LOWEST_COST_WITH_MAX_BID, with a max bid on each squad."),
+        target_cost: z.number().positive().optional().describe("With daily_budget and TARGET_COST: the cost per result to aim for"),
+        pixel_id: id().optional().describe("With daily_budget and a PIXEL_* goal (defaults to SNAP_PIXEL_ID)"),
+        conversion_window: z.enum(["SWIPE_7DAY", "SWIPE_28DAY_VIEW_1DAY"]).optional().describe("With daily_budget and a conversion goal"),
+      },
       repeatGuard: true,
     },
-    async ({ name, objective, catalog_id }) => {
+    async ({ name, objective, catalog_id, daily_budget, goal, bid_strategy, target_cost, pixel_id, conversion_window }) => {
       const adAccountId = account();
-      buildCampaign({ adAccountId, name, objective, catalogId: catalog_id });
+      if ((goal || bid_strategy || target_cost || conversion_window) && daily_budget == null) throw new Error("goal, bid_strategy, target_cost and conversion_window only apply with daily_budget (a campaign budget)");
+      const smartBudget = daily_budget != null ? { dailyBudget: daily_budget, goal, bidStrategy: bid_strategy, targetCost: target_cost, pixelId: pixel_id ?? cfg.pixel, conversionWindow: conversion_window } : undefined;
+      if (smartBudget?.pixelId) await assertPixel(smartBudget.pixelId);
+      const build = () => buildCampaign({ adAccountId, name, objective, catalogId: catalog_id, smartBudget, env: policy });
+      build();
       const catalog = catalog_id ? await ownCatalog(catalog_id) : null;
       return {
         ...(catalog ? { targetIds: [catalog_id], state: { catalog: catalog.id } } : {}),
-        preview: { applied: false, dry_run: true, would_create: { name: name.trim(), objective, status: "PAUSED", ...(catalog ? { catalog: catalog.name } : {}) }, note: "Nothing created. Re-run with confirm=true." },
-        execute: async () => ({ applied: true, campaign_id: (await createCampaign({ client, campaign: buildCampaign({ adAccountId, name, objective, catalogId: catalog_id }), logFile })).id, status: "PAUSED" }),
+        preview: { applied: false, dry_run: true, would_create: { name: name.trim(), objective, status: "PAUSED", ...(catalog ? { catalog: catalog.name } : {}), ...(smartBudget ? { campaign_budget: { daily_budget, goal, bid_strategy: bid_strategy ?? "LOWEST_COST_WITH_MAX_BID", ...(target_cost ? { target_cost } : {}), note: "Snap shares this budget across the ad squads; each ad squad takes this goal and bid strategy and has no budget of its own." } } : {}) }, note: "Nothing created. Re-run with confirm=true." },
+        execute: async () => ({ applied: true, campaign_id: (await createCampaign({ client, campaign: build(), logFile })).id, status: "PAUSED" }),
       };
     },
   );
@@ -99,7 +113,7 @@ export function registerLaunch(ctx) {
       shape: {
         campaign_id: id(),
         name: z.string().min(3),
-        daily_budget: z.number().positive().describe("In account currency, e.g. 25"),
+        daily_budget: z.number().positive().optional().describe("In account currency, e.g. 25. Required, except in a campaign that has its own budget (snap_create_campaign with daily_budget), where it must be left out."),
         bid: z.number().positive().optional().describe("Max bid, or the target cost, in account currency (required unless bid_strategy is AUTO_BID)"),
         bid_strategy: z.enum(["LOWEST_COST_WITH_MAX_BID", "TARGET_COST", "AUTO_BID"]).default("LOWEST_COST_WITH_MAX_BID").describe("LOWEST_COST_WITH_MAX_BID: Snap bids at or below your bid. TARGET_COST: Snap aims for your average cost per result (the bid is the target). AUTO_BID: no bid, Snap decides. Snap allows target cost and auto-bid only for some goals."),
         pixel_id: id().optional(),
@@ -112,12 +126,14 @@ export function registerLaunch(ctx) {
         max_age: z.number().int().min(13).max(50).optional(),
         gender: z.enum(["MALE", "FEMALE", "OTHER"]).optional(),
         conversion_window: z.enum(["SWIPE_7DAY", "SWIPE_28DAY_VIEW_1DAY"]).default("SWIPE_7DAY"),
-        goal: z.enum(AD_SQUAD_GOALS).default("PIXEL_PURCHASE").describe("What to optimize for. PIXEL_* goals (purchase, add to cart, page view, sign-up) need a pixel; SWIPES (traffic), IMPRESSIONS (awareness), VIDEO_VIEWS, STORY_OPENS and LANDING_PAGE_VIEW do not. LEAD_FORM_SUBMISSIONS is for lead generation ads and APP_INSTALLS for app install ads."),
+        goal: z.enum(AD_SQUAD_GOALS).default("PIXEL_PURCHASE").describe("What to optimize for. PIXEL_* goals (purchase, add to cart, page view, sign-up) need a pixel; SWIPES (traffic), IMPRESSIONS (awareness), VIDEO_VIEWS, STORY_OPENS and LANDING_PAGE_VIEW do not. LEAD_FORM_SUBMISSIONS is for lead generation ads and APP_INSTALLS for app install ads. APP_PURCHASE, APP_REENGAGE_OPEN and APP_REENGAGE_PURCHASE are app goals and take snap_app_id. In a campaign with its own budget the campaign's goal is used."),
         ad_type: z.enum(SQUAD_AD_TYPES).optional().describe("The kind of ads this squad will hold; usually left out. Options: REMOTE_WEBPAGE (link ads), SNAP_AD, STORY, COLLECTION, APP_INSTALL, DEEP_LINK or LEAD_GENERATION. Defaults to the one the goal implies (LEAD_GENERATION, APP_INSTALL, STORY for STORY_OPENS) and otherwise REMOTE_WEBPAGE. A Story, Collection, App Install, Deep Link or Lead ad only fits a squad made for its type."),
         circles: z.array(z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180), radius: z.number().positive().describe("96 to 100,000 meters"), unit: z.enum(["METERS", "KILOMETERS", "FEET", "MILES"]).optional() }).strict()).max(500).optional().describe("Target people around places: circles of latitude, longitude and radius, inside the countries."),
         product_set_id: id().optional().describe("Catalog ads: the product set this ad squad shows. The campaign must be a catalog campaign (snap_create_campaign with catalog_id) whose catalog holds this set."),
         dpa_mode: z.enum(["retargeting", "prospecting"]).optional().describe("Catalog ads: retargeting (viewed or added to cart, did not buy) or prospecting (new people). Retargeting = people who viewed or added to cart but did not buy; prospecting = people who have not interacted with these products. Needs product_set_id."),
         audience_days: z.number().int().min(1).max(30).default(14).describe("Catalog ads: how many days of product activity count"),
+        snap_app_id: z.string().optional().describe("The Snap App ID, a UUID from Ads Manager, Business Details. Needed for app goals and for catalog ads that track app events."),
+        app_install_state: z.enum(["INSTALLED", "NOT_INSTALLED", "ALL"]).optional().describe("Re-engagement goals: who to reach, by whether they have the app (default INSTALLED)"),
       },
       repeatGuard: true,
     },
@@ -125,6 +141,7 @@ export function registerLaunch(ctx) {
       await assertPixel(a.pixel_id);
       await assertSegments([...(a.include_segment_ids ?? []), ...(a.exclude_segment_ids ?? [])]);
       const campaign = await client.getEntity("campaign", a.campaign_id);
+      const smartBudgetCampaign = isSmartBudget(campaign) ? campaign : undefined;
       if (a.product_set_id) {
         const catalogId = campaign.product_properties?.catalog_id;
         if (!catalogId) throw new Error("This campaign is not a catalog campaign. Create one with snap_create_campaign and catalog_id.");
@@ -132,9 +149,9 @@ export function registerLaunch(ctx) {
         if (!(await listProductSets(client, catalogId)).some((s) => s.id === a.product_set_id)) throw new Error(`Product set ${a.product_set_id} is not in this campaign's catalog.`);
         if (a.dpa_mode === "retargeting" && !(a.pixel_id ?? cfg.pixel)) throw new Error("Retargeting needs a pixel: give pixel_id or set SNAP_PIXEL_ID.");
       }
-      const build = () => buildAdSquad({ campaignId: a.campaign_id, name: a.name, dailyBudget: a.daily_budget, bid: a.bid, bidStrategy: a.bid_strategy, pixelId: a.pixel_id ?? cfg.pixel, countries: a.countries ?? defaultCountries(), minAge: a.min_age, maxAge: a.max_age, gender: a.gender, interests: a.interests, osType: a.os_type, excludeSegmentIds: a.exclude_segment_ids, includeSegmentIds: a.include_segment_ids, conversionWindow: a.conversion_window, optimizationGoal: a.goal, childAdType: a.ad_type, circles: a.circles, productSetId: a.product_set_id, dpaMode: a.dpa_mode, audienceDays: a.audience_days, env: policy });
+      const build = () => buildAdSquad({ campaignId: a.campaign_id, name: a.name, dailyBudget: a.daily_budget, bid: a.bid, bidStrategy: a.bid_strategy, pixelId: a.pixel_id ?? cfg.pixel, countries: a.countries ?? defaultCountries(), minAge: a.min_age, maxAge: a.max_age, gender: a.gender, interests: a.interests, osType: a.os_type, excludeSegmentIds: a.exclude_segment_ids, includeSegmentIds: a.include_segment_ids, conversionWindow: a.conversion_window, optimizationGoal: a.goal, childAdType: a.ad_type, circles: a.circles, productSetId: a.product_set_id, dpaMode: a.dpa_mode, audienceDays: a.audience_days, snapAppId: a.snap_app_id, appInstallState: a.app_install_state, smartBudgetCampaign, env: policy });
       const adsquad = build();
-      const summary = { name: adsquad.name, in_campaign: campaign.name, daily_budget: a.daily_budget, bid_strategy: a.bid_strategy, max_bid: a.bid, countries: a.countries ?? defaultCountries(), excluded_segments: a.exclude_segment_ids?.length ?? 0, interests: a.interests?.length ?? 0, os_type: a.os_type, ...(a.circles?.length ? { around_places: a.circles.map((c) => `${c.radius} ${(c.unit ?? "METERS").toLowerCase()} around ${c.latitude}, ${c.longitude}`) } : {}), goal: adsquad.optimization_goal, conversion_window: adsquad.conversion_window, ...(a.product_set_id ? { catalog_ads: { product_set_id: a.product_set_id, mode: a.dpa_mode, product_activity_days: a.audience_days } } : {}), status: "PAUSED" };
+      const summary = { name: adsquad.name, in_campaign: campaign.name, ...(smartBudgetCampaign ? { budget: `from the campaign (${(campaign.daily_budget_micro ?? 0) / 1e6} a day, shared by its ad squads)` } : { daily_budget: a.daily_budget }), bid_strategy: adsquad.bid_strategy, max_bid: a.bid, countries: a.countries ?? defaultCountries(), excluded_segments: a.exclude_segment_ids?.length ?? 0, interests: a.interests?.length ?? 0, os_type: a.os_type, ...(a.circles?.length ? { around_places: a.circles.map((c) => `${c.radius} ${(c.unit ?? "METERS").toLowerCase()} around ${c.latitude}, ${c.longitude}`) } : {}), goal: adsquad.optimization_goal, conversion_window: adsquad.conversion_window, ...(a.snap_app_id ? { app: { snap_app_id: a.snap_app_id, ...(adsquad.targeting.app_install_states ? { people: adsquad.targeting.app_install_states[0].state } : {}) } } : {}), ...(a.product_set_id ? { catalog_ads: { product_set_id: a.product_set_id, mode: a.dpa_mode, product_activity_days: a.audience_days } } : {}), status: "PAUSED" };
       return {
         targets: [{ entity: "campaign", obj: campaign }],
         state: { campaign },
