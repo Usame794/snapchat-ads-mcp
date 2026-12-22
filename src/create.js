@@ -254,7 +254,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const defaultAdType = (goal) => DEFAULT_AD_TYPE[goal] ?? "REMOTE_WEBPAGE";
 
 // A new ad squad from a few choices. Always PAUSED. Defaults suit web purchase squads.
-export function buildAdSquad({ campaignId, name, dailyBudget, bid, bidStrategy = "LOWEST_COST_WITH_MAX_BID", pixelId, countries, minAge, maxAge, gender, interests, osType, excludeSegmentIds, includeSegmentIds, conversionWindow = "SWIPE_7DAY", optimizationGoal = "PIXEL_PURCHASE", childAdType, circles, productSetId, dpaMode, audienceDays, snapAppId, appInstallState, smartBudgetCampaign, now = startIn(10), env = process.env }) {
+export function buildAdSquad({ campaignId, name, dailyBudget, bid, bidStrategy = "LOWEST_COST_WITH_MAX_BID", pixelId, countries, minAge, maxAge, gender, interests, osType, excludeSegmentIds, includeSegmentIds, conversionWindow = "SWIPE_7DAY", optimizationGoal = "PIXEL_PURCHASE", childAdType, circles, productSetId, dpaMode, audienceDays, snapAppId, appInstallState, smartBudgetCampaign, lifetimeBudget, endTime, now = startIn(10), env = process.env }) {
   const policy = loadPolicy(env);
   const n = String(name ?? "").trim();
   if (n.length < 3) throw new Error("name must be at least 3 characters");
@@ -269,6 +269,12 @@ export function buildAdSquad({ campaignId, name, dailyBudget, bid, bidStrategy =
     pixelId = smart.pixelId ?? pixelId;
     if (bidStrategy === "TARGET_COST" && bid == null) bid = smart.targetCost;
     if (productSetId) throw new Error("Snap does not offer a campaign budget (Smart Budgets) with catalog ads");
+  } else if (lifetimeBudget != null) {
+    // Snap: a lifetime budget needs a start and an end time, and cannot be mixed with a daily budget.
+    if (dailyBudget != null) throw new Error("Give daily_budget or lifetime_budget, not both");
+    if (!(lifetimeBudget > 0)) throw new Error("lifetime_budget must be greater than 0");
+    if (!endTime || Number.isNaN(Date.parse(endTime))) throw new Error("end_time (ISO date and time) is required with lifetime_budget");
+    if (Date.parse(endTime) <= Date.parse(now)) throw new Error("end_time must be after the start");
   } else {
     if (!(dailyBudget >= policy.minDailyBudget)) throw new Error(`daily_budget must be at least ${policy.minDailyBudget} (account currency)`);
     checkDailyBudget(policy, { value: dailyBudget, what: "daily_budget" });
@@ -311,7 +317,7 @@ export function buildAdSquad({ campaignId, name, dailyBudget, bid, bidStrategy =
     ...(needsPixel || isAppEventGoal ? { conversion_window: conversionWindow } : {}),
     bid_strategy: bidStrategy,
     start_time: now,
-    ...(smart ? {} : { delivery_constraint: "DAILY_BUDGET", daily_budget_micro: Math.round(dailyBudget * 1_000_000) }),
+    ...(smart ? {} : lifetimeBudget != null ? { delivery_constraint: "LIFETIME_BUDGET", lifetime_budget_micro: Math.round(lifetimeBudget * 1_000_000), end_time: new Date(endTime).toISOString() } : { delivery_constraint: "DAILY_BUDGET", daily_budget_micro: Math.round(dailyBudget * 1_000_000) }),
   };
   if (carriesBid) squad.bid_micro = Math.round(bid * 1_000_000);
   return squad;
