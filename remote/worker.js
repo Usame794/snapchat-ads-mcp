@@ -6,6 +6,7 @@ import { writesDisabled, outsideApprovalOn } from "./access.js";
 export { UserSession } from "./user-session.js";
 export { RateLimiter } from "./limiter.js";
 import { limitFor } from "./limits.js";
+import { aliasMcpRoot } from "./endpoint.js";
 
 const apiHandler = {
   async fetch(req, env, ctx) {
@@ -34,7 +35,8 @@ async function limited(req, env, rule) {
 }
 
 export default {
-  fetch(req, env, ctx) {
+  fetch(incoming, env, ctx) {
+    const req = aliasMcpRoot(incoming);
     const base = String(env.PUBLIC_URL ?? "").replace(/\/+$/, "");
     if (!base) return new Response("PUBLIC_URL is not set", { status: 503 });
     if (!provider || providerFor !== base) {

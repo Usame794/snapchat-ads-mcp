@@ -33,7 +33,7 @@ const home = (origin) => `<h1>Run your Snapchat ads from your AI assistant</h1>
 </ul>
 <h2>Connect in 2 minutes</h2>
 <ol>
-<li>In your AI app add this address as a <strong>custom connector</strong>: <code>${esc(origin)}/mcp</code><br><span class="foot">Claude: Settings, Connectors, Add custom connector. ChatGPT: Settings, Apps, Advanced settings, Developer mode, then create a connector with OAuth.</span></li>
+<li>In your AI app add this address as a <strong>custom connector</strong>: <code>${esc(origin)}/mcp</code><br><span class="foot">The address must end with <strong>/mcp</strong>. Claude: Settings, Connectors, Add custom connector. ChatGPT: Settings, Apps, Advanced settings, Developer mode, then create a connector with OAuth.</span></li>
 <li>Press <strong>Connect</strong> and sign in with the Snapchat login you use for Ads Manager. "Allow changes" is ticked by default so you can launch and edit things; untick it if you only want to look.</li>
 <li>Say: <code>Use snap_start_here</code></li>
 </ol>
