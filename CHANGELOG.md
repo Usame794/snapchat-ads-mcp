@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.33 (2026-12-22)
 
 - App campaigns: `snap_create_campaign` takes `ios_app_id` (App Store id) and `android_app_url` (Google Play package name), which Snap needs to track installs and in-app events (its `measurement_spec`).
 - `snap_create_adsquad` with an app goal and `snap_app_id` now asks Snap whether the app can use that goal and shows Snap's answer in the preview. It never blocks; if Snap cannot be asked, the preview says so. `snap_api_get` can also read `/mobile_apps/...`.
