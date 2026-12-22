@@ -71,19 +71,22 @@ export function buildMeasurementSpec({ iosAppId, androidAppUrl } = {}) {
   return spec;
 }
 
-export function buildCampaign({ adAccountId, name, objective = "SALES", catalogId, smartBudget, measurementSpec, now = startIn(10), env = process.env }) {
+export const PROMOTION_TYPES = ["APP_INSTALL", "APP_REENGAGEMENT"];
+export function buildCampaign({ adAccountId, name, objective = "SALES", catalogId, smartBudget, measurementSpec, promotionType, now = startIn(10), env = process.env }) {
   const n = String(name ?? "").trim();
   if (n.length < 3) throw new Error("name must be at least 3 characters");
   if (!OBJECTIVES.includes(objective)) throw new Error(`objective must be one of ${OBJECTIVES.join(", ")}`);
   if (catalogId && objective !== "SALES") throw new Error("A catalog (Dynamic Product Ads) campaign must have the SALES objective");
   if (catalogId && !/^[A-Za-z0-9_-]{1,64}$/.test(catalogId)) throw new Error("catalog_id must be an id");
+  if (promotionType && !PROMOTION_TYPES.includes(promotionType)) throw new Error(`promotion_type must be ${PROMOTION_TYPES.join(" or ")}`);
+  if (promotionType && objective !== "APP_PROMOTION") throw new Error("promotion_type is only for the APP_PROMOTION objective");
   return {
     ad_account_id: adAccountId,
     name: n,
     status: "PAUSED",
     start_time: now,
     buy_model: "AUCTION",
-    objective_v2_properties: { objective_v2_type: objective },
+    objective_v2_properties: { objective_v2_type: objective, ...(promotionType ? { promotion_type: promotionType } : {}) },
     ...(catalogId ? { product_properties: { catalog_id: catalogId } } : {}),
     ...(smartBudget ? buildSmartBudget({ ...smartBudget, catalogId, env }) : {}),
     ...(buildMeasurementSpec(measurementSpec) ? { measurement_spec: buildMeasurementSpec(measurementSpec) } : {}),
@@ -224,7 +227,7 @@ export function buildTargeting({ countries, minAge, maxAge, gender, interests, o
 }
 
 // Goals this builder supports, all for web (link) ads: sales-type goals need a pixel; reach, traffic and video-view goals do not.
-export const AD_SQUAD_GOALS = ["PIXEL_PURCHASE", "PIXEL_ADD_TO_CART", "PIXEL_PAGE_VIEW", "PIXEL_SIGNUP", "SWIPES", "IMPRESSIONS", "VIDEO_VIEWS", "VIDEO_VIEWS_15_SEC", "LANDING_PAGE_VIEW", "STORY_OPENS", "LEAD_FORM_SUBMISSIONS", "APP_INSTALLS", "APP_PURCHASE", "APP_REENGAGE_OPEN", "APP_REENGAGE_PURCHASE"];
+export const AD_SQUAD_GOALS = ["PIXEL_PURCHASE", "PIXEL_ADD_TO_CART", "PIXEL_PAGE_VIEW", "PIXEL_SIGNUP", "SWIPES", "IMPRESSIONS", "VIDEO_VIEWS", "VIDEO_VIEWS_15_SEC", "LANDING_PAGE_VIEW", "STORY_OPENS", "LEAD_FORM_SUBMISSIONS", "APP_INSTALLS", "APP_PURCHASE", "APP_SIGNUP", "APP_ADD_TO_CART", "APP_REENGAGE_OPEN", "APP_REENGAGE_PURCHASE"];
 
 // The ad types an ad squad can hold (Snap's child_ad_type) and, for each goal, the ones Snap allows (Snap's "Squad Optimization Goal Per Ad
 // Type" table). A Story, Collection, App Install, Deep Link or Lead Generation ad can only go into a squad made for that type.
@@ -244,11 +247,14 @@ export const GOAL_AD_TYPES = {
   LEAD_FORM_SUBMISSIONS: ["LEAD_GENERATION"],
   // Snap's table: the app goals. Re-engagement ads open the app, so they are deep link, collection or (tileless) story ads.
   APP_PURCHASE: ["APP_INSTALL", "COLLECTION", "DEEP_LINK", "STORY"],
+  // Per Snap's goal table (APP_SIGNUP and APP_ADD_TO_CART rows read from a summary of it; Snap rejects a wrong pair with a clear error).
+  APP_SIGNUP: ["APP_INSTALL", "COLLECTION", "DEEP_LINK", "STORY"],
+  APP_ADD_TO_CART: ["APP_INSTALL", "COLLECTION", "DEEP_LINK", "STORY"],
   APP_REENGAGE_OPEN: ["DEEP_LINK", "COLLECTION", "STORY"],
   APP_REENGAGE_PURCHASE: ["DEEP_LINK", "COLLECTION", "STORY"],
 };
 // The ad type a squad gets when none is asked for: the one its goal implies, else a web link ad (what this builder always made before).
-const DEFAULT_AD_TYPE = { LEAD_FORM_SUBMISSIONS: "LEAD_GENERATION", APP_INSTALLS: "APP_INSTALL", STORY_OPENS: "STORY", APP_PURCHASE: "APP_INSTALL", APP_REENGAGE_OPEN: "DEEP_LINK", APP_REENGAGE_PURCHASE: "DEEP_LINK" };
+const DEFAULT_AD_TYPE = { LEAD_FORM_SUBMISSIONS: "LEAD_GENERATION", APP_INSTALLS: "APP_INSTALL", STORY_OPENS: "STORY", APP_PURCHASE: "APP_INSTALL", APP_SIGNUP: "APP_INSTALL", APP_ADD_TO_CART: "APP_INSTALL", APP_REENGAGE_OPEN: "DEEP_LINK", APP_REENGAGE_PURCHASE: "DEEP_LINK" };
 export const REENGAGE_GOALS = ["APP_REENGAGE_OPEN", "APP_REENGAGE_PURCHASE"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const defaultAdType = (goal) => DEFAULT_AD_TYPE[goal] ?? "REMOTE_WEBPAGE";
@@ -291,7 +297,9 @@ export function buildAdSquad({ campaignId, name, dailyBudget, bid, bidStrategy =
   if (!GOAL_AD_TYPES[optimizationGoal]?.includes(adType)) throw new Error(`The goal ${optimizationGoal} cannot be used with ${adType} ads. Snap allows it for: ${GOAL_AD_TYPES[optimizationGoal].join(", ")}.`);
   const needsPixel = optimizationGoal.startsWith("PIXEL_");
   const isReengage = REENGAGE_GOALS.includes(optimizationGoal);
-  const isAppEventGoal = isReengage || optimizationGoal === "APP_PURCHASE";
+  const isAppEventGoal = isReengage || ["APP_PURCHASE", "APP_SIGNUP", "APP_ADD_TO_CART"].includes(optimizationGoal);
+  // Snap lists only the 28-day window for sign-up and add-to-cart, so none is sent and Snap picks its own.
+  const sendsWindow = needsPixel || isReengage || optimizationGoal === "APP_PURCHASE";
   if (needsPixel && !pixelId) throw new Error(`pixel_id is required for the goal ${optimizationGoal} (or set SNAP_PIXEL_ID)`);
   if (snapAppId != null && !UUID.test(snapAppId)) throw new Error("snap_app_id must be the Snap App ID (a UUID like 85a0bfd4-2f0c-4797-bceb-b0a8375c5828), from Ads Manager, Business Details, Snap App ID");
   if (isReengage && !snapAppId) throw new Error(`snap_app_id is required for the goal ${optimizationGoal}: it says which app the people already have`);
@@ -314,7 +322,7 @@ export function buildAdSquad({ campaignId, name, dailyBudget, bid, bidStrategy =
     ...(pixelId ? { pixel_id: pixelId } : {}),
     ...(snapAppId ? { event_sources: { MOBILE_APP: [snapAppId] } } : {}),
     ...(productSetId ? { product_properties: { product_set_id: productSetId } } : {}),
-    ...(needsPixel || isAppEventGoal ? { conversion_window: conversionWindow } : {}),
+    ...(sendsWindow ? { conversion_window: conversionWindow } : {}),
     bid_strategy: bidStrategy,
     start_time: now,
     ...(smart ? {} : lifetimeBudget != null ? { delivery_constraint: "LIFETIME_BUDGET", lifetime_budget_micro: Math.round(lifetimeBudget * 1_000_000), end_time: new Date(endTime).toISOString() } : { delivery_constraint: "DAILY_BUDGET", daily_budget_micro: Math.round(dailyBudget * 1_000_000) }),
