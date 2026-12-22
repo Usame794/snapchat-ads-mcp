@@ -55,7 +55,23 @@ export function smartBudgetSettings(campaign) {
   };
 }
 
-export function buildCampaign({ adAccountId, name, objective = "SALES", catalogId, smartBudget, now = startIn(10), env = process.env }) {
+// Snap: measurement_spec says which apps to track installs and post-install events for. Needed for app install, deep link and
+// re-engagement style campaigns. ios_app_id is the App Store id (digits); android_app_url is the Google Play package name.
+export function buildMeasurementSpec({ iosAppId, androidAppUrl } = {}) {
+  if (iosAppId == null && androidAppUrl == null) return undefined;
+  const spec = {};
+  if (iosAppId != null) {
+    if (!/^\d{3,15}$/.test(String(iosAppId))) throw new Error("ios_app_id is the App Store id, digits only (for example 324684580)");
+    spec.ios_app_id = String(iosAppId);
+  }
+  if (androidAppUrl != null) {
+    if (!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/.test(androidAppUrl)) throw new Error("android_app_url is the Google Play package name (for example com.spotify.music)");
+    spec.android_app_url = androidAppUrl;
+  }
+  return spec;
+}
+
+export function buildCampaign({ adAccountId, name, objective = "SALES", catalogId, smartBudget, measurementSpec, now = startIn(10), env = process.env }) {
   const n = String(name ?? "").trim();
   if (n.length < 3) throw new Error("name must be at least 3 characters");
   if (!OBJECTIVES.includes(objective)) throw new Error(`objective must be one of ${OBJECTIVES.join(", ")}`);
@@ -70,6 +86,7 @@ export function buildCampaign({ adAccountId, name, objective = "SALES", catalogI
     objective_v2_properties: { objective_v2_type: objective },
     ...(catalogId ? { product_properties: { catalog_id: catalogId } } : {}),
     ...(smartBudget ? buildSmartBudget({ ...smartBudget, catalogId, env }) : {}),
+    ...(buildMeasurementSpec(measurementSpec) ? { measurement_spec: buildMeasurementSpec(measurementSpec) } : {}),
   };
 }
 

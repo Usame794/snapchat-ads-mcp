@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- App campaigns: `snap_create_campaign` takes `ios_app_id` (App Store id) and `android_app_url` (Google Play package name), which Snap needs to track installs and in-app events (its `measurement_spec`).
+- `snap_create_adsquad` with an app goal and `snap_app_id` now asks Snap whether the app can use that goal and shows Snap's answer in the preview. It never blocks; if Snap cannot be asked, the preview says so. `snap_api_get` can also read `/mobile_apps/...`.
+
 ## 0.11.32 (2026-12-22)
 
 - Campaign budget (Snap's Smart Budgets): `snap_create_campaign` takes `daily_budget` and `goal` (plus `bid_strategy`, `target_cost`, `pixel_id`, `conversion_window`). Snap then shares the budget across the ad squads, and every ad squad in that campaign uses the campaign's goal and bid strategy and takes no budget of its own. `snap_create_adsquad` reads this from the campaign by itself. Not for catalog campaigns (Snap does not offer it there). Minimum 20 a day, as Snap states.

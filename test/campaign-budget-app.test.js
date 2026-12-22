@@ -65,3 +65,13 @@ test("catalog squad with app events: app goal plus Snap App ID, no pixel needed"
   assert.deepEqual(s.event_sources, { MOBILE_APP: [APP] });
   assert.throws(() => buildAdSquad({ ...base, dailyBudget: 25, bidStrategy: "AUTO_BID", optimizationGoal: "SWIPES", productSetId: "ps1", dpaMode: "prospecting" }), /catalog ad squad needs/);
 });
+
+test("measurement_spec: app ids go on the campaign and are checked", async () => {
+  const { buildMeasurementSpec } = await import("../src/create.js");
+  const c = buildCampaign({ adAccountId: "a", name: "App camp", objective: "APP_PROMOTION", measurementSpec: { iosAppId: "324684580", androidAppUrl: "com.spotify.music" }, env: {} });
+  assert.deepEqual(c.measurement_spec, { ios_app_id: "324684580", android_app_url: "com.spotify.music" });
+  assert.equal(buildCampaign({ adAccountId: "a", name: "No app", env: {} }).measurement_spec, undefined);
+  assert.equal(buildMeasurementSpec({}), undefined);
+  assert.throws(() => buildMeasurementSpec({ iosAppId: "abc" }), /digits only/);
+  assert.throws(() => buildMeasurementSpec({ androidAppUrl: "not a package" }), /package name/);
+});
