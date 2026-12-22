@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.32 (2026-12-22)
 
 - Campaign budget (Snap's Smart Budgets): `snap_create_campaign` takes `daily_budget` and `goal` (plus `bid_strategy`, `target_cost`, `pixel_id`, `conversion_window`). Snap then shares the budget across the ad squads, and every ad squad in that campaign uses the campaign's goal and bid strategy and takes no budget of its own. `snap_create_adsquad` reads this from the campaign by itself. Not for catalog campaigns (Snap does not offer it there). Minimum 20 a day, as Snap states.
 - App goals in `snap_create_adsquad`: `APP_PURCHASE`, `APP_REENGAGE_OPEN` and `APP_REENGAGE_PURCHASE`, with the new `snap_app_id` (the Snap App ID) and `app_install_state` (default INSTALLED, which Snap requires for re-engagement). The ad squad gets `event_sources` and the app install targeting. Re-engagement ads are Deep Link, Collection or Story ads.
