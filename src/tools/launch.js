@@ -50,20 +50,22 @@ export function registerLaunch(ctx) {
         target_cost: z.number().positive().optional().describe("With daily_budget and TARGET_COST: the cost per result to aim for"),
         pixel_id: id().optional().describe("With daily_budget and a PIXEL_* goal (defaults to SNAP_PIXEL_ID)"),
         conversion_window: z.enum(["SWIPE_7DAY", "SWIPE_28DAY_VIEW_1DAY"]).optional().describe("With daily_budget and a conversion goal"),
+        ios_app_id: z.string().optional().describe("App campaigns: the App Store id (digits), so Snap tracks installs and in-app events"),
+        android_app_url: z.string().optional().describe("App campaigns: the Google Play package name, e.g. com.spotify.music"),
       },
       repeatGuard: true,
     },
-    async ({ name, objective, catalog_id, daily_budget, goal, bid_strategy, target_cost, pixel_id, conversion_window }) => {
+    async ({ name, objective, catalog_id, daily_budget, goal, bid_strategy, target_cost, pixel_id, conversion_window, ios_app_id, android_app_url }) => {
       const adAccountId = account();
       if ((goal || bid_strategy || target_cost || conversion_window) && daily_budget == null) throw new Error("goal, bid_strategy, target_cost and conversion_window only apply with daily_budget (a campaign budget)");
       const smartBudget = daily_budget != null ? { dailyBudget: daily_budget, goal, bidStrategy: bid_strategy, targetCost: target_cost, pixelId: pixel_id ?? cfg.pixel, conversionWindow: conversion_window } : undefined;
       if (smartBudget?.pixelId) await assertPixel(smartBudget.pixelId);
-      const build = () => buildCampaign({ adAccountId, name, objective, catalogId: catalog_id, smartBudget, env: policy });
+      const build = () => buildCampaign({ adAccountId, name, objective, catalogId: catalog_id, smartBudget, measurementSpec: { iosAppId: ios_app_id, androidAppUrl: android_app_url }, env: policy });
       build();
       const catalog = catalog_id ? await ownCatalog(catalog_id) : null;
       return {
         ...(catalog ? { targetIds: [catalog_id], state: { catalog: catalog.id } } : {}),
-        preview: { applied: false, dry_run: true, would_create: { name: name.trim(), objective, status: "PAUSED", ...(catalog ? { catalog: catalog.name } : {}), ...(smartBudget ? { campaign_budget: { daily_budget, goal, bid_strategy: bid_strategy ?? "LOWEST_COST_WITH_MAX_BID", ...(target_cost ? { target_cost } : {}), note: "Snap shares this budget across the ad squads; each ad squad takes this goal and bid strategy and has no budget of its own." } } : {}) }, note: "Nothing created. Re-run with confirm=true." },
+        preview: { applied: false, dry_run: true, would_create: { name: name.trim(), objective, status: "PAUSED", ...(catalog ? { catalog: catalog.name } : {}), ...(ios_app_id || android_app_url ? { tracked_apps: { ios_app_id, android_app_url } } : {}), ...(smartBudget ? { campaign_budget: { daily_budget, goal, bid_strategy: bid_strategy ?? "LOWEST_COST_WITH_MAX_BID", ...(target_cost ? { target_cost } : {}), note: "Snap shares this budget across the ad squads; each ad squad takes this goal and bid strategy and has no budget of its own." } } : {}) }, note: "Nothing created. Re-run with confirm=true." },
         execute: async () => ({ applied: true, campaign_id: (await createCampaign({ client, campaign: build(), logFile })).id, status: "PAUSED" }),
       };
     },
@@ -151,7 +153,16 @@ export function registerLaunch(ctx) {
       }
       const build = () => buildAdSquad({ campaignId: a.campaign_id, name: a.name, dailyBudget: a.daily_budget, bid: a.bid, bidStrategy: a.bid_strategy, pixelId: a.pixel_id ?? cfg.pixel, countries: a.countries ?? defaultCountries(), minAge: a.min_age, maxAge: a.max_age, gender: a.gender, interests: a.interests, osType: a.os_type, excludeSegmentIds: a.exclude_segment_ids, includeSegmentIds: a.include_segment_ids, conversionWindow: a.conversion_window, optimizationGoal: a.goal, childAdType: a.ad_type, circles: a.circles, productSetId: a.product_set_id, dpaMode: a.dpa_mode, audienceDays: a.audience_days, snapAppId: a.snap_app_id, appInstallState: a.app_install_state, smartBudgetCampaign, env: policy });
       const adsquad = build();
-      const summary = { name: adsquad.name, in_campaign: campaign.name, ...(smartBudgetCampaign ? { budget: `from the campaign (${(campaign.daily_budget_micro ?? 0) / 1e6} a day, shared by its ad squads)` } : { daily_budget: a.daily_budget }), bid_strategy: adsquad.bid_strategy, max_bid: a.bid, countries: a.countries ?? defaultCountries(), excluded_segments: a.exclude_segment_ids?.length ?? 0, interests: a.interests?.length ?? 0, os_type: a.os_type, ...(a.circles?.length ? { around_places: a.circles.map((c) => `${c.radius} ${(c.unit ?? "METERS").toLowerCase()} around ${c.latitude}, ${c.longitude}`) } : {}), goal: adsquad.optimization_goal, conversion_window: adsquad.conversion_window, ...(a.snap_app_id ? { app: { snap_app_id: a.snap_app_id, ...(adsquad.targeting.app_install_states ? { people: adsquad.targeting.app_install_states[0].state } : {}) } } : {}), ...(a.product_set_id ? { catalog_ads: { product_set_id: a.product_set_id, mode: a.dpa_mode, product_activity_days: a.audience_days } } : {}), status: "PAUSED" };
+      // Best-effort: ask Snap whether this app can use this goal. Never blocks; Snap's own answer is shown as it is.
+      let appCheck;
+      if (a.snap_app_id && /^APP_/.test(adsquad.optimization_goal)) {
+        try {
+          appCheck = await client.request("GET", `/mobile_apps/${a.snap_app_id}/campaign_eligibilities`, { query: { optimization_goal: adsquad.optimization_goal, ...(account() ? { ad_account_id: account() } : {}) } });
+        } catch (e) {
+          appCheck = { could_not_check: String(e.message).slice(0, 160) };
+        }
+      }
+      const summary = { name: adsquad.name, in_campaign: campaign.name, ...(smartBudgetCampaign ? { budget: `from the campaign (${(campaign.daily_budget_micro ?? 0) / 1e6} a day, shared by its ad squads)` } : { daily_budget: a.daily_budget }), bid_strategy: adsquad.bid_strategy, max_bid: a.bid, countries: a.countries ?? defaultCountries(), excluded_segments: a.exclude_segment_ids?.length ?? 0, interests: a.interests?.length ?? 0, os_type: a.os_type, ...(a.circles?.length ? { around_places: a.circles.map((c) => `${c.radius} ${(c.unit ?? "METERS").toLowerCase()} around ${c.latitude}, ${c.longitude}`) } : {}), goal: adsquad.optimization_goal, conversion_window: adsquad.conversion_window, ...(a.snap_app_id ? { app: { snap_app_id: a.snap_app_id, ...(appCheck ? { snap_says: appCheck } : {}), ...(adsquad.targeting.app_install_states ? { people: adsquad.targeting.app_install_states[0].state } : {}) } } : {}), ...(a.product_set_id ? { catalog_ads: { product_set_id: a.product_set_id, mode: a.dpa_mode, product_activity_days: a.audience_days } } : {}), status: "PAUSED" };
       return {
         targets: [{ entity: "campaign", obj: campaign }],
         state: { campaign },

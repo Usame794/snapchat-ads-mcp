@@ -1,5 +1,5 @@
 // Read-only helpers: any GET (allow-listed), segments, pixels, catalogs, product sets, targeting lookups.
-const ALLOWED = ["/adaccounts/", "/campaigns/", "/adsquads/", "/ads/", "/creatives/", "/media/", "/pixels/", "/organizations/", "/catalogs/", "/segments/", "/targeting/", "/me", "/members/", "/billingcenters/", "/fundingsources/", "/mobile-apps/"];
+const ALLOWED = ["/adaccounts/", "/campaigns/", "/adsquads/", "/ads/", "/creatives/", "/media/", "/pixels/", "/organizations/", "/catalogs/", "/segments/", "/targeting/", "/me", "/members/", "/billingcenters/", "/fundingsources/", "/mobile-apps/", "/mobile_apps/"];
 
 export function checkReadPath(path) {
   // No "%" at all: "%2e%2e" is ".." once the address is built, which would leave the allowed part of the API. No "#", "\\" or control characters either.
