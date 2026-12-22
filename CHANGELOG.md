@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.31 (2026-12-22)
 
 - New card for `snap_change_impact`: in Claude it now shows each measured change with a verdict tag (better, worse, no clear change, too early), a before and after table (spend a day, ROAS, cost per purchase, swipe rate) with the change in each, and the other changes made in the same period. Names are shown as plain text. Cards have a new address (revision 9). Apps without cards get the same data as before.
 
