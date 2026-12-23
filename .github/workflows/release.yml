@@ -37,8 +37,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v="${GITHUB_REF_NAME#v}"
-          gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1 && gh release upload "${GITHUB_REF_NAME}" "dist/ads-mcp-for-snapchat-${v}.mcpb" --clobber \
-            || gh release create "${GITHUB_REF_NAME}" "dist/ads-mcp-for-snapchat-${v}.mcpb" --title "${v}" --notes "See CHANGELOG.md for what changed. Claude Desktop: download the .mcpb file and open it."
+          node scripts/release-notes.js "$v" > "$RUNNER_TEMP/notes.md"
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" "dist/ads-mcp-for-snapchat-${v}.mcpb" --clobber
+            gh release edit "${GITHUB_REF_NAME}" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "${GITHUB_REF_NAME}" "dist/ads-mcp-for-snapchat-${v}.mcpb" --title "${v}" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
 
   publish-npm:
     needs: release

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The GitHub release page for each version now shows that version's CHANGELOG entry (it said only "See CHANGELOG.md"). It is built by `scripts/release-notes.js` when the release runs, so it needs no extra step.
+
 ## 0.11.35 (2026-12-23)
 
 - New ad squad goals `APP_SIGNUP` and `APP_ADD_TO_CART` (app ads). No conversion window is sent for them; Snap lists only its 28-day window for these goals and picks it.
