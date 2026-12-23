@@ -50,17 +50,18 @@ export function registerLaunch(ctx) {
         target_cost: z.number().positive().optional().describe("With daily_budget and TARGET_COST: the cost per result to aim for"),
         pixel_id: id().optional().describe("With daily_budget and a PIXEL_* goal (defaults to SNAP_PIXEL_ID)"),
         conversion_window: z.enum(["SWIPE_7DAY", "SWIPE_28DAY_VIEW_1DAY"]).optional().describe("With daily_budget and a conversion goal"),
+        promotion_type: z.enum(["APP_INSTALL", "APP_REENGAGEMENT"]).optional().describe("App campaigns (objective APP_PROMOTION): what the app campaign is for, as Snap Ads Manager shows it"),
         ios_app_id: z.string().optional().describe("App campaigns: the App Store id (digits), so Snap tracks installs and in-app events"),
         android_app_url: z.string().optional().describe("App campaigns: the Google Play package name, e.g. com.spotify.music"),
       },
       repeatGuard: true,
     },
-    async ({ name, objective, catalog_id, daily_budget, goal, bid_strategy, target_cost, pixel_id, conversion_window, ios_app_id, android_app_url }) => {
+    async ({ name, objective, catalog_id, daily_budget, goal, bid_strategy, target_cost, pixel_id, conversion_window, promotion_type, ios_app_id, android_app_url }) => {
       const adAccountId = account();
       if ((goal || bid_strategy || target_cost || conversion_window) && daily_budget == null) throw new Error("goal, bid_strategy, target_cost and conversion_window only apply with daily_budget (a campaign budget)");
       const smartBudget = daily_budget != null ? { dailyBudget: daily_budget, goal, bidStrategy: bid_strategy, targetCost: target_cost, pixelId: pixel_id ?? cfg.pixel, conversionWindow: conversion_window } : undefined;
       if (smartBudget?.pixelId) await assertPixel(smartBudget.pixelId);
-      const build = () => buildCampaign({ adAccountId, name, objective, catalogId: catalog_id, smartBudget, measurementSpec: { iosAppId: ios_app_id, androidAppUrl: android_app_url }, env: policy });
+      const build = () => buildCampaign({ adAccountId, name, objective, catalogId: catalog_id, smartBudget, promotionType: promotion_type, measurementSpec: { iosAppId: ios_app_id, androidAppUrl: android_app_url }, env: policy });
       build();
       const catalog = catalog_id ? await ownCatalog(catalog_id) : null;
       return {

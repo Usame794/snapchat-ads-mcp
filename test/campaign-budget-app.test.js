@@ -96,3 +96,15 @@ test("a squad with a lifetime budget needs an end time and sets LIFETIME_BUDGET"
   assert.throws(() => buildAdSquad({ ...base, bid: 1, optimizationGoal: "SWIPES", lifetimeBudget: 300, dailyBudget: 20, endTime: "2099-01-01T00:00:00Z" }), /not both/);
   assert.throws(() => buildAdSquad({ ...base, bid: 1, optimizationGoal: "SWIPES", lifetimeBudget: 300, endTime: "2000-01-01T00:00:00Z" }), /after the start/);
 });
+
+test("app sign-up and add-to-cart goals; promotion_type on app campaigns", () => {
+  const sq = buildAdSquad({ ...base, dailyBudget: 25, bidStrategy: "AUTO_BID", optimizationGoal: "APP_SIGNUP", snapAppId: APP });
+  assert.equal(sq.child_ad_type, "APP_INSTALL");
+  assert.equal(sq.conversion_window, undefined);
+  assert.deepEqual(sq.event_sources, { MOBILE_APP: [APP] });
+  assert.equal(buildAdSquad({ ...base, dailyBudget: 25, bidStrategy: "AUTO_BID", optimizationGoal: "APP_ADD_TO_CART" }).optimization_goal, "APP_ADD_TO_CART");
+  const c = buildCampaign({ adAccountId: "a", name: "App camp", objective: "APP_PROMOTION", promotionType: "APP_INSTALL", env: {} });
+  assert.deepEqual(c.objective_v2_properties, { objective_v2_type: "APP_PROMOTION", promotion_type: "APP_INSTALL" });
+  assert.throws(() => buildCampaign({ adAccountId: "a", name: "Web camp", objective: "SALES", promotionType: "APP_INSTALL", env: {} }), /APP_PROMOTION/);
+  assert.throws(() => buildCampaign({ adAccountId: "a", name: "Bad one", objective: "APP_PROMOTION", promotionType: "X", env: {} }), /promotion_type must be/);
+});
