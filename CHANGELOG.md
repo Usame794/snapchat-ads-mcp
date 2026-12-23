@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.35 (2026-12-23)
 
 - New ad squad goals `APP_SIGNUP` and `APP_ADD_TO_CART` (app ads). No conversion window is sent for them; Snap lists only its 28-day window for these goals and picks it.
 - `snap_create_campaign` takes `promotion_type` (`APP_INSTALL` or `APP_REENGAGEMENT`) for APP_PROMOTION campaigns, as Snap's campaign objective allows.
