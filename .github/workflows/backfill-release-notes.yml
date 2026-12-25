@@ -1,0 +1,31 @@
+name: backfill release notes
+# Manual one-off: rewrites the description of every existing GitHub Release with that version's CHANGELOG.md entry
+# (the release workflow does this for new releases). Start it from the Actions tab: "backfill release notes" > Run workflow.
+# It only edits release descriptions, nothing else. Releases without a CHANGELOG entry are left as they are.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20
+      - name: Update the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          for tag in $(gh release list --limit 300 --json tagName --jq '.[].tagName'); do
+            v="${tag#v}"
+            if node scripts/release-notes.js "$v" | head -1 | grep -q '^See CHANGELOG.md'; then
+              echo "skip ${tag}: no CHANGELOG entry"
+              continue
+            fi
+            node scripts/release-notes.js "$v" > "$RUNNER_TEMP/notes.md"
+            gh release edit "${tag}" --notes-file "$RUNNER_TEMP/notes.md"
+            echo "updated ${tag}"
+          done
