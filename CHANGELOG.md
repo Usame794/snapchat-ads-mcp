@@ -3,9 +3,7 @@
 ## Unreleased
 
 - The GitHub release page for each version now shows that version's CHANGELOG entry (it said only "See CHANGELOG.md"). It is built by `scripts/release-notes.js` when the release runs, so it needs no extra step.
-
-## Unreleased
-
+- Reports, the dashboard and the campaign board now show leads (Snap lead forms) and sign-ups, with their cost per result. Before, only purchases were read, so a lead campaign looked like it had no results and was flagged "No purchases".
 - New manual workflow "backfill release notes" (Actions tab > Run workflow) that fills the description of every existing GitHub Release from the CHANGELOG. Nothing else is changed.
 
 ## 0.11.35 (2026-12-23)

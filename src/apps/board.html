@@ -109,7 +109,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     const active = x.status === "ACTIVE";
     const o = state.open && state.open.id === x.id ? state.open : null;
     const box = el("div", { class: "row" + (o ? " open" : "") });
-    const meta = ["Spend " + money(x.spend, cur()), "ROAS " + (x.roas == null ? "n/a" : num(x.roas)), num(x.purchases, 0) + " purchases"];
+    const meta = ["Spend " + money(x.spend, cur())];
+    if (x.leads) meta.push(num(x.leads, 0) + " leads", "cost per lead " + money(x.cost_per_lead, cur()));
+    if (x.sign_ups) meta.push(num(x.sign_ups, 0) + " sign-ups", "cost per sign-up " + money(x.cost_per_sign_up, cur()));
+    if (x.purchases || !(x.leads || x.sign_ups)) meta.push("ROAS " + (x.roas == null ? "n/a" : num(x.roas)), num(x.purchases, 0) + " purchases");
     if (x.entity === "campaign" && x.active_daily_budget != null) meta.push(money(x.active_daily_budget, cur()) + "/day in active squads");
     if (x.entity === "adsquad" && x.campaign_name) meta.push("in " + x.campaign_name);
     const actions = el("div", { style: "display:flex;gap:6px;align-items:center" });

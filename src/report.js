@@ -1,5 +1,8 @@
 // Reporting helpers: stats broken down by child entity, with ROAS and CPA computed.
-const FIELDS = ["impressions", "spend", "swipes", "conversion_purchases", "conversion_purchases_value", "frequency"];
+// Lead results: native_leads = Snap lead form submissions, conversion_sign_ups = SIGN_UP events from the pixel or Conversions API.
+export const LEAD_FIELDS = ["native_leads", "conversion_sign_ups"];
+const BASE_FIELDS = ["impressions", "spend", "swipes", "conversion_purchases", "conversion_purchases_value", "frequency"];
+const FIELDS = [...BASE_FIELDS, ...LEAD_FIELDS];
 const BASE = { campaign: "campaigns", adsquad: "adsquads", ad: "ads" };
 
 const OFFSET_RE = /(Z|[+-]\d{2}:?\d{2})$/;
@@ -53,6 +56,9 @@ export function totalsOf(statsList) {
     total_cpa: purchases ? r(spendMicro / 1e6 / purchases) : null,
     total_impressions: impressions,
     total_swipe_rate_pct: impressions ? r((swipes / impressions) * 100) : null,
+    // Only when there are some, so sales reports stay as they were.
+    ...(sum("native_leads") ? { total_leads: sum("native_leads"), total_cost_per_lead: r(spendMicro / 1e6 / sum("native_leads")) } : {}),
+    ...(sum("conversion_sign_ups") ? { total_sign_ups: sum("conversion_sign_ups"), total_cost_per_sign_up: r(spendMicro / 1e6 / sum("conversion_sign_ups")) } : {}),
   };
 }
 
@@ -96,6 +102,8 @@ export function summarizeRow(name, id, s = {}) {
     swipe_rate_pct: impressions ? r(((s.swipes ?? 0) / impressions) * 100) : null,
     // not reported is not the same as zero
     frequency: s.frequency == null ? null : r(s.frequency),
+    ...(s.native_leads ? { leads: s.native_leads, cost_per_lead: r(spend / s.native_leads) } : {}),
+    ...(s.conversion_sign_ups ? { sign_ups: s.conversion_sign_ups, cost_per_sign_up: r(spend / s.conversion_sign_ups) } : {}),
   };
 }
 
@@ -108,7 +116,7 @@ export async function breakdownReport(client, { entity, id, start_time, end_time
   const children = await client.listChildren(entity, id, breakdown);
   const names = Object.fromEntries(children.map((c) => [c.id, c.name]));
   const creatives = Object.fromEntries(children.map((c) => [c.id, c.creative_id]));
-  const out = rows.map((r) => ({ ...summarizeRow(names[r.id] ?? r.id, r.id, r.stats), ...(breakdown === "ad" ? { creative_id: creatives[r.id] } : {}) })).filter((r) => r.spend > 0 || r.purchases > 0);
+  const out = rows.map((r) => ({ ...summarizeRow(names[r.id] ?? r.id, r.id, r.stats), ...(breakdown === "ad" ? { creative_id: creatives[r.id] } : {}) })).filter((r) => r.spend > 0 || r.purchases > 0 || r.leads > 0 || r.sign_ups > 0);
   out.sort((a, b) => b.spend - a.spend);
   return {
     window: { start_time, end_time },
@@ -128,7 +136,7 @@ const ENTITY_BASE = { adaccount: "adaccounts", campaign: "campaigns", adsquad: "
 // used when querying AdAccount stats", found on a live account). Account totals are therefore built from the per-campaign
 // breakdown, the query the weekly report already uses. Time series per hour or day are merged from the same breakdown; if Snap
 // does not answer that, from the ACTIVE campaigns' own series. The result is checked against Snap's own spend total.
-const NUMERIC = ["impressions", "spend", "swipes", "conversion_purchases", "conversion_purchases_value", "conversion_view_content", "conversion_add_cart", "conversion_start_checkout"];
+const NUMERIC = ["impressions", "spend", "swipes", "conversion_purchases", "conversion_purchases_value", "conversion_view_content", "conversion_add_cart", "conversion_start_checkout", ...LEAD_FIELDS];
 const addStats = (into, s = {}) => {
   for (const k of NUMERIC) if (s[k] != null) into[k] = (into[k] ?? 0) + Number(s[k]);
   return into;
@@ -214,7 +222,7 @@ export async function dimensionReport(client, { entity, id, start_time, end_time
   if (!DIMENSIONS.includes(dimension)) throw new Error(`dimension must be one of ${DIMENSIONS.join(", ")}`);
   checkWindow(start_time, end_time);
   const data = await client.request("GET", `/${ENTITY_BASE[entity]}/${id}/stats`, {
-    query: { granularity: "TOTAL", start_time, end_time, report_dimension: dimension, fields: FIELDS.filter((f) => f !== "frequency").join(",") },
+    query: { granularity: "TOTAL", start_time, end_time, report_dimension: dimension, fields: BASE_FIELDS.filter((f) => f !== "frequency").join(",") },
   });
   const rows = data.total_stats?.[0]?.total_stat?.dimension_stats ?? [];
   const key = dimension === "age" ? "age_bucket" : dimension;

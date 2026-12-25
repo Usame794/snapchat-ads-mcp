@@ -64,7 +64,9 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
   const $ = (id) => document.getElementById(id);
   const ns = "http://www.w3.org/2000/svg";
   const svgEl = (tag, attrs) => { const n = document.createElementNS(ns, tag); for (const k in attrs) n.setAttribute(k, String(attrs[k])); return n; };
-  const METRICS = { spend: "Spend", purchases: "Purchases", roas: "ROAS" };
+  const METRICS = { spend: "Spend", purchases: "Purchases", roas: "ROAS", leads: "Leads", sign_ups: "Sign-ups" };
+  const COUNTS = ["purchases", "leads", "sign_ups"];
+  const RESULTS = [["leads", "Leads", "cost_per_lead", "Cost per lead"], ["sign_ups", "Sign-ups", "cost_per_sign_up", "Cost per sign-up"]];
   const state = { data: null, metric: "spend" };
 
   function tile(label, value, tone) {
@@ -79,7 +81,16 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
     for (const t of list) k.append(tile(t[0], t[1], t[2]));
   }
   const roasTone = (r) => (r === null || r === undefined ? "" : r >= 1 ? "good" : "bad");
-  const totalsTiles = (d) => [["Spend", num(d.total_spend)], ["Purchases", num(d.total_purchases, 0)], ["ROAS", num(d.total_roas), roasTone(d.total_roas)], ["Cost per purchase", num(d.total_cpa)]];
+  // Which results this report has. A lead report without purchases shows no purchase numbers.
+  const has = (d, key) => Boolean(d && (d["total_" + key] || (Array.isArray(d.rows) ? d.rows : d.by_hour || []).some((r) => r[key] && (typeof r[key] !== "object" || r[key].now || r[key].before))));
+  const found = (d) => RESULTS.filter((x) => has(d, x[0]));
+  const showSales = (d) => !found(d).length || has(d, "purchases");
+  const totalsTiles = (d) => {
+    const list = [["Spend", num(d.total_spend)]];
+    for (const x of found(d)) list.push([x[1], num(d["total_" + x[0]], 0)], [x[3], num(d["total_" + x[2]])]);
+    if (showSales(d)) list.push(["Purchases", num(d.total_purchases, 0)], ["ROAS", num(d.total_roas), roasTone(d.total_roas)], ["Cost per purchase", num(d.total_cpa)]);
+    return list;
+  };
   const day = (iso) => (iso ? String(iso).slice(0, 10) : "");
   // Snap's end time is the start of the day after the last one, so the last day shown is the day before it.
   const lastDay = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})T00:00:00/.exec(String(iso || "")); if (!m) return day(iso); const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] - 1)); return d.toISOString().slice(0, 10); };
@@ -90,7 +101,10 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
     seg.hidden = !show;
     seg.textContent = "";
     if (!show) return;
-    for (const m of Object.keys(METRICS)) seg.append(el("button", { type: "button", "aria-pressed": String(state.metric === m), onclick: () => { state.metric = m; render(state.data); } }, METRICS[m]));
+    const sales = showSales(state.data);
+    const list = Object.keys(METRICS).filter((m) => m === "spend" || (m === "purchases" || m === "roas" ? sales : has(state.data, m)));
+    if (!list.includes(state.metric)) state.metric = "spend";
+    for (const m of list) seg.append(el("button", { type: "button", "aria-pressed": String(state.metric === m), onclick: () => { state.metric = m; render(state.data); } }, METRICS[m]));
   }
 
   // Vertical bars, one per point (a day or an hour). Values that Snap did not report (null) are drawn as an empty slot.
@@ -115,7 +129,14 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
       tx.textContent = points[i].label;
       svg.append(tx);
     });
-    box.append(svg, el("div", { class: "legend" }, el("span", null, "Highest: " + num(max, state.metric === "purchases" ? 0 : 2)), el("span", null, "Hover or tap a bar for its numbers")));
+    box.append(svg, el("div", { class: "legend" }, el("span", null, "Highest: " + num(max, COUNTS.includes(state.metric) ? 0 : 2)), el("span", null, "Hover or tap a bar for its numbers")));
+  }
+
+  function describeRow(r) {
+    const parts = ["spend " + num(r.spend)];
+    for (const x of RESULTS) if (r[x[0]]) parts.push(x[1].toLowerCase() + " " + num(r[x[0]], 0), x[3].toLowerCase() + " " + num(r[x[2]]));
+    if (r.purchases || !(r.leads || r.sign_ups)) parts.push("purchases " + num(r.purchases, 0), "ROAS " + num(r.roas));
+    return parts.join(" | ");
   }
 
   // Horizontal bars for rows with a name (ad squads, ads, countries, ages...), largest spend first.
@@ -129,7 +150,7 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
       const f = el("div", { class: "fill" });
       f.style.width = Math.min(100, ((r.spend || 0) / top) * 100) + "%";
       list.append(el("div", { class: "row" },
-        el("div", { class: "top" }, el("span", { class: "name", title: nameOf(r) }, nameOf(r)), el("span", { class: "sub" }, "spend " + num(r.spend) + " | purchases " + num(r.purchases, 0) + " | ROAS " + num(r.roas))),
+        el("div", { class: "top" }, el("span", { class: "name", title: nameOf(r) }, nameOf(r)), el("span", { class: "sub" }, describeRow(r))),
         el("div", { class: "track" }, f)));
     }
     box.append(list);
@@ -161,7 +182,7 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
       const bar = (v, cls, label) => { const f = el("div", { class: "fill" + (cls ? " " + cls : "") }); f.style.width = Math.min(100, ((v || 0) / top) * 100) + "%"; return el("div", { title: label + ": " + num(v) }, el("div", { class: "track" }, f)); };
       const name = r.name === "total" ? "Total" : r.name || r.id || "";
       list.append(el("div", { class: "row" },
-        el("div", { class: "top" }, el("span", { class: "name", title: name }, name), el("span", null, el("span", { class: "sub" }, num(before, m === "purchases" ? 0 : 2) + " → " + num(now, m === "purchases" ? 0 : 2) + "  "), change(now, before, r[m] ? (m === "roas" ? null : r[m].change_pct) : null, m === "spend" ? null : false))),
+        el("div", { class: "top" }, el("span", { class: "name", title: name }, name), el("span", null, el("span", { class: "sub" }, num(before, COUNTS.includes(m) ? 0 : 2) + " → " + num(now, COUNTS.includes(m) ? 0 : 2) + "  "), change(now, before, r[m] ? (m === "roas" ? null : r[m].change_pct) : null, m === "spend" ? null : false))),
         el("div", { class: "pair" }, bar(now, "", "This period"), bar(before, "before", "Period before"))));
     }
     box.append(list, el("div", { class: "legend" }, el("span", null, "Top bar: this period"), el("span", null, "Lighter bar: the period before")));
@@ -179,11 +200,14 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
       $("title").textContent = "This period vs the one before";
       $("sub").textContent = "Now: " + windowText(d.current) + " | Before: " + windowText(d.previous);
       const total = d.rows.find((r) => r.name === "total") || d.rows[0];
-      tiles(total ? [["Spend", num(total.spend && total.spend.now)], ["Purchases", num(total.purchases && total.purchases.now, 0)], ["ROAS", num(total.roas && total.roas.now), roasTone(total.roas && total.roas.now)], ["Cost per purchase", num(total.cpa && total.cpa.now)]] : []);
+      // [label, key in the row, decimals, lower is better (null: neither)]
+      const cmp = [["Spend", "spend", 2, null]];
+      for (const x of found(d)) cmp.push([x[1], x[0], 0, false], [x[3], x[2], 2, true]);
+      if (showSales(d)) cmp.push(["Purchases", "purchases", 0, false], ["ROAS", "roas", 2, false], ["Cost per purchase", "cpa", 2, true]);
+      tiles(total ? cmp.map((c) => { const v = total[c[1]] || {}; return [c[0], num(v.now, c[2]), c[1] === "roas" ? roasTone(v.now) : ""]; }) : []);
       if (total) {
         const k = $("kpis").children;
-        const add = (i, c) => { if (k[i]) k[i].append(el("div", { class: "sub" }, "vs " + num(c && c.before, i === 1 ? 0 : 2) + " "), change(c && c.now, c && c.before, c && c.change_pct, i === 0 ? null : i === 3)); };
-        add(0, total.spend); add(1, total.purchases); add(2, total.roas); add(3, total.cpa);
+        cmp.forEach((c, i) => { const v = total[c[1]]; if (k[i]) k[i].append(el("div", { class: "sub" }, "vs " + num(v && v.before, c[2]) + " "), change(v && v.now, v && v.before, v && v.change_pct, c[3])); });
       }
       metricButtons(true);
       $("chartTitle").textContent = METRICS[state.metric] + ": this period and the one before";
@@ -194,14 +218,14 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
       tiles([["Spend", num(d.total_spend)]]);
       metricButtons(true);
       $("chartTitle").textContent = METRICS[state.metric] + " by hour (local time)";
-      bars(d.by_hour.map((h) => ({ label: h.hour + ":00", value: h[state.metric], raw: h })), METRICS[state.metric] + " by hour", (p) => p.label + ": spend " + num(p.raw.spend) + ", purchases " + num(p.raw.purchases, 0) + ", ROAS " + num(p.raw.roas));
+      bars(d.by_hour.map((h) => ({ label: h.hour + ":00", value: h[state.metric], raw: h })), METRICS[state.metric] + " by hour", (p) => p.label + ": " + describeRow(p.raw));
     } else if (Array.isArray(d.rows) && d.days !== undefined) {
       $("title").textContent = "Day by day";
       $("sub").textContent = windowText(d.window) + (d.days !== undefined ? " | " + d.days + " days with data" : "");
       tiles(totalsTiles(d));
       metricButtons(true);
       $("chartTitle").textContent = METRICS[state.metric] + " by day";
-      bars(d.rows.map((r) => ({ label: r.date, value: r[state.metric], raw: r })), METRICS[state.metric] + " by day", (p) => p.label + ": spend " + num(p.raw.spend) + ", purchases " + num(p.raw.purchases, 0) + ", ROAS " + num(p.raw.roas));
+      bars(d.rows.map((r) => ({ label: r.date, value: r[state.metric], raw: r })), METRICS[state.metric] + " by day", (p) => p.label + ": " + describeRow(p.raw));
     } else if (Array.isArray(d.rows)) {
       const dim = d.dimension;
       $("title").textContent = dim ? "By " + dim : d.breakdown ? "By " + (d.breakdown === "adsquad" ? "ad squad" : d.breakdown) : "Report";

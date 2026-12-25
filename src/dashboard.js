@@ -1,6 +1,6 @@
 // Data for the interactive cards (MCP Apps): an account dashboard and a campaign board. Both only read. The same data is returned as
 // text for assistants and apps that cannot show the cards, so nothing depends on the card being displayed.
-import { collectBreakdown, dailyReport } from "./report.js";
+import { collectBreakdown, dailyReport, LEAD_FIELDS } from "./report.js";
 import { localClock, pacingReport } from "./insights.js";
 import { shiftIso } from "./fatigue.js";
 import { judgeDays } from "./checks.js";
@@ -52,9 +52,9 @@ export async function dashboardData(client, { adAccountId, offset = "+00:00", da
     const j = judgeDays(daily.rows);
     alerts = (j.findings ?? []).map((f) => ({ severity: f.severity, code: f.code, detail: f.detail, day: daily.rows.at(-1)?.date ?? null }));
   }
-  const totals = { spend: daily.total_spend, purchases: daily.total_purchases, purchase_value: daily.total_purchase_value, roas: daily.total_roas, cpa: daily.total_cpa, impressions: daily.total_impressions, swipe_rate_pct: daily.total_swipe_rate_pct };
+  const totals = { spend: daily.total_spend, purchases: daily.total_purchases, purchase_value: daily.total_purchase_value, roas: daily.total_roas, cpa: daily.total_cpa, impressions: daily.total_impressions, swipe_rate_pct: daily.total_swipe_rate_pct, ...(daily.total_leads ? { leads: daily.total_leads, cost_per_lead: daily.total_cost_per_lead } : {}), ...(daily.total_sign_ups ? { sign_ups: daily.total_sign_ups, cost_per_sign_up: daily.total_cost_per_sign_up } : {}) };
   const cur = currency ? ` ${currency}` : "";
-  const summary = `Last ${days} days: spend ${totals.spend}${cur}, ${totals.purchases} purchases, ROAS ${totals.roas ?? "n/a"}, CPA ${totals.cpa ?? "n/a"}${pacing ? `. This month so far ${pacing.month_to_date_spend}${cur}, projected ${pacing.projected_month_spend}${cur}` : ""}.`;
+  const summary = `Last ${days} days: spend ${totals.spend}${cur}, ${totals.leads ? `${totals.leads} leads, ` : ""}${totals.sign_ups ? `${totals.sign_ups} sign-ups, ` : ""}${totals.purchases} purchases, ROAS ${totals.roas ?? "n/a"}, CPA ${totals.cpa ?? "n/a"}${pacing ? `. This month so far ${pacing.month_to_date_spend}${cur}, projected ${pacing.projected_month_spend}${cur}` : ""}.`;
   return {
     summary,
     account: { id: adAccountId, currency },
@@ -69,7 +69,7 @@ export async function dashboardData(client, { adAccountId, offset = "+00:00", da
 
 // One row per campaign (level "campaigns") or per ad squad (level "adsquads"), with spend, ROAS and purchases over the last
 // `days` full days and a flag when something needs a look. Read-only: the card's buttons go through the normal tools.
-const flagOf = (spend, purchases, roas) => (spend > 0 && !purchases ? "No purchases" : roas != null && roas < 1 && spend > 0 ? "ROAS under 1" : null);
+const flagOf = (spend, purchases, roas, leadResults = 0) => (leadResults && !purchases ? null : spend > 0 && !purchases ? "No purchases" : roas != null && roas < 1 && spend > 0 ? "ROAS under 1" : null);
 
 export async function boardData(client, { adAccountId, offset = "+00:00", status = null, limit = 30, currency = null, level = "campaigns", days = 7, now = new Date() }) {
   if (!["campaigns", "adsquads"].includes(level)) throw new Error("level must be campaigns or adsquads");
@@ -82,7 +82,7 @@ export async function boardData(client, { adAccountId, offset = "+00:00", status
   const key = level === "adsquads" ? "adsquad" : "campaign";
   let stats = {};
   try {
-    const rows = await collectBreakdown(client, `/adaccounts/${adAccountId}/stats`, { granularity: "TOTAL", breakdown: key, start_time: start, end_time: end, fields: "spend,conversion_purchases,conversion_purchases_value" }, key);
+    const rows = await collectBreakdown(client, `/adaccounts/${adAccountId}/stats`, { granularity: "TOTAL", breakdown: key, start_time: start, end_time: end, fields: ["spend", "conversion_purchases", "conversion_purchases_value", ...LEAD_FIELDS].join(",") }, key);
     stats = Object.fromEntries(rows.map((x) => [x.id, x.stats ?? {}]));
     if (rows.incomplete) warnings.push("Spend figures are a lower bound (Snap returned more pages than were read).");
   } catch (e) {
@@ -104,17 +104,19 @@ export async function boardData(client, { adAccountId, offset = "+00:00", status
     const sp = r2((s.spend ?? 0) / 1e6);
     const purchases = s.conversion_purchases ?? 0;
     const roas = sp ? r2((s.conversion_purchases_value ?? 0) / 1e6 / sp) : null;
-    return { spend: sp, purchases, roas, flag: flagOf(sp, purchases, roas) };
+    const leads = s.native_leads ?? 0;
+    const signUps = s.conversion_sign_ups ?? 0;
+    return { spend: sp, purchases, roas, flag: flagOf(sp, purchases, roas, leads + signUps), results: { ...(leads ? { leads, cost_per_lead: r2(sp / leads) } : {}), ...(signUps ? { sign_ups: signUps, cost_per_sign_up: r2(sp / signUps) } : {}) } };
   };
   const source = level === "adsquads"
     ? squads.map((s) => {
         const c = byCampaign.get(s.campaign_id);
         const m = measure(s.id);
-        return { id: s.id, entity: "adsquad", name: s.name, status: s.status, campaign_id: s.campaign_id, campaign_name: c?.name ?? null, campaign_status: c?.status ?? null, daily_budget: s.daily_budget_micro > 0 ? r2(s.daily_budget_micro / 1e6) : null, lifetime_budget: s.lifetime_budget_micro > 0 ? r2(s.lifetime_budget_micro / 1e6) : null, spend: m.spend, purchases: m.purchases, roas: m.roas, flag: m.flag, spend_7d: m.spend, roas_7d: m.roas };
+        return { id: s.id, entity: "adsquad", name: s.name, status: s.status, campaign_id: s.campaign_id, campaign_name: c?.name ?? null, campaign_status: c?.status ?? null, daily_budget: s.daily_budget_micro > 0 ? r2(s.daily_budget_micro / 1e6) : null, lifetime_budget: s.lifetime_budget_micro > 0 ? r2(s.lifetime_budget_micro / 1e6) : null, spend: m.spend, purchases: m.purchases, roas: m.roas, flag: m.flag, spend_7d: m.spend, roas_7d: m.roas, ...m.results };
       })
     : campaigns.map((c) => {
         const m = measure(c.id);
-        return { id: c.id, entity: "campaign", name: c.name, status: c.status, active_daily_budget: budgets[c.id] != null ? r2(budgets[c.id]) : null, campaign_daily_budget: c.daily_budget_micro > 0 ? r2(c.daily_budget_micro / 1e6) : null, spend: m.spend, purchases: m.purchases, roas: m.roas, flag: m.flag, spend_7d: m.spend, roas_7d: m.roas };
+        return { id: c.id, entity: "campaign", name: c.name, status: c.status, active_daily_budget: budgets[c.id] != null ? r2(budgets[c.id]) : null, campaign_daily_budget: c.daily_budget_micro > 0 ? r2(c.daily_budget_micro / 1e6) : null, spend: m.spend, purchases: m.purchases, roas: m.roas, flag: m.flag, spend_7d: m.spend, roas_7d: m.roas, ...m.results };
       });
   const rows = source.filter((x) => !status || x.status === status).sort((a, b) => (a.status === b.status ? b.spend - a.spend : a.status === "ACTIVE" ? -1 : 1));
   const shown = rows.slice(0, limit);
