@@ -45,6 +45,7 @@ test("the README's tools-at-a-glance section lists every tool the server offers"
   const names = (await t.client.listTools()).tools.map((x) => x.name);
   await t.close();
   const readme = read("README.md");
-  const section = readme.slice(readme.indexOf("## What it can do"), readme.indexOf("## Get started"));
+  const start = readme.indexOf("## What it can do");
+  const section = readme.slice(start, readme.indexOf("\n## ", start + 1));
   assert.deepEqual(names.filter((n) => !section.includes(`\`${n}\``)), [], "add the tool to a row of the README's tools at a glance");
 });
