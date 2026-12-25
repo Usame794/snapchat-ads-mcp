@@ -1,5 +1,5 @@
 // Read-only account audit, review issues, pixel health and period comparison.
-import { breakdownReport, summarizeRow } from "./report.js";
+import { breakdownReport, summarizeRow, LEAD_FIELDS } from "./report.js";
 
 async function pages(client, path, entity, { limit = 200, maxPages = 12 } = {}) {
   const out = [];
@@ -123,7 +123,7 @@ export async function compareReport(client, { entity, id, breakdown, current, pr
     if (breakdown) return (await breakdownReport(client, { entity, id, breakdown, ...w })).rows;
     const base = { campaign: "campaigns", adsquad: "adsquads", ad: "ads" }[entity];
     if (!base) throw new Error("entity must be campaign, adsquad or ad");
-    const data = await client.request("GET", `/${base}/${id}/stats`, { query: { granularity: "TOTAL", ...w, fields: "impressions,spend,swipes,conversion_purchases,conversion_purchases_value,frequency" } });
+    const data = await client.request("GET", `/${base}/${id}/stats`, { query: { granularity: "TOTAL", ...w, fields: ["impressions", "spend", "swipes", "conversion_purchases", "conversion_purchases_value", "frequency", ...LEAD_FIELDS].join(",") } });
     return [summarizeRow("total", id, data.total_stats?.[0]?.total_stat?.stats)];
   };
   const [a, b] = [await run(current), await run(previous)];
@@ -143,6 +143,8 @@ export async function compareReport(client, { entity, id, breakdown, current, pr
       roas: { now: r.roas, before: p.roas, change: r.roas != null && p.roas != null ? Math.round((r.roas - p.roas) * 100) / 100 : null },
       cpa: { now: r.cpa, before: p.cpa, change: r.cpa != null && p.cpa != null ? Math.round((r.cpa - p.cpa) * 100) / 100 : null },
       frequency: { now: r.frequency, before: p.frequency },
+      ...(r.leads || p.leads ? { leads: { now: r.leads ?? 0, before: p.leads ?? 0, change_pct: pct(r.leads ?? 0, p.leads ?? 0) }, cost_per_lead: { now: r.cost_per_lead ?? null, before: p.cost_per_lead ?? null } } : {}),
+      ...(r.sign_ups || p.sign_ups ? { sign_ups: { now: r.sign_ups ?? 0, before: p.sign_ups ?? 0, change_pct: pct(r.sign_ups ?? 0, p.sign_ups ?? 0) }, cost_per_sign_up: { now: r.cost_per_sign_up ?? null, before: p.cost_per_sign_up ?? null } } : {}),
       swipe_rate_pct: { now: r.swipe_rate_pct, before: p.swipe_rate_pct },
     };
   });

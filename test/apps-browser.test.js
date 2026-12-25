@@ -311,3 +311,17 @@ test("impact card: verdict, before and after table, other changes, names shown a
     await page.close();
   }
 });
+
+test("report card: a lead report shows leads and cost per lead, not purchase numbers", { skip }, async () => {
+  const data = { window: { start_time: "2026-12-16T00:00:00+03:00", end_time: "2026-12-25T00:00:00+03:00" }, breakdown: "adsquad", total_spend: 699.28, total_purchases: 0, total_roas: 0, total_cpa: null, total_leads: 41, total_cost_per_lead: 17.06,
+    rows: [{ id: "1", name: "Leads Riyadh", spend: 400, purchases: 0, roas: 0, leads: 29, cost_per_lead: 13.79 }, { id: "2", name: "Leads Jeddah", spend: 299.28, purchases: 0, roas: 0, leads: 12, cost_per_lead: 24.94 }] };
+  const { page, frame, shot } = await open(pageFor("report.html"), { tool: "snap_report", input: { view: "breakdown" }, result: { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data } }, async () => ({}), "report-leads", "dark");
+  await frame.locator("#title").filter({ hasText: "By ad squad" }).waitFor();
+  const tiles = await frame.locator("#kpis").innerText();
+  assert.match(tiles, /41/);
+  assert.match(tiles, /17\.06/);
+  assert.doesNotMatch(tiles, /purchase|roas/i);
+  assert.match(await frame.locator("#chart").innerText(), /leads 29 \| cost per lead 13\.79/);
+  await shot("tiles");
+  await page.close();
+});

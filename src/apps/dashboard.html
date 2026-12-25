@@ -156,7 +156,11 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
     const t = data.totals;
     const k = $("kpis");
     k.textContent = "";
-    k.append(tile("Spend" + cur, num(t.spend)), tile("ROAS", num(t.roas), t.roas === null ? "" : t.roas >= 1 ? "good" : "bad"), tile("Purchases", num(t.purchases, 0)), tile("Cost per purchase" + cur, num(t.cpa)), tile("Swipe rate", t.swipe_rate_pct === null ? "n/a" : num(t.swipe_rate_pct) + "%"));
+    k.append(tile("Spend" + cur, num(t.spend)));
+    if (t.leads) k.append(tile("Leads", num(t.leads, 0)), tile("Cost per lead" + cur, num(t.cost_per_lead)));
+    if (t.sign_ups) k.append(tile("Sign-ups", num(t.sign_ups, 0)), tile("Cost per sign-up" + cur, num(t.cost_per_sign_up)));
+    if (t.purchases || !(t.leads || t.sign_ups)) k.append(tile("ROAS", num(t.roas), t.roas === null ? "" : t.roas >= 1 ? "good" : "bad"), tile("Purchases", num(t.purchases, 0)), tile("Cost per purchase" + cur, num(t.cpa)));
+    k.append(tile("Swipe rate", t.swipe_rate_pct === null ? "n/a" : num(t.swipe_rate_pct) + "%"));
     chart(data.daily);
     pacing(data.pacing, cur);
     const w = $("warn");
